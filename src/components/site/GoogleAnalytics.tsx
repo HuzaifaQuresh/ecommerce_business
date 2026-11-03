@@ -49,7 +49,16 @@ export function GoogleAnalytics() {
 
   useEffect(() => {
     if (!gaId) return;
-    ensureGtag(gaId);
+    // Defer GA until idle so it doesn't compete with LCP / FCP.
+    const run = () => ensureGtag(gaId);
+    const idle =
+      typeof requestIdleCallback === "function"
+        ? requestIdleCallback(run, { timeout: 3500 })
+        : window.setTimeout(run, 1800);
+    return () => {
+      if (typeof cancelIdleCallback === "function") cancelIdleCallback(idle as number);
+      else clearTimeout(idle as number);
+    };
   }, [gaId]);
 
   useEffect(() => {

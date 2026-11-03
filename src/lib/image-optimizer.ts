@@ -168,10 +168,26 @@ export function buildCDNImageUrl(
     return `${clean}${sep}format=auto&width=${width}&quality=${quality}`;
   }
 
-  // Supabase Storage Transformation CDN
+  // Supabase: already-WebP/AVIF keep direct resize; PNG/JPEG → WebP via wsrv
+  // (project Image Transformation is not enabled → /render/image returns 403).
   if (clean.includes("supabase.co/storage/v1/object/public")) {
-    const sep = clean.includes("?") ? "&" : "?";
-    return `${clean}${sep}width=${width}&quality=${quality}&format=origin`;
+    const path = clean.split("?")[0].toLowerCase();
+    const modern = path.endsWith(".webp") || path.endsWith(".avif") || path.endsWith(".svg");
+    if (modern) {
+      const sep = clean.includes("?") ? "&" : "?";
+      return `${clean}${sep}width=${width}&quality=${quality}`;
+    }
+    const height = Math.round(width * 0.75);
+    const params = new URLSearchParams({
+      url: clean.split("?")[0],
+      w: String(width),
+      h: String(height),
+      fit: "contain",
+      output: "webp",
+      q: String(quality),
+      we: "",
+    });
+    return `https://wsrv.nl/?${params.toString()}`;
   }
 
   return clean;

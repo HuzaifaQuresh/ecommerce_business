@@ -8,6 +8,14 @@ export type CategoryNode = {
   children?: string[];
 };
 
+/**
+ * Category nav items that open a dedicated landing page instead of a product dropdown.
+ * Key = CATEGORY_CATALOG name; label is what shoppers see in the bar.
+ */
+export const CATEGORY_LANDING_LINKS: Record<string, { label: string; to: "/pcb" }> = {
+  "PCB Assembly Line": { label: "PCB", to: "/pcb" },
+};
+
 export const CATEGORY_CATALOG: CategoryNode[] = [
   {
     name: "Development Boards",

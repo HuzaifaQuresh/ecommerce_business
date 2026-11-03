@@ -12,6 +12,8 @@ import { Input } from "@/components/ui/input";
 import { fetchOrderWithItems } from "@/api/orders";
 import type { OrderWithItems } from "@/types/commerce";
 import { ORDER_STATUS_META, formatDeliveryDate, formatAddressBlock } from "@/lib/order-fulfillment";
+import { useSiteSettings } from "@/hooks/useSiteSettings";
+import { contactPhoneFromSettings } from "@/lib/storefront-contact";
 import {
   Package,
   Search,
@@ -34,6 +36,8 @@ interface TrackOrderDialogProps {
 }
 
 export function TrackOrderDialog({ open, onOpenChange }: TrackOrderDialogProps) {
+  const { data: settings } = useSiteSettings();
+  const supportPhone = contactPhoneFromSettings(settings);
   const [orderId, setOrderId] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [isLoading, setIsLoading] = React.useState(false);
@@ -226,7 +230,9 @@ export function TrackOrderDialog({ open, onOpenChange }: TrackOrderDialogProps) 
                   <AlertCircle className="h-10 w-10 mx-auto mb-2" />
                   <p className="font-bold text-base">This Order Has Been Cancelled</p>
                   <p className="text-xs text-slate-500 mt-1">
-                    Please contact customer support at 0332-3059259 for inquiries.
+                    {supportPhone
+                      ? `Please contact customer support at ${supportPhone} for inquiries.`
+                      : "Please contact customer support for inquiries."}
                   </p>
                 </div>
               ) : (
@@ -428,7 +434,9 @@ export function TrackOrderDialog({ open, onOpenChange }: TrackOrderDialogProps) 
 
             {/* Actions Footer */}
             <div className="px-6 py-4 bg-white border-t border-slate-100 flex justify-between items-center text-xs">
-              <span className="text-slate-400">Need help? Dial 0332-3059259</span>
+              <span className="text-slate-400">
+                {supportPhone ? `Need help? Dial ${supportPhone}` : "Need help? Contact us"}
+              </span>
               <Button size="sm" onClick={() => onOpenChange(false)} className="h-8">
                 Done
               </Button>

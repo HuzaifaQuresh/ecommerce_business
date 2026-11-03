@@ -1,24 +1,37 @@
 import { StrictMode, startTransition } from "react";
 import { hydrateRoot } from "react-dom/client";
 import { StartClient } from "@tanstack/react-start/client";
+import {
+  isChunkLoadError,
+  reloadForStaleDeploy,
+  stripStaleDeployBustParam,
+} from "@/lib/stale-deploy";
 
-/** After a deploy, stale tabs can request hashed chunks that 404 briefly. Hard-reload once. */
+/** After a deploy, stale tabs can request hashed chunks that 404. Hard-reload with HTML bust. */
 if (typeof window !== "undefined") {
-  const reloadOnce = () => {
-    try {
-      const key = "sz:chunk-reload";
-      const last = Number(sessionStorage.getItem(key) || "0");
-      if (Date.now() - last < 15_000) return;
-      sessionStorage.setItem(key, String(Date.now()));
-    } catch {
-      /* ignore */
-    }
-    window.location.reload();
-  };
+  stripStaleDeployBustParam();
 
   window.addEventListener("vite:preloadError", (event) => {
     event.preventDefault();
-    reloadOnce();
+    reloadForStaleDeploy();
+  });
+
+  window.addEventListener("unhandledrejection", (event) => {
+    if (!isChunkLoadError(event.reason)) return;
+    event.preventDefault();
+    reloadForStaleDeploy();
+  });
+
+  // Benign browser noise that SEO auditors often flag as "JavaScript errors".
+  window.addEventListener("error", (event) => {
+    const msg = String(event.message || "");
+    if (
+      /ResizeObserver loop|Loading CSS chunk|ChunkLoadError|dynamically imported module/i.test(msg) ||
+      isChunkLoadError(event.error)
+    ) {
+      event.preventDefault();
+      if (isChunkLoadError(event.error)) reloadForStaleDeploy();
+    }
   });
 }
 

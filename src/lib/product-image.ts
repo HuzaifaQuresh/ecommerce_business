@@ -16,6 +16,9 @@ const SIZE: Record<
 
 export const PRODUCT_IMAGE_PLACEHOLDER = "/placeholder-product.svg";
 
+/** Open image CDN — converts PNG/JPEG → WebP when Supabase Image Transformation is off. */
+const RASTER_CDN = "https://wsrv.nl";
+
 function stripTransformParams(url: string): string {
   try {
     const u = new URL(url);
@@ -24,6 +27,58 @@ function stripTransformParams(url: string): string {
   } catch {
     return url.split("?")[0];
   }
+}
+
+function pathExt(url: string): string {
+  try {
+    const path = new URL(url).pathname.toLowerCase();
+    const m = path.match(/\.([a-z0-9]+)$/);
+    return m?.[1] ?? "";
+  } catch {
+    const m = url.split("?")[0].toLowerCase().match(/\.([a-z0-9]+)$/);
+    return m?.[1] ?? "";
+  }
+}
+
+function isModernRaster(ext: string) {
+  return ext === "webp" || ext === "avif";
+}
+
+function needsModernProxy(url: string): boolean {
+  const ext = pathExt(url);
+  if (!ext || ext === "svg" || isModernRaster(ext)) return false;
+  return ext === "png" || ext === "jpg" || ext === "jpeg" || ext === "gif" || ext === "bmp";
+}
+
+/** Serve legacy PNG/JPEG as sized WebP via wsrv (Supabase Image Transformation not enabled). */
+function modernRasterUrl(
+  cleanUrl: string,
+  width: number,
+  height: number,
+  quality: number,
+  fit: "contain" | "cover",
+): string {
+  const params = new URLSearchParams({
+    url: cleanUrl,
+    w: String(width),
+    h: String(height),
+    fit: fit === "cover" ? "cover" : "contain",
+    output: "webp",
+    q: String(quality),
+    we: "",
+  });
+  return `${RASTER_CDN}/?${params.toString()}`;
+}
+
+function supabaseSizedUrl(
+  clean: string,
+  width: number,
+  height: number,
+  quality: number,
+  resize: "contain" | "cover",
+): string {
+  const sep = clean.includes("?") ? "&" : "?";
+  return `${clean}${sep}width=${width}&height=${height}&resize=${resize}&quality=${quality}`;
 }
 
 export function optimizeProductImageUrl(
@@ -45,8 +100,14 @@ export function optimizeProductImageUrl(
 
   if (url.includes("supabase.co/storage/v1/object/public")) {
     const clean = stripTransformParams(url);
-    const sep = clean.includes("?") ? "&" : "?";
-    return `${clean}${sep}width=${w}&height=${h}&resize=${supabaseResize}&quality=${q}`;
+    if (needsModernProxy(clean)) {
+      return modernRasterUrl(clean, w, h, q, supabaseResize);
+    }
+    return supabaseSizedUrl(clean, w, h, q, supabaseResize);
+  }
+
+  if (needsModernProxy(url) && /^https?:\/\//i.test(url)) {
+    return modernRasterUrl(stripTransformParams(url), w, h, q, "contain");
   }
 
   return url;
@@ -59,6 +120,8 @@ export function productImageSrcSet(
 ): string | undefined {
   if (!src?.trim()) return undefined;
   const url = src.trim();
+  if (url.startsWith("/") || url.startsWith("data:")) return undefined;
+
   const { w, q, fit, supabaseResize } = SIZE[size];
   const widths = [Math.round(w * 0.67), w, Math.round(w * 1.5)];
   const ratio = size === "hero" || size === "banner" ? 0.5 : 0.75;
@@ -67,19 +130,32 @@ export function productImageSrcSet(
     const base = url.split("?")[0];
     return widths
       .map((width) => {
-        const h = Math.round(width * ratio);
-        return `${base}?w=${width}&h=${h}&q=${q}&auto=format&fm=webp&fit=${fit} ${width}w`;
+        const height = Math.round(width * ratio);
+        return `${base}?w=${width}&h=${height}&q=${q}&auto=format&fm=webp&fit=${fit} ${width}w`;
       })
       .join(", ");
   }
 
   if (url.includes("supabase.co/storage/v1/object/public")) {
     const clean = stripTransformParams(url);
+    const proxy = needsModernProxy(clean);
     return widths
       .map((width) => {
-        const h = Math.round(width * ratio);
-        const sep = clean.includes("?") ? "&" : "?";
-        return `${clean}${sep}width=${width}&height=${h}&resize=${supabaseResize}&quality=${q} ${width}w`;
+        const height = Math.round(width * ratio);
+        const href = proxy
+          ? modernRasterUrl(clean, width, height, q, supabaseResize)
+          : supabaseSizedUrl(clean, width, height, q, supabaseResize);
+        return `${href} ${width}w`;
+      })
+      .join(", ");
+  }
+
+  if (needsModernProxy(url) && /^https?:\/\//i.test(url)) {
+    const clean = stripTransformParams(url);
+    return widths
+      .map((width) => {
+        const height = Math.round(width * ratio);
+        return `${modernRasterUrl(clean, width, height, q, "contain")} ${width}w`;
       })
       .join(", ");
   }

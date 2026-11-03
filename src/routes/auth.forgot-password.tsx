@@ -10,11 +10,16 @@ import { Label } from "@/components/ui/label";
 import { Mail, ArrowLeft, Loader2, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { SmartZoneLogo } from "@/components/site/SmartZoneLogo";
+import { buildPageHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/auth/forgot-password")({
-  head: () => ({
-    meta: [{ title: "Reset Password — SmartZone — IT Solutions, Smart Automation & Electronics" }],
-  }),
+  head: () =>
+    buildPageHead({
+      title: "Reset Password — SmartZone",
+      description: "Reset your SmartZone account password securely.",
+      path: "/auth/forgot-password",
+      noindex: true,
+    }),
   component: ForgotPassword,
 });
 

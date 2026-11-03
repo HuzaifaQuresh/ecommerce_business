@@ -10,6 +10,8 @@ export type StaffUser = {
   phone: string | null;
   created_at?: string;
   is_disabled: boolean;
+  /** May send customer email from info@smartzone.pk (Super Admin always true). */
+  can_send_customer_email: boolean;
 };
 
 export type StaffRemovalMode = "disable" | "restore" | "delete";
@@ -28,15 +30,39 @@ export async function listStaffUsers(): Promise<StaffUser[]> {
   if (error) throw rpcError(error, "Could not load users");
   if (!Array.isArray(data)) return [];
 
-  return data.map((row: any) => ({
-    user_id: String(row.user_id),
-    email: String(row.email ?? ""),
-    name: String(row.full_name || row.email || `User ${String(row.user_id).slice(0, 8)}`),
-    phone: row.phone ? String(row.phone) : null,
-    role: asRole(row.role),
-    created_at: row.created_at ? String(row.created_at) : undefined,
-    is_disabled: Boolean(row.is_disabled),
-  }));
+  return data.map((row: any) => {
+    const role = asRole(row.role);
+    return {
+      user_id: String(row.user_id),
+      email: String(row.email ?? ""),
+      name: String(row.full_name || row.email || `User ${String(row.user_id).slice(0, 8)}`),
+      phone: row.phone ? String(row.phone) : null,
+      role,
+      created_at: row.created_at ? String(row.created_at) : undefined,
+      is_disabled: Boolean(row.is_disabled),
+      can_send_customer_email: role === "super_admin" || Boolean(row.can_send_customer_email),
+    };
+  });
+}
+
+/** Whether the signed-in staff member may send customer email from info@. */
+export async function canSendCustomerEmail(): Promise<boolean> {
+  const { data, error } = await supabase.rpc("staff_can_send_customer_email");
+  if (error) throw rpcError(error, "Could not check email access");
+  return Boolean(data);
+}
+
+/** Super Admin: grant or revoke customer email send for an Admin account. */
+export async function setStaffEmailAccess(userId: string, enabled: boolean) {
+  const { data, error } = await supabase.rpc("staff_set_email_access", {
+    _target_user_id: userId,
+    _enabled: enabled,
+  });
+  if (error) throw rpcError(error, "Could not update email access");
+  if (data && typeof data === "object" && "ok" in (data as object) && (data as { ok?: boolean }).ok === false) {
+    throw new Error((data as { error?: string }).error || "Could not update email access");
+  }
+  return data as { ok?: boolean; can_send_customer_email?: boolean; note?: string } | null;
 }
 
 export async function removeStaffUser(userId: string, mode: StaffRemovalMode) {

@@ -217,39 +217,41 @@ function AdminAnalytics() {
 
       <SectionCard title="Website traffic">
         <p className="text-sm text-muted-foreground -mt-2 mb-4">
-          Unique people on the storefront (Pakistan date). Counting started after this tracker went
-          live — older visits are not backfilled.
+          Storefront sessions by Pakistan date (admin/vendor routes excluded). Today = unique
+          browser sessions. 7d / 30d = visitor-days (daily uniques summed — same person on two days
+          counts twice). Counting started when this tracker went live — older visits are not
+          backfilled.
         </p>
         <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4 mb-6">
           <StatCard
-            label="Visitors today"
+            label="Sessions today"
             value={traffic?.today.uniques ?? 0}
             icon={Users}
             hint={`${traffic?.today.pageviews ?? 0} page views`}
           />
           <StatCard
-            label="Last 7 days"
+            label="Visitor-days (7d)"
             value={traffic?.last7.uniques ?? 0}
             icon={Eye}
             hint={`${traffic?.last7.pageviews ?? 0} page views`}
           />
           <StatCard
-            label="Last 30 days"
+            label="Visitor-days (30d)"
             value={traffic?.last30.uniques ?? 0}
             icon={Users}
             hint={`${traffic?.last30.pageviews ?? 0} page views`}
           />
           <StatCard
-            label="All-time visitors"
-            value={traffic?.allTime.uniques ?? 0}
+            label="Page views tracked"
+            value={traffic?.allTime.pageviews ?? 0}
             icon={Eye}
-            hint={`${traffic?.allTime.pageviews ?? 0} page views`}
+            hint={`${traffic?.allTime.uniques ?? 0} visitor-days since tracker live`}
           />
         </div>
         <div className="grid lg:grid-cols-3 gap-4">
           <div className="lg:col-span-2">
             <p className="text-xs font-medium text-muted-foreground mb-2">
-              Daily unique visitors vs page views — last 14 days
+              Daily sessions vs page views — last 14 days
             </p>
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
@@ -265,7 +267,7 @@ function AdminAnalytics() {
                   <Line
                     type="monotone"
                     dataKey="uniques"
-                    name="Unique visitors"
+                    name="Sessions"
                     stroke="#FF7A00"
                     strokeWidth={2}
                     dot={{ r: 3 }}

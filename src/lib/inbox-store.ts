@@ -205,6 +205,25 @@ export async function updateInboxMessage(
   return current;
 }
 
+/** Merge meta / status patches onto an inbox row (site survey dispatch). */
+export async function patchInboxMessage(
+  kv: KVNamespace,
+  id: string,
+  patch: {
+    status?: InboxStatus;
+    meta?: InboxMessage["meta"];
+  },
+): Promise<InboxMessage | null> {
+  const current = await getInboxMessage(kv, id);
+  if (!current) return null;
+  if (patch.status) current.status = patch.status;
+  if (patch.meta) {
+    current.meta = { ...(current.meta ?? {}), ...patch.meta };
+  }
+  await kv.put(msgKey(current.id), JSON.stringify(current));
+  return current;
+}
+
 /**
  * Reliable delete for Cloudflare KV:
  * 1) Record id in deleted set (prevents resurrection)

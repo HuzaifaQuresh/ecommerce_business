@@ -67,6 +67,7 @@ const entries = [
   urlEntry(`${SITE}/`, "1.0", "daily"),
   urlEntry(`${SITE}/products`, "0.9", "daily"),
   urlEntry(`${SITE}/iot-solutions`, "0.9", "weekly"),
+  urlEntry(`${SITE}/pcb`, "0.9", "weekly"),
   urlEntry(`${SITE}/iot-sensors`, "0.95", "weekly"),
   urlEntry(`${SITE}/smart-home`, "0.95", "weekly"),
   urlEntry(`${SITE}/zigbee-sensors`, "0.95", "weekly"),

@@ -306,17 +306,57 @@
     visibility: hidden !important;
   }
   .print\:block,
-  .print\:block * {
+  .print\:block *,
+  .sz-print-sheet,
+  .sz-print-sheet * {
     visibility: visible !important;
   }
-  .print\:block {
+  .print\:block,
+  .sz-print-sheet {
     display: block !important;
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 100%;
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
   }
   .print\:hidden {
     display: none !important;
+  }
+  /* Keep logos + product photos crisp on paper / PDF. */
+  .sz-print-img,
+  .sz-print-brand-logo,
+  .sz-print-logo-mark,
+  .sz-print-sheet img {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    color-adjust: exact !important;
+    object-fit: contain !important;
+  }
+  .sz-print-img {
+    max-width: 64px !important;
+    max-height: 64px !important;
+    width: 64px !important;
+    height: 64px !important;
+    background: #fff !important;
+    border: 1px solid #ccc !important;
+  }
+  .sz-print-brand-logo {
+    max-width: 72px !important;
+    max-height: 72px !important;
+    width: 72px !important;
+    height: 72px !important;
+  }
+  .sz-print-watermark {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  .sz-print-logo-mark {
+    max-width: 200px !important;
+    max-height: 200px !important;
+    width: 200px !important;
+    height: 200px !important;
+    opacity: 0.1 !important;
   }
 }

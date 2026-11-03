@@ -1,8 +1,11 @@
 import { createStart, createMiddleware } from "@tanstack/react-start";
 
+import { attachSupabaseAuth } from "./integrations/supabase/auth-attacher";
 import { renderErrorPage } from "./lib/error-page";
 import { applyHttpCachePolicy } from "./lib/http-cache";
 import { canonicalRedirect } from "./lib/canonical";
+import { handleInboxNotify } from "./lib/inbox-notify-api";
+import { handlePcbUpload } from "./lib/pcb-upload-api";
 import { legacySeoRedirect } from "./lib/legacy-seo";
 import { serveSitemap, tryServeSeoDocument } from "./lib/seo-documents";
 
@@ -18,6 +21,12 @@ const errorMiddleware = createMiddleware().server(async ({ next, request }) => {
     if (seoSync) return applyHttpCachePolicy(request, seoSync);
 
     const pathname = new URL(request.url).pathname;
+    if (pathname === "/api/inbox-notify") {
+      return applyHttpCachePolicy(request, await handleInboxNotify(request));
+    }
+    if (pathname === "/api/pcb-upload") {
+      return applyHttpCachePolicy(request, await handlePcbUpload(request));
+    }
     if (pathname === "/sitemap.xml" || pathname === "/sitemap.xml/") {
       return applyHttpCachePolicy(request, await serveSitemap());
     }
@@ -50,4 +59,5 @@ const errorMiddleware = createMiddleware().server(async ({ next, request }) => {
 
 export const startInstance = createStart(() => ({
   requestMiddleware: [errorMiddleware],
+  functionMiddleware: [attachSupabaseAuth],
 }));

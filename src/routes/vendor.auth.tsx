@@ -340,7 +340,7 @@ function VendorAuthPage() {
         return;
       }
       if (error) return toast.error(friendlyError(error.message));
-      const mail = await completeEmailSignup(address, data.user?.id);
+      const mail = await completeEmailSignup(address, data.user?.id, password);
       if (!mail.ok) toast.message(verifyEmailError(mail.error, "signup"));
       toast.success("Seller account created. Verify your email so Super Admin can review your shop.");
       navigate({

@@ -14,13 +14,16 @@ import {
   markPasswordRecovery,
   readAuthRedirectParams,
 } from "@/lib/password-recovery";
+import { buildPageHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/auth/reset-password")({
-  head: () => ({
-    meta: [
-      { title: "Set New Password — SmartZone — IT Solutions, Smart Automation & Electronics" },
-    ],
-  }),
+  head: () =>
+    buildPageHead({
+      title: "Set New Password — SmartZone",
+      description: "Choose a new password for your SmartZone account.",
+      path: "/auth/reset-password",
+      noindex: true,
+    }),
   component: ResetPassword,
 });
 

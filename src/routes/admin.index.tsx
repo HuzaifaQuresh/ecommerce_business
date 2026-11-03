@@ -20,6 +20,7 @@ import {
   Eye,
   ClipboardList,
   ScrollText,
+  CircuitBoard,
 } from "lucide-react";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { QuickActionCard } from "@/components/dashboard/QuickActionCard";
@@ -159,23 +160,23 @@ function Dashboard() {
 
       <DashboardPageHeader
         title="Overview"
-        description="Catalog, revenue, fulfillment, and how many people visited the storefront."
+        description="Catalog, revenue, fulfillment, and storefront traffic (sessions / page views)."
       />
 
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
         <StatCard
-          label="Visitors today"
+          label="Sessions today"
           value={traffic?.today.uniques ?? 0}
           icon={Eye}
           accentClass="bg-[#FF7A00]/10 text-[#FF7A00]"
           hint={`${traffic?.today.pageviews ?? 0} page views today`}
         />
         <StatCard
-          label="All-time visitors"
-          value={traffic?.allTime.uniques ?? 0}
+          label="Page views tracked"
+          value={traffic?.allTime.pageviews ?? 0}
           icon={Users}
           accentClass={`bg-primary/10 ${theme.kpiIcon}`}
-          hint="Unique browsers on the shop"
+          hint={`${traffic?.allTime.uniques ?? 0} visitor-days since tracker live`}
         />
         <StatCard
           label="Active SKUs"
@@ -240,6 +241,12 @@ function Dashboard() {
             label="Site Survey"
             description="Addresses, map pins & field mail"
             icon={ClipboardList}
+          />
+          <QuickActionCard
+            to="/admin/pcb"
+            label="PCB page"
+            description="Edit /pcb images & copy · quote ZIP uploads"
+            icon={CircuitBoard}
           />
           <QuickActionCard
             to="/admin/vouchers"

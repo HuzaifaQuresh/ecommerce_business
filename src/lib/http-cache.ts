@@ -1,11 +1,21 @@
 import { SECURITY_HEADERS } from "@/lib/canonical";
 import { SITE_ORIGIN } from "@/lib/seo";
 
-/** Short CDN cache + SWR for public HTML — cuts TTFB without freezing catalog forever. */
+/**
+ * Public HTML: browser always revalidates; CDN keeps a short TTL only.
+ * Long SWR was serving stale shells after deploy → "This page didn't load" (missing chunks).
+ */
 const HTML_PUBLIC = {
-  "Cache-Control": "public, max-age=0, s-maxage=180, stale-while-revalidate=600",
-  "CDN-Cache-Control": "public, max-age=180, stale-while-revalidate=600",
-  "Cloudflare-CDN-Cache-Control": "public, max-age=180, stale-while-revalidate=600",
+  "Cache-Control": "public, max-age=0, must-revalidate",
+  /** Longer edge TTL cuts TTFB for audits / repeat visitors; browser still revalidates. */
+  "CDN-Cache-Control": "public, max-age=120, stale-while-revalidate=600",
+  "Cloudflare-CDN-Cache-Control": "public, max-age=120, stale-while-revalidate=600",
+} as const;
+
+const STATIC_PUBLIC = {
+  "Cache-Control": "public, max-age=604800, stale-while-revalidate=2592000",
+  "CDN-Cache-Control": "public, max-age=604800, stale-while-revalidate=2592000",
+  "Cloudflare-CDN-Cache-Control": "public, max-age=604800, stale-while-revalidate=2592000",
 } as const;
 
 const HTML_PRIVATE = {
@@ -26,8 +36,6 @@ const ASSET_MISS = {
   "CDN-Cache-Control": "no-store",
   "Cloudflare-CDN-Cache-Control": "no-store",
 } as const;
-
-const STATIC_ICON = "public, max-age=604800, stale-while-revalidate=2592000";
 
 const PRIVATE_HTML_PREFIXES = [
   "/admin",
@@ -113,9 +121,15 @@ export function applyHttpCachePolicy(request: Request, response: Response): Resp
     pathname === "/icon-192.png" ||
     pathname === "/icon-512.png" ||
     pathname === "/smartzone-logo.png" ||
-    pathname === "/smartzone-logo.svg"
+    pathname === "/smartzone-logo.svg" ||
+    pathname === "/og-image.svg" ||
+    pathname === "/placeholder-product.svg"
   ) {
-    return withSecurity(setHeaders(response, { "Cache-Control": STATIC_ICON }));
+    return withSecurity(setHeaders(response, STATIC_PUBLIC));
+  }
+
+  if (pathname.startsWith("/banners/") || pathname.startsWith("/brand/")) {
+    return withSecurity(setHeaders(response, STATIC_PUBLIC));
   }
 
   // Hashed /assets/* must never pick up HTML public-cache rules (even on 404 shells).
@@ -124,6 +138,12 @@ export function applyHttpCachePolicy(request: Request, response: Response): Resp
       return withSecurity(setHeaders(response, ASSET_MISS));
     }
     return withSecurity(setHeaders(response, ASSET_IMMUTABLE));
+  }
+
+  // Inbox and other server functions were cached at the edge, so new mail
+  // stayed invisible until that cached list expired.
+  if (pathname.startsWith("/_serverFn")) {
+    return withSecurity(setHeaders(response, HTML_PRIVATE));
   }
 
   if (!contentType.includes("text/html")) {

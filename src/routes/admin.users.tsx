@@ -42,9 +42,11 @@ import {
   assignUserRole,
   listStaffUsers,
   removeStaffUser,
+  setStaffEmailAccess,
   type StaffRemovalMode,
   type StaffUser,
 } from "@/lib/staff-rbac";
+import { Switch } from "@/components/ui/switch";
 import {
   deleteVendorApplication,
   deleteVendorShop,
@@ -138,6 +140,7 @@ function AdminUsers() {
     email: "",
     role: "admin" as AppRole,
   });
+  const [emailAccessBusy, setEmailAccessBusy] = useState<string | null>(null);
 
   const {
     data: usersData,
@@ -509,7 +512,8 @@ function AdminUsers() {
                   </span>
                 </h2>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Disable login to block access and keep orders. Delete only when the account must be removed.
+                  Disable login to block access and keep orders. Email access lets Admins send from
+                  info@smartzone.pk (Super Admin always can).
                 </p>
               </div>
               <div className="relative w-full sm:w-72">
@@ -530,20 +534,21 @@ function AdminUsers() {
                     <th className="p-3 font-semibold">User</th>
                     <th className="hidden p-3 font-semibold md:table-cell">Email</th>
                     <th className="p-3 font-semibold">Role</th>
+                    <th className="hidden p-3 font-semibold lg:table-cell">info@ send</th>
                     <th className="p-3 font-semibold text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody>
                   {loadingUsers && (
                     <tr>
-                      <td colSpan={4} className="p-10 text-center text-muted-foreground">
+                      <td colSpan={5} className="p-10 text-center text-muted-foreground">
                         Loading registered users…
                       </td>
                     </tr>
                   )}
                   {usersError && (
                     <tr>
-                      <td colSpan={4} className="p-10 text-center text-sm text-destructive">
+                      <td colSpan={5} className="p-10 text-center text-sm text-destructive">
                         Could not load users
                         {usersQueryError instanceof Error ? `: ${usersQueryError.message}` : "."}
                       </td>
@@ -552,6 +557,8 @@ function AdminUsers() {
                   {filteredUsers.map((row) => {
                     const isSelf = row.user_id === user?.id;
                     const lastSuper = row.role === "super_admin" && superAdminCount <= 1;
+                    const emailToggleable = row.role === "admin";
+                    const emailLockedOn = row.role === "super_admin";
                     return (
                       <tr key={row.user_id} className="border-t transition-colors hover:bg-muted/30">
                         <td className="p-3">
@@ -571,12 +578,78 @@ function AdminUsers() {
                           {row.phone && (
                             <div className="text-xs text-muted-foreground">{row.phone}</div>
                           )}
+                          <div className="mt-2 flex items-center gap-2 lg:hidden">
+                            <span className="text-[11px] text-muted-foreground">info@ send</span>
+                            {emailLockedOn || emailToggleable ? (
+                              <Switch
+                                checked={row.can_send_customer_email}
+                                disabled={
+                                  emailLockedOn ||
+                                  emailAccessBusy === row.user_id ||
+                                  row.is_disabled
+                                }
+                                onCheckedChange={(checked) => {
+                                  void (async () => {
+                                    setEmailAccessBusy(row.user_id);
+                                    try {
+                                      await setStaffEmailAccess(row.user_id, checked);
+                                      toast.success(
+                                        checked
+                                          ? `Email access granted to ${row.name}`
+                                          : `Email access revoked from ${row.name}`,
+                                      );
+                                      await refetchUsers();
+                                    } catch (err: any) {
+                                      toast.error(err?.message || "Could not update email access");
+                                    } finally {
+                                      setEmailAccessBusy(null);
+                                    }
+                                  })();
+                                }}
+                              />
+                            ) : (
+                              <span className="text-[11px] text-muted-foreground">—</span>
+                            )}
+                          </div>
                         </td>
                         <td className="hidden p-3 text-xs text-muted-foreground md:table-cell">
                           {row.email || "—"}
                         </td>
                         <td className="p-3">
                           <RoleBadge role={row.role} />
+                        </td>
+                        <td className="hidden p-3 lg:table-cell">
+                          {emailLockedOn ? (
+                            <div className="flex items-center gap-2">
+                              <Switch checked disabled />
+                              <span className="text-[11px] text-muted-foreground">Always on</span>
+                            </div>
+                          ) : emailToggleable ? (
+                            <Switch
+                              checked={row.can_send_customer_email}
+                              disabled={emailAccessBusy === row.user_id || row.is_disabled}
+                              onCheckedChange={(checked) => {
+                                void (async () => {
+                                  setEmailAccessBusy(row.user_id);
+                                  try {
+                                    await setStaffEmailAccess(row.user_id, checked);
+                                    toast.success(
+                                      checked
+                                        ? `Email access granted to ${row.name}`
+                                        : `Email access revoked from ${row.name}`,
+                                    );
+                                    await refetchUsers();
+                                  } catch (err: any) {
+                                    toast.error(err?.message || "Could not update email access");
+                                  } finally {
+                                    setEmailAccessBusy(null);
+                                  }
+                                })();
+                              }}
+                            />
+                          ) : (
+                            <span className="text-xs text-muted-foreground">—</span>
+                          )}
                         </td>
                         <td className="p-3 text-right">
                           <DropdownMenu>

@@ -52,17 +52,30 @@ export function RotatingPromoSlot({
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
     >
-      {slides.map((slide, index) => (
-        <div
-          key={`${index}-${slide.title}`}
-          className={cn(
-            "absolute inset-0 transition-opacity duration-700 ease-in-out",
-            index === current ? "opacity-100 z-10" : "opacity-0 z-0 pointer-events-none",
-          )}
-        >
-          {renderSlide(slide, index === current, index)}
-        </div>
-      ))}
+      {slides.map((slide, index) => {
+        const active = index === current;
+        // Only mount nearby slides so SSR/crawlers don't preload every banner.
+        if (!active && Math.abs(index - current) > 1 && slides.length > 2) {
+          return (
+            <div
+              key={`${index}-${slide.title}`}
+              className="absolute inset-0 opacity-0 pointer-events-none"
+              aria-hidden
+            />
+          );
+        }
+        return (
+          <div
+            key={`${index}-${slide.title}`}
+            className={cn(
+              "absolute inset-0 transition-opacity duration-700 ease-in-out",
+              active ? "opacity-100 z-10" : "opacity-0 z-0 pointer-events-none",
+            )}
+          >
+            {renderSlide(slide, active, index)}
+          </div>
+        );
+      })}
       {showDots && slides.length > 1 ? (
         <div className="absolute bottom-3 right-3 z-20 flex gap-1.5">
           {slides.map((slide, idx) => (
@@ -102,7 +115,12 @@ export function PromoBannerCard({
       {photo ? (
         <img
           src={photo}
-          alt={title}
+          alt={title || "SmartZone promo"}
+          width={800}
+          height={400}
+          loading="lazy"
+          decoding="async"
+          fetchPriority="low"
           className="absolute inset-0 h-full w-full object-cover object-center"
         />
       ) : (

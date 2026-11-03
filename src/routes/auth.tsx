@@ -20,19 +20,17 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { SmartZoneLogo } from "@/components/site/SmartZoneLogo";
+import { buildPageHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/auth")({
-  head: () => ({
-    meta: [
-      { title: "Sign In — SmartZone — IT Solutions, Smart Automation & Electronics" },
-      { property: "og:title", content: "Sign In — SmartZone" },
-      {
-        property: "og:description",
-        content:
-          "Sign in to SmartZone to manage your orders, smart home IoT hardware, and custom IT automation solutions.",
-      },
-    ],
-  }),
+  head: () =>
+    buildPageHead({
+      title: "Sign In — SmartZone",
+      description:
+        "Sign in to SmartZone to manage orders, smart home IoT hardware, and IT automation solutions.",
+      path: "/auth",
+      noindex: true,
+    }),
   validateSearch: (s: Record<string, unknown>) => ({
     redirect: typeof s.redirect === "string" ? s.redirect : undefined,
     tab: typeof s.tab === "string" ? s.tab : undefined,
@@ -229,7 +227,7 @@ function Auth() {
         return toast.error("An account with this email already exists. Use Sign In instead.");
       }
 
-      const mail = await completeEmailSignup(address, data.user?.id);
+      const mail = await completeEmailSignup(address, data.user?.id, password);
       setBusy(false);
       if (!mail.ok) {
         toast.message(verifyEmailError(mail.error, "signup"));

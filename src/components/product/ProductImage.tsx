@@ -53,7 +53,7 @@ export function ProductImage({
         src={displaySrc}
         srcSet={set}
         sizes={srcSet ? "(max-width: 1024px) 100vw, 560px" : undefined}
-        alt={alt}
+        alt={alt?.trim() ? alt.trim() : "SmartZone Pakistan IoT Sensor & Smart Home Device"}
         loading={priority ? "eager" : "lazy"}
         decoding="async"
         fetchPriority={priority ? "high" : undefined}

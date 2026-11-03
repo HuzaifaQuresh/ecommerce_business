@@ -13,6 +13,7 @@ import { applyHttpCachePolicy } from "./lib/http-cache";
 import { canonicalRedirect } from "./lib/canonical";
 import { legacySeoRedirect } from "./lib/legacy-seo";
 import { serveSitemap, tryServeSeoDocument } from "./lib/seo-documents";
+import { handleInboxNotify } from "./lib/inbox-notify-api";
 
 type ServerEntry = { fetch: RequestHandler<Register> };
 
@@ -85,6 +86,7 @@ export default createServerEntry({
       if (seoSync) return applyHttpCachePolicy(request, seoSync);
 
       const pathname = new URL(request.url).pathname;
+      if (pathname === "/api/inbox-notify") return handleInboxNotify(request);
       if (pathname === "/sitemap.xml" || pathname === "/sitemap.xml/") {
         return applyHttpCachePolicy(request, await serveSitemap());
       }

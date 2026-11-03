@@ -25,6 +25,8 @@ type AuthCtx = {
   isAdmin: boolean;
   isSuperAdmin: boolean;
   isVendor: boolean;
+  /** May send customer email from info@smartzone.pk (Super Admin always true). */
+  canSendCustomerEmail: boolean;
   loading: boolean;
   signOut: () => Promise<void>;
   refreshSession: () => Promise<void>;
@@ -38,7 +40,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profileName, setProfileName] = useState("");
   const [roles, setRoles] = useState<AppRole[]>([]);
+  const [canSendCustomerEmail, setCanSendCustomerEmail] = useState(false);
   const [loading, setLoading] = useState(true);
+
+  const loadEmailAccess = useCallback(async (nextRoles: AppRole[]) => {
+    if (nextRoles.includes("super_admin")) {
+      setCanSendCustomerEmail(true);
+      return;
+    }
+    if (!nextRoles.includes("admin")) {
+      setCanSendCustomerEmail(false);
+      return;
+    }
+    try {
+      const { data, error } = await supabase.rpc("staff_can_send_customer_email");
+      if (error) {
+        setCanSendCustomerEmail(false);
+        return;
+      }
+      setCanSendCustomerEmail(Boolean(data));
+    } catch {
+      setCanSendCustomerEmail(false);
+    }
+  }, []);
 
   const applySession = useCallback(async (s: Session | null) => {
     const onVerifyRoute =
@@ -52,6 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(null);
       setProfileName("");
       setRoles([]);
+      setCanSendCustomerEmail(false);
       setLoading(false);
       return;
     }
@@ -60,6 +85,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!s?.user) {
       setProfileName("");
       setRoles([]);
+      setCanSendCustomerEmail(false);
       setLoading(false);
       return;
     }
@@ -71,12 +97,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       ]);
       setRoles(nextRoles);
       setProfileName(nextName);
+      await loadEmailAccess(nextRoles);
     } catch {
       setRoles(["user"]);
+      setCanSendCustomerEmail(false);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [loadEmailAccess]);
 
   useEffect(() => {
     let cancelled = false;
@@ -135,14 +163,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } = await supabase.auth.getSession();
     if (!s?.user) {
       setRoles([]);
+      setCanSendCustomerEmail(false);
       return;
     }
     try {
-      setRoles(await loadUserRoles(s.user.id, s.user.email));
+      const nextRoles = await loadUserRoles(s.user.id, s.user.email);
+      setRoles(nextRoles);
+      await loadEmailAccess(nextRoles);
     } catch {
       /* keep current roles */
     }
-  }, []);
+  }, [loadEmailAccess]);
 
   const refreshSession = useCallback(async () => {
     const { data } = await supabase.auth.getSession();
@@ -163,6 +194,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
     setProfileName("");
     setRoles([]);
+    setCanSendCustomerEmail(false);
   }, []);
 
   const isSuperAdmin = roles.includes("super_admin");
@@ -180,6 +212,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAdmin,
       isSuperAdmin,
       isVendor,
+      canSendCustomerEmail: isSuperAdmin || canSendCustomerEmail,
       loading,
       signOut,
       refreshSession,
@@ -193,6 +226,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAdmin,
       isSuperAdmin,
       isVendor,
+      canSendCustomerEmail,
       loading,
       signOut,
       refreshSession,

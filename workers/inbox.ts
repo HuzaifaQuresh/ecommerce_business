@@ -1,6 +1,8 @@
+import { readableEmailBody } from "../src/lib/email-text";
+
 type InboxMessage = {
   id: string;
-  source: "inbound_email" | "contact_form" | "iot_lead" | "site_survey";
+  source: "inbound_email" | "contact_form" | "iot_lead" | "site_survey" | "pcb_quote";
   status: "unread" | "read" | "archived";
   from_name: string;
   from_email: string;
@@ -15,6 +17,7 @@ type IndexEntry = { id: string; created_at: string };
 type Env = {
   INBOX: KVNamespace;
   FORWARD_TO?: string;
+  INBOX_NOTIFY_TOKEN?: string;
 };
 
 const INDEX_KEY = "inbox:index:v1";
@@ -52,18 +55,6 @@ function extractName(value: string): string {
   const named = trimmed.match(/^"?([^"<]+)"?\s*</);
   if (named?.[1]) return named[1].trim();
   return "";
-}
-
-function extractBody(raw: string): string {
-  const parts = raw.split(/\r?\n\r?\n/);
-  const body = parts.slice(1).join("\n\n");
-  const plainIdx = body.search(/content-type:\s*text\/plain/i);
-  if (plainIdx >= 0) {
-    const after = body.slice(plainIdx);
-    const split = after.split(/\r?\n\r?\n/);
-    return (split[1] ?? after).replace(/--[a-zA-Z0-9._=-]+--?\s*$/g, "").trim().slice(0, 20000);
-  }
-  return body.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 20000);
 }
 
 async function appendToIndex(kv: KVNamespace, entry: IndexEntry): Promise<void> {
@@ -124,10 +115,7 @@ export default {
     const subject = decodeMimeWord(
       headerValue(message.headers, raw, "subject") || message.headers.get("subject") || "(no subject)",
     );
-    const body =
-      (raw ? extractBody(raw) : "") ||
-      (raw ? raw.slice(0, 4000) : "") ||
-      "(empty message — headers only)";
+    const body = (raw ? readableEmailBody(raw) : "") || "(empty message)";
 
     const row: InboxMessage = {
       id,
@@ -161,6 +149,29 @@ export default {
       await message.forward(forwardTo);
     } catch (error) {
       console.warn("gmail forward skipped (mail already in Admin Inbox KV)", error);
+    }
+
+    // Other admins do not get the raw forward. Ask the site worker to email them.
+    const notifyToken = env.INBOX_NOTIFY_TOKEN?.trim();
+    if (notifyToken) {
+      try {
+        const notifyRes = await fetch("https://smartzone.pk/api/inbox-notify", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${notifyToken}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            subject: subject || "New inbox message",
+            body: `From: ${from_name || from_email} <${from_email}>\n\n${body.slice(0, 4000)}`,
+            replyTo: from_email.includes("@") ? from_email : undefined,
+            skipEmails: [forwardTo],
+          }),
+        });
+        if (!notifyRes.ok) console.warn("admin inbox fan-out", notifyRes.status);
+      } catch (error) {
+        console.warn("admin inbox fan-out skipped", error);
+      }
     }
   },
 

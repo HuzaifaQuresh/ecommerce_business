@@ -5,10 +5,18 @@ import {
   deleteInboxMessage,
   getInboxMessage,
   listInboxMessages,
+  patchInboxMessage,
   saveInboxMessage,
   updateInboxMessage,
 } from "@/lib/inbox-store";
-import type { InboxLeadMeta, InboxSource, InboxStatus } from "@/lib/inbox";
+import {
+  SURVEY_STAGES,
+  type InboxLeadMeta,
+  type InboxSource,
+  type InboxStatus,
+  type SurveyStage,
+} from "@/lib/inbox";
+import { readableEmailBody } from "@/lib/email-text";
 
 async function inboxKv(): Promise<KVNamespace> {
   const { env } = await import("cloudflare:workers");
@@ -26,11 +34,26 @@ function cleanMeta(input: InboxLeadMeta | undefined): InboxLeadMeta | undefined 
   if (input.address?.trim()) meta.address = input.address.trim().slice(0, 400);
   if (input.city?.trim()) meta.city = input.city.trim().slice(0, 100);
   if (input.area?.trim()) meta.area = input.area.trim().slice(0, 120);
+  if (input.property_type?.trim()) meta.property_type = input.property_type.trim().slice(0, 40);
+  if (input.preferred_window?.trim()) {
+    meta.preferred_window = input.preferred_window.trim().slice(0, 120);
+  }
   if (typeof input.lat === "number" && Number.isFinite(input.lat)) {
     meta.lat = Math.round(input.lat * 1e6) / 1e6;
   }
   if (typeof input.lng === "number" && Number.isFinite(input.lng)) {
     meta.lng = Math.round(input.lng * 1e6) / 1e6;
+  }
+  if (input.survey_stage && SURVEY_STAGES.some((s) => s.value === input.survey_stage)) {
+    meta.survey_stage = input.survey_stage;
+  }
+  if (input.assignee_email?.trim().includes("@")) {
+    meta.assignee_email = input.assignee_email.trim().toLowerCase().slice(0, 160);
+  }
+  if (input.assignee_name?.trim()) meta.assignee_name = input.assignee_name.trim().slice(0, 120);
+  if (input.visit_at?.trim()) meta.visit_at = input.visit_at.trim().slice(0, 40);
+  if (typeof input.internal_notes === "string") {
+    meta.internal_notes = input.internal_notes.trim().slice(0, 4000);
   }
   return Object.keys(meta).length ? meta : undefined;
 }
@@ -38,7 +61,7 @@ function cleanMeta(input: InboxLeadMeta | undefined): InboxLeadMeta | undefined 
 export const submitInboxLead = createServerFn({ method: "POST" })
   .validator(
     (d: {
-      source: "contact_form" | "iot_lead" | "site_survey";
+      source: "contact_form" | "iot_lead" | "site_survey" | "pcb_quote";
       name: string;
       email: string;
       subject: string;
@@ -49,6 +72,8 @@ export const submitInboxLead = createServerFn({ method: "POST" })
       address?: string;
       city?: string;
       area?: string;
+      property_type?: string;
+      preferred_window?: string;
       lat?: number;
       lng?: number;
     }) => d,
@@ -61,6 +86,9 @@ export const submitInboxLead = createServerFn({ method: "POST" })
     if (!name || !email.includes("@") || !message) {
       throw new Error("Name, email, and message are required");
     }
+    if (data.source === "site_survey" && !data.address?.trim()) {
+      throw new Error("Site address is required for a site survey");
+    }
 
     const meta = cleanMeta({
       phone: data.phone,
@@ -69,17 +97,25 @@ export const submitInboxLead = createServerFn({ method: "POST" })
       address: data.address,
       city: data.city,
       area: data.area,
+      property_type: data.property_type,
+      preferred_window: data.preferred_window,
       lat: data.lat,
       lng: data.lng,
+      survey_stage:
+        data.source === "site_survey" || data.source === "iot_lead" || data.source === "pcb_quote"
+          ? "new"
+          : undefined,
     });
 
     const extras = [
       data.company ? `Company: ${data.company}` : "",
       data.phone ? `Phone: ${data.phone}` : "",
       data.solution ? `Solution: ${data.solution}` : "",
+      data.property_type ? `Property: ${data.property_type}` : "",
       data.address ? `Address: ${data.address}` : "",
       data.area ? `Area: ${data.area}` : "",
       data.city ? `City: ${data.city}` : "",
+      data.preferred_window ? `Preferred visit: ${data.preferred_window}` : "",
       typeof data.lat === "number" && typeof data.lng === "number"
         ? `Map pin: ${data.lat}, ${data.lng}`
         : "",
@@ -100,8 +136,14 @@ export const submitInboxLead = createServerFn({ method: "POST" })
       }),
     );
     const { notifyAdminInbox } = await import("@/lib/send-admin-email");
+    const notifySubject =
+      data.source === "site_survey"
+        ? `Site survey: ${subject}`
+        : data.source === "pcb_quote"
+          ? `PCB quote: ${subject}`
+          : subject;
     const notified = await notifyAdminInbox({
-      subject: data.source === "site_survey" ? `Site survey: ${subject}` : subject,
+      subject: notifySubject,
       body: `From: ${name} <${email}>\n\n${body}`,
       replyTo: email,
     });
@@ -117,10 +159,12 @@ export const fetchOutboundMailHealth = createServerFn({ method: "GET" }).handler
   return getOutboundMailHealth();
 });
 
-export const fetchInboxMessages = createServerFn({ method: "GET" }).handler(async () => {
-  const kv = await inboxKv();
-  return listInboxMessages(kv);
-});
+export const fetchInboxMessages = createServerFn({ method: "GET" })
+  .validator((d: { fresh?: number } | undefined) => d ?? {})
+  .handler(async () => {
+    const kv = await inboxKv();
+    return listInboxMessages(kv);
+  });
 
 export const updateInboxStatus = createServerFn({ method: "POST" })
   .validator((d: { id: string; status: InboxStatus }) => d)
@@ -143,6 +187,9 @@ export const deleteInboxMessageFn = createServerFn({ method: "POST" })
 export const replyInboxMessageFn = createServerFn({ method: "POST" })
   .validator((d: { id: string; body: string }) => d)
   .handler(async ({ data }) => {
+    const { requireCustomerEmailActor } = await import("@/lib/staff-email-actor");
+    const actor = await requireCustomerEmailActor();
+
     const body = data.body.trim().slice(0, 8000);
     if (!body) throw new Error("Reply cannot be empty");
 
@@ -151,11 +198,9 @@ export const replyInboxMessageFn = createServerFn({ method: "POST" })
     if (!message) throw new Error("Message not found");
     if (!message.from_email.includes("@")) throw new Error("This message has no reply address");
 
-    const quoted = message.body
-      .split("\n")
-      .map((line) => `> ${line}`)
-      .join("\n");
-    const outbound = `${body}\n\n--\nSmartZone\nhttps://smartzone.pk\ninfo@smartzone.pk\n\nOn ${new Date(message.created_at).toUTCString()}, ${message.from_name || message.from_email} wrote:\n${quoted}`;
+    // Keep outbound lean: signature only. Full thread history already lives in Admin Inbox.
+    // Quoting prior turns here makes the next customer reply balloon with nested "> On … wrote:".
+    const outbound = `${body}\n\n--\nSmartZone\nhttps://smartzone.pk\ninfo@smartzone.pk`;
 
     const { sendCustomerReply } = await import("@/lib/send-admin-email");
     const outboundResult = await sendCustomerReply({
@@ -178,6 +223,9 @@ export const replyInboxMessageFn = createServerFn({ method: "POST" })
       body: `${deliveryNote}${body}`,
       from_email: "info@smartzone.pk",
       sent_at: new Date().toISOString(),
+      sent_by_user_id: actor.userId,
+      sent_by_name: actor.name,
+      sent_by_email: actor.email,
     });
 
     return {
@@ -187,13 +235,57 @@ export const replyInboxMessageFn = createServerFn({ method: "POST" })
       composeUrl: outboundResult.composeUrl,
       detail: outboundResult.detail,
       saved: true as const,
+      sentBy: { name: actor.name, email: actor.email },
     };
+  });
+
+/** Update site-survey dispatch fields (stage, assignee, visit, notes). */
+export const updateSiteSurveyFn = createServerFn({ method: "POST" })
+  .validator(
+    (d: {
+      id: string;
+      survey_stage?: SurveyStage;
+      assignee_email?: string;
+      visit_at?: string;
+      internal_notes?: string;
+      markRead?: boolean;
+    }) => d,
+  )
+  .handler(async ({ data }) => {
+    const kv = await inboxKv();
+    const metaPatch: InboxLeadMeta = {};
+    if (data.survey_stage) {
+      if (!SURVEY_STAGES.some((s) => s.value === data.survey_stage)) {
+        throw new Error("Invalid survey stage");
+      }
+      metaPatch.survey_stage = data.survey_stage;
+    }
+    if (typeof data.assignee_email === "string") {
+      const email = data.assignee_email.trim().toLowerCase();
+      metaPatch.assignee_email = email.includes("@") ? email.slice(0, 160) : "";
+    }
+    if (typeof data.visit_at === "string") {
+      metaPatch.visit_at = data.visit_at.trim().slice(0, 40);
+    }
+    if (typeof data.internal_notes === "string") {
+      metaPatch.internal_notes = data.internal_notes.trim().slice(0, 4000);
+    }
+
+    const updated = await patchInboxMessage(kv, data.id, {
+      status: data.markRead ? "read" : undefined,
+      meta: Object.keys(metaPatch).length ? metaPatch : undefined,
+    });
+    if (!updated) return { ok: true as const, missing: true as const };
+    return { ok: true as const, missing: false as const, message: updated };
   });
 
 /** Forward a site survey to a field engineer / relevant person via email. */
 export const forwardSiteSurveyFn = createServerFn({ method: "POST" })
   .validator((d: { id: string; toEmail: string; note?: string }) => d)
   .handler(async ({ data }) => {
+    const { requireCustomerEmailActor } = await import("@/lib/staff-email-actor");
+    const actor = await requireCustomerEmailActor();
+
     const toEmail = data.toEmail.trim().slice(0, 160);
     if (!toEmail.includes("@")) throw new Error("Enter a valid assignee email");
 
@@ -220,13 +312,16 @@ export const forwardSiteSurveyFn = createServerFn({ method: "POST" })
       meta?.phone ? `Phone: ${meta.phone}` : "",
       meta?.company ? `Company: ${meta.company}` : "",
       meta?.solution ? `Solution: ${meta.solution}` : "",
+      meta?.property_type ? `Property: ${meta.property_type}` : "",
       meta?.address ? `Address: ${meta.address}` : "",
       meta?.area ? `Area: ${meta.area}` : "",
       meta?.city ? `City: ${meta.city}` : "",
+      meta?.preferred_window ? `Customer preferred visit: ${meta.preferred_window}` : "",
+      meta?.visit_at ? `Scheduled visit: ${meta.visit_at}` : "",
       maps ? `Maps: ${maps}` : "",
       "",
       "--- Original request ---",
-      message.body,
+      readableEmailBody(message.body),
       note ? `\n--- Admin note ---\n${note}` : "",
       "",
       "Reply to the customer from Admin → Site Survey, or contact them directly.",
@@ -242,11 +337,28 @@ export const forwardSiteSurveyFn = createServerFn({ method: "POST" })
       body,
     });
 
+    const nextStage: SurveyStage =
+      message.meta?.survey_stage === "new" || !message.meta?.survey_stage
+        ? "scheduled"
+        : (message.meta.survey_stage as SurveyStage);
+
+    await patchInboxMessage(kv, message.id, {
+      status: "read",
+      meta: {
+        assignee_email: toEmail.toLowerCase(),
+        survey_stage: nextStage,
+        ...(note ? { internal_notes: [message.meta?.internal_notes, note].filter(Boolean).join("\n\n") } : {}),
+      },
+    });
+
     await appendInboxReply(kv, message.id, {
       id: crypto.randomUUID(),
-      body: `${result.delivered ? (result.adminRelay ? "[Admin Gmail relay] " : "") : "[Open Gmail to deliver] "}Forwarded to ${toEmail}${note ? `\n\nNote: ${note}` : ""}`,
+      body: `${result.delivered ? (result.adminRelay ? "[Admin Gmail relay] " : "") : "[Open Gmail to deliver] "}Assigned / forwarded to ${toEmail}${note ? `\n\nNote: ${note}` : ""}`,
       from_email: "info@smartzone.pk",
       sent_at: new Date().toISOString(),
+      sent_by_user_id: actor.userId,
+      sent_by_name: actor.name,
+      sent_by_email: actor.email,
     });
 
     return {
@@ -256,5 +368,6 @@ export const forwardSiteSurveyFn = createServerFn({ method: "POST" })
       composeUrl: result.composeUrl,
       detail: result.detail,
       saved: true as const,
+      sentBy: { name: actor.name, email: actor.email },
     };
   });

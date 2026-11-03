@@ -19,11 +19,16 @@ import {
 } from "@/lib/verify-email";
 import { supabase } from "@/integrations/supabase/client";
 import { sendSmartZoneRecoveryEmail, sendSmartZoneSignupEmail } from "@/api/auth-mail";
+import { buildPageHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/auth/verify-email")({
-  head: () => ({
-    meta: [{ title: "Verify Email — SmartZone — IT Solutions, Smart Automation & Electronics" }],
-  }),
+  head: () =>
+    buildPageHead({
+      title: "Verify Email — SmartZone",
+      description: "Verify your email to activate your SmartZone account.",
+      path: "/auth/verify-email",
+      noindex: true,
+    }),
   component: VerifyEmailPage,
 });
 

@@ -2,18 +2,20 @@ import { useCallback, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
 import { ChevronDown } from "lucide-react";
-import { CATEGORY_CATALOG, type CategoryNode } from "@/lib/categories";
+import { CATEGORY_CATALOG, CATEGORY_LANDING_LINKS, type CategoryNode } from "@/lib/categories";
 import { cn } from "@/lib/utils";
 
 const CLOSE_MS = 100;
 
 function CategoryNavItem({ dept }: { dept: CategoryNode }) {
+  const landing = CATEGORY_LANDING_LINKS[dept.name];
   const triggerRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState({ left: 0, top: 0 });
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const children = dept.children ?? [];
-  const hasSubs = children.length > 0;
+  const hasSubs = !landing && children.length > 0;
+  const label = landing?.label ?? dept.name;
 
   const updatePosition = useCallback(() => {
     const el = triggerRef.current;
@@ -84,6 +86,19 @@ function CategoryNavItem({ dept }: { dept: CategoryNode }) {
       document.body,
     );
 
+  if (landing) {
+    return (
+      <div className="relative shrink-0">
+        <Link
+          to={landing.to}
+          className="inline-flex items-center px-3 h-10 text-xs font-semibold whitespace-nowrap transition text-slate-600 hover:text-primary hover:bg-slate-50"
+        >
+          {label}
+        </Link>
+      </div>
+    );
+  }
+
   return (
     <>
       <div ref={triggerRef} className="relative shrink-0" onMouseEnter={show} onMouseLeave={hide}>
@@ -97,7 +112,7 @@ function CategoryNavItem({ dept }: { dept: CategoryNode }) {
               : "text-slate-600 hover:text-primary hover:bg-slate-50",
           )}
         >
-          {dept.name}
+          {label}
           {hasSubs && (
             <ChevronDown
               className={cn(
@@ -152,16 +167,28 @@ function MoreCategoriesDropdown({ depts }: { depts: CategoryNode[] }) {
       >
         <div className="rounded-lg border border-slate-200 bg-white text-slate-800 shadow-xl ring-1 ring-black/5 p-5 animate-in fade-in-0 zoom-in-95 duration-150 w-[580px] max-h-[80vh] overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
           <div className="grid grid-cols-2 gap-6">
-            {depts.map((dept) => (
+            {depts.map((dept) => {
+              const landing = CATEGORY_LANDING_LINKS[dept.name];
+              const label = landing?.label ?? dept.name;
+              return (
               <div key={dept.name} className="space-y-1.5">
-                <Link
-                  to="/products"
-                  search={{ category: dept.name } as never}
-                  className="block text-xs font-bold text-slate-800 hover:text-primary transition"
-                >
-                  {dept.name}
-                </Link>
-                {dept.children && dept.children.length > 0 && (
+                {landing ? (
+                  <Link
+                    to={landing.to}
+                    className="block text-xs font-bold text-slate-800 hover:text-primary transition"
+                  >
+                    {label}
+                  </Link>
+                ) : (
+                  <Link
+                    to="/products"
+                    search={{ category: dept.name } as never}
+                    className="block text-xs font-bold text-slate-800 hover:text-primary transition"
+                  >
+                    {label}
+                  </Link>
+                )}
+                {!landing && dept.children && dept.children.length > 0 && (
                   <ul className="space-y-1">
                     {dept.children.slice(0, 5).map((sub) => (
                       <li key={sub}>
@@ -187,8 +214,12 @@ function MoreCategoriesDropdown({ depts }: { depts: CategoryNode[] }) {
                     )}
                   </ul>
                 )}
+                {landing ? (
+                  <p className="text-[11px] text-slate-500">Design · fab · assembly quotes</p>
+                ) : null}
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </div>,

@@ -41,9 +41,9 @@ export const DEFAULT_IOT_PAGE_BANDS: IotPageBandsConfig = {
       button_text: "PLAN A HOME",
       hide_text: false,
       images: [
-        "https://images.unsplash.com/photo-1558002038-1055907df827?auto=format&fit=crop&w=1600&q=75&fm=webp",
-        "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1600&q=75&fm=webp",
-        "https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=1600&q=75&fm=webp",
+        "/banners/lineup-home.webp",
+        "/banners/lineup-zigbee.webp",
+        "/banners/lineup-climate.webp",
       ],
     },
     {
@@ -54,9 +54,9 @@ export const DEFAULT_IOT_PAGE_BANDS: IotPageBandsConfig = {
       button_text: "CCTV PACKAGES",
       hide_text: false,
       images: [
-        "https://images.unsplash.com/photo-1557597774-9d273bdfea9d?auto=format&fit=crop&w=1600&q=75&fm=webp",
-        "https://images.unsplash.com/photo-1614064641938-3bbee52942c7?auto=format&fit=crop&w=1600&q=75&fm=webp",
-        "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?auto=format&fit=crop&w=1600&q=75&fm=webp",
+        "/banners/lineup-cctv.webp",
+        "/banners/lineup-entry.webp",
+        "/banners/lineup-locks.webp",
       ],
     },
     {
@@ -67,9 +67,9 @@ export const DEFAULT_IOT_PAGE_BANDS: IotPageBandsConfig = {
       button_text: "INDUSTRIAL QUOTE",
       hide_text: false,
       images: [
-        "https://images.unsplash.com/photo-1581092918056-0c4c3acd3789?auto=format&fit=crop&w=1600&q=75&fm=webp",
-        "https://images.unsplash.com/photo-1565043666747-69f6646db940?auto=format&fit=crop&w=1600&q=75&fm=webp",
-        "https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=1600&q=75&fm=webp",
+        "/banners/lineup-plc.webp",
+        "/banners/lineup-drives.webp",
+        "/banners/lineup-power.webp",
       ],
     },
     {
@@ -80,9 +80,9 @@ export const DEFAULT_IOT_PAGE_BANDS: IotPageBandsConfig = {
       button_text: "GATE SYSTEMS",
       hide_text: false,
       images: [
-        "https://images.unsplash.com/photo-1486325212027-8081e485255e?auto=format&fit=crop&w=1600&q=75&fm=webp",
-        "https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=1600&q=75&fm=webp",
-        "https://images.unsplash.com/photo-1449965408869-eaa3f722e40d?auto=format&fit=crop&w=1600&q=75&fm=webp",
+        "/banners/lineup-gates.webp",
+        "/banners/lineup-locks.webp",
+        "/banners/lineup-entry.webp",
       ],
     },
     {
@@ -93,9 +93,9 @@ export const DEFAULT_IOT_PAGE_BANDS: IotPageBandsConfig = {
       button_text: "SAFETY SYSTEMS",
       hide_text: false,
       images: [
-        "https://images.unsplash.com/photo-1504328345606-18bbc8c9d7d1?auto=format&fit=crop&w=1600&q=75&fm=webp",
-        "https://images.unsplash.com/photo-1581092160562-40aa08e78837?auto=format&fit=crop&w=1600&q=75&fm=webp",
-        "https://images.unsplash.com/photo-1582719471384-894fbb16e074?auto=format&fit=crop&w=1600&q=75&fm=webp",
+        "/banners/lineup-safety.webp",
+        "/banners/lineup-climate.webp",
+        "/banners/lineup-zigbee.webp",
       ],
     },
     {
@@ -106,9 +106,9 @@ export const DEFAULT_IOT_PAGE_BANDS: IotPageBandsConfig = {
       button_text: "REMOTE SITES",
       hide_text: false,
       images: [
-        "https://images.unsplash.com/photo-1544197150-b99a5804f08d?auto=format&fit=crop&w=1600&q=75&fm=webp",
-        "https://images.unsplash.com/photo-1558494949-ef010cbdcc31?auto=format&fit=crop&w=1600&q=75&fm=webp",
-        "https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=1600&q=75&fm=webp",
+        "/banners/lineup-drives.webp",
+        "/banners/lineup-plc.webp",
+        "/banners/lineup-power.webp",
       ],
     },
   ],

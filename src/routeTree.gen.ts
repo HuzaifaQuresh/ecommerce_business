@@ -21,6 +21,7 @@ import { Route as IotDevicesRouteImport } from './routes/iot-devices'
 import { Route as IotSensorsRouteImport } from './routes/iot-sensors'
 import { Route as IotSolutionsRouteImport } from './routes/iot-solutions'
 import { Route as MqttSensorsRouteImport } from './routes/mqtt-sensors'
+import { Route as PcbRouteImport } from './routes/pcb'
 import { Route as ProductsRouteImport } from './routes/products'
 import { Route as SetupRouteImport } from './routes/setup'
 import { Route as SmartHomeRouteImport } from './routes/smart-home'
@@ -35,7 +36,9 @@ import { Route as AdminAnalyticsRouteImport } from './routes/admin.analytics'
 import { Route as AdminAuditRouteImport } from './routes/admin.audit'
 import { Route as AdminInboxRouteImport } from './routes/admin.inbox'
 import { Route as AdminOrdersRouteImport } from './routes/admin.orders'
+import { Route as AdminPcbRouteImport } from './routes/admin.pcb'
 import { Route as AdminProductsRouteImport } from './routes/admin.products'
+import { Route as AdminQuotationsRouteImport } from './routes/admin.quotations'
 import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
 import { Route as AdminSiteSurveyRouteImport } from './routes/admin.site-survey'
 import { Route as AdminUsersRouteImport } from './routes/admin.users'
@@ -120,6 +123,11 @@ const MqttSensorsRoute = MqttSensorsRouteImport.update({
   path: '/mqtt-sensors',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PcbRoute = PcbRouteImport.update({
+  id: '/pcb',
+  path: '/pcb',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProductsRoute = ProductsRouteImport.update({
   id: '/products',
   path: '/products',
@@ -190,9 +198,19 @@ const AdminOrdersRoute = AdminOrdersRouteImport.update({
   path: '/orders',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminPcbRoute = AdminPcbRouteImport.update({
+  id: '/pcb',
+  path: '/pcb',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminProductsRoute = AdminProductsRouteImport.update({
   id: '/products',
   path: '/products',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminQuotationsRoute = AdminQuotationsRouteImport.update({
+  id: '/quotations',
+  path: '/quotations',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminSettingsRoute = AdminSettingsRouteImport.update({
@@ -324,6 +342,7 @@ export interface FileRoutesByFullPath {
   '/iot-sensors': typeof IotSensorsRoute
   '/iot-solutions': typeof IotSolutionsRoute
   '/mqtt-sensors': typeof MqttSensorsRoute
+  '/pcb': typeof PcbRoute
   '/products': typeof ProductsRouteWithChildren
   '/setup': typeof SetupRoute
   '/smart-home': typeof SmartHomeRoute
@@ -336,7 +355,9 @@ export interface FileRoutesByFullPath {
   '/admin/audit': typeof AdminAuditRoute
   '/admin/inbox': typeof AdminInboxRoute
   '/admin/orders': typeof AdminOrdersRouteWithChildren
+  '/admin/pcb': typeof AdminPcbRoute
   '/admin/products': typeof AdminProductsRoute
+  '/admin/quotations': typeof AdminQuotationsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/site-survey': typeof AdminSiteSurveyRoute
   '/admin/users': typeof AdminUsersRoute
@@ -374,6 +395,7 @@ export interface FileRoutesByTo {
   '/iot-sensors': typeof IotSensorsRoute
   '/iot-solutions': typeof IotSolutionsRoute
   '/mqtt-sensors': typeof MqttSensorsRoute
+  '/pcb': typeof PcbRoute
   '/setup': typeof SetupRoute
   '/smart-home': typeof SmartHomeRoute
   '/tuya-sensors': typeof TuyaSensorsRoute
@@ -382,7 +404,9 @@ export interface FileRoutesByTo {
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/audit': typeof AdminAuditRoute
   '/admin/inbox': typeof AdminInboxRoute
+  '/admin/pcb': typeof AdminPcbRoute
   '/admin/products': typeof AdminProductsRoute
+  '/admin/quotations': typeof AdminQuotationsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/site-survey': typeof AdminSiteSurveyRoute
   '/admin/users': typeof AdminUsersRoute
@@ -423,6 +447,7 @@ export interface FileRoutesById {
   '/iot-sensors': typeof IotSensorsRoute
   '/iot-solutions': typeof IotSolutionsRoute
   '/mqtt-sensors': typeof MqttSensorsRoute
+  '/pcb': typeof PcbRoute
   '/products': typeof ProductsRouteWithChildren
   '/setup': typeof SetupRoute
   '/smart-home': typeof SmartHomeRoute
@@ -435,7 +460,9 @@ export interface FileRoutesById {
   '/admin/audit': typeof AdminAuditRoute
   '/admin/inbox': typeof AdminInboxRoute
   '/admin/orders': typeof AdminOrdersRouteWithChildren
+  '/admin/pcb': typeof AdminPcbRoute
   '/admin/products': typeof AdminProductsRoute
+  '/admin/quotations': typeof AdminQuotationsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/site-survey': typeof AdminSiteSurveyRoute
   '/admin/users': typeof AdminUsersRoute
@@ -477,6 +504,7 @@ export interface FileRouteTypes {
     | '/iot-sensors'
     | '/iot-solutions'
     | '/mqtt-sensors'
+    | '/pcb'
     | '/products'
     | '/setup'
     | '/smart-home'
@@ -489,7 +517,9 @@ export interface FileRouteTypes {
     | '/admin/audit'
     | '/admin/inbox'
     | '/admin/orders'
+    | '/admin/pcb'
     | '/admin/products'
+    | '/admin/quotations'
     | '/admin/settings'
     | '/admin/site-survey'
     | '/admin/users'
@@ -527,6 +557,7 @@ export interface FileRouteTypes {
     | '/iot-sensors'
     | '/iot-solutions'
     | '/mqtt-sensors'
+    | '/pcb'
     | '/setup'
     | '/smart-home'
     | '/tuya-sensors'
@@ -535,7 +566,9 @@ export interface FileRouteTypes {
     | '/admin/analytics'
     | '/admin/audit'
     | '/admin/inbox'
+    | '/admin/pcb'
     | '/admin/products'
+    | '/admin/quotations'
     | '/admin/settings'
     | '/admin/site-survey'
     | '/admin/users'
@@ -575,6 +608,7 @@ export interface FileRouteTypes {
     | '/iot-sensors'
     | '/iot-solutions'
     | '/mqtt-sensors'
+    | '/pcb'
     | '/products'
     | '/setup'
     | '/smart-home'
@@ -587,7 +621,9 @@ export interface FileRouteTypes {
     | '/admin/audit'
     | '/admin/inbox'
     | '/admin/orders'
+    | '/admin/pcb'
     | '/admin/products'
+    | '/admin/quotations'
     | '/admin/settings'
     | '/admin/site-survey'
     | '/admin/users'
@@ -628,6 +664,7 @@ export interface RootRouteChildren {
   IotSensorsRoute: typeof IotSensorsRoute
   IotSolutionsRoute: typeof IotSolutionsRoute
   MqttSensorsRoute: typeof MqttSensorsRoute
+  PcbRoute: typeof PcbRoute
   ProductsRoute: typeof ProductsRouteWithChildren
   SetupRoute: typeof SetupRoute
   SmartHomeRoute: typeof SmartHomeRoute
@@ -722,6 +759,13 @@ declare module '@tanstack/react-router' {
       path: '/mqtt-sensors'
       fullPath: '/mqtt-sensors'
       preLoaderRoute: typeof MqttSensorsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pcb': {
+      id: '/pcb'
+      path: '/pcb'
+      fullPath: '/pcb'
+      preLoaderRoute: typeof PcbRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/products': {
@@ -822,11 +866,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminOrdersRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/pcb': {
+      id: '/admin/pcb'
+      path: '/pcb'
+      fullPath: '/admin/pcb'
+      preLoaderRoute: typeof AdminPcbRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/products': {
       id: '/admin/products'
       path: '/products'
       fullPath: '/admin/products'
       preLoaderRoute: typeof AdminProductsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/quotations': {
+      id: '/admin/quotations'
+      path: '/quotations'
+      fullPath: '/admin/quotations'
+      preLoaderRoute: typeof AdminQuotationsRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/settings': {
@@ -1039,7 +1097,9 @@ interface AdminRouteChildren {
   AdminAuditRoute: typeof AdminAuditRoute
   AdminInboxRoute: typeof AdminInboxRoute
   AdminOrdersRoute: typeof AdminOrdersRouteWithChildren
+  AdminPcbRoute: typeof AdminPcbRoute
   AdminProductsRoute: typeof AdminProductsRoute
+  AdminQuotationsRoute: typeof AdminQuotationsRoute
   AdminSettingsRoute: typeof AdminSettingsRoute
   AdminSiteSurveyRoute: typeof AdminSiteSurveyRoute
   AdminUsersRoute: typeof AdminUsersRoute
@@ -1052,7 +1112,9 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminAuditRoute: AdminAuditRoute,
   AdminInboxRoute: AdminInboxRoute,
   AdminOrdersRoute: AdminOrdersRouteWithChildren,
+  AdminPcbRoute: AdminPcbRoute,
   AdminProductsRoute: AdminProductsRoute,
+  AdminQuotationsRoute: AdminQuotationsRoute,
   AdminSettingsRoute: AdminSettingsRoute,
   AdminSiteSurveyRoute: AdminSiteSurveyRoute,
   AdminUsersRoute: AdminUsersRoute,
@@ -1130,6 +1192,7 @@ const rootRouteChildren: RootRouteChildren = {
   IotSensorsRoute: IotSensorsRoute,
   IotSolutionsRoute: IotSolutionsRoute,
   MqttSensorsRoute: MqttSensorsRoute,
+  PcbRoute: PcbRoute,
   ProductsRoute: ProductsRouteWithChildren,
   SetupRoute: SetupRoute,
   SmartHomeRoute: SmartHomeRoute,

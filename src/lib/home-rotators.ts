@@ -72,16 +72,14 @@ export const DEFAULT_PROMO_PAIR: PromoPairConfig = {
       link: "/products",
       button_text: "SHOP NOW",
       hide_text: false,
-      image_url:
-        "https://images.unsplash.com/photo-1558002038-1055907df827?auto=format&fit=crop&w=1200&q=75&fm=webp",
+      image_url: "/banners/lineup-climate.webp",
     },
     {
       title: "Enterprise IoT Hardware",
       link: "/products",
       button_text: "SHOP NOW",
       hide_text: false,
-      image_url:
-        "https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=1200&q=75&fm=webp",
+      image_url: "/banners/lineup-power.webp",
     },
   ],
   right: [
@@ -90,16 +88,14 @@ export const DEFAULT_PROMO_PAIR: PromoPairConfig = {
       link: "/products?category=Smart%20Security%20Cameras",
       button_text: "SHOP NOW",
       hide_text: false,
-      image_url:
-        "https://images.unsplash.com/photo-1557597774-9d273bdfea9d?auto=format&fit=crop&w=1200&q=75&fm=webp",
+      image_url: "/banners/lineup-entry.webp",
     },
     {
       title: "Industrial PLC & Automation",
       link: "/iot-solutions",
       button_text: "SHOP NOW",
       hide_text: false,
-      image_url:
-        "https://images.unsplash.com/photo-1581092918056-0c4c3acd3789?auto=format&fit=crop&w=1200&q=75&fm=webp",
+      image_url: "/banners/lineup-drives.webp",
     },
   ],
 };
@@ -111,8 +107,7 @@ export const DEFAULT_HOME_SOLUTIONS: HomeSolutionsConfig = {
       badge: "Smart Home",
       title: "Whole-Home Automation",
       desc: "Lighting, climate, curtains, and locks on one Tuya / Zigbee stack — villa and apartment ready.",
-      image_url:
-        "https://images.unsplash.com/photo-1558002038-1055907df827?auto=format&fit=crop&w=1400&q=75&fm=webp",
+      image_url: "/banners/lineup-home.webp",
       button_text: "PLAN A HOME",
       link: "/iot-solutions",
       hide_text: false,
@@ -121,8 +116,7 @@ export const DEFAULT_HOME_SOLUTIONS: HomeSolutionsConfig = {
       badge: "CCTV",
       title: "AI Surveillance Packages",
       desc: "Hikvision / Dahua cameras with human detect, NVR, and active deterrence — sized for homes and sites.",
-      image_url:
-        "https://images.unsplash.com/photo-1557597774-9d273bdfea9d?auto=format&fit=crop&w=1400&q=75&fm=webp",
+      image_url: "/banners/lineup-cctv.webp",
       button_text: "CCTV PACKAGES",
       link: "/products?category=Smart%20Security%20Cameras",
       hide_text: false,
@@ -131,8 +125,7 @@ export const DEFAULT_HOME_SOLUTIONS: HomeSolutionsConfig = {
       badge: "Access",
       title: "Sliding & Swing Gate Automation",
       desc: "Gate motors, photocells, remotes, and ANPR override — villas, factories, and society gates.",
-      image_url:
-        "https://images.unsplash.com/photo-1486325212027-8081e485255e?auto=format&fit=crop&w=1400&q=75&fm=webp",
+      image_url: "/banners/lineup-gates.webp",
       button_text: "GATE SYSTEMS",
       link: "/iot-solutions",
       hide_text: false,
@@ -141,8 +134,7 @@ export const DEFAULT_HOME_SOLUTIONS: HomeSolutionsConfig = {
       badge: "Industrial",
       title: "PLC, SCADA & Telemetry",
       desc: "Siemens / Weintek panels, edge gateways, and dashboards for plants and unmanned sites.",
-      image_url:
-        "https://images.unsplash.com/photo-1581092918056-0c4c3acd3789?auto=format&fit=crop&w=1400&q=75&fm=webp",
+      image_url: "/banners/lineup-plc.webp",
       button_text: "INDUSTRIAL QUOTE",
       link: "/iot-solutions",
       hide_text: false,
@@ -151,8 +143,7 @@ export const DEFAULT_HOME_SOLUTIONS: HomeSolutionsConfig = {
       badge: "Perimeter",
       title: "Electric Fence & Perimeter",
       desc: "Energizers, sirens, and camera overlay for plots, factories, and farm boundaries.",
-      image_url:
-        "https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=1400&q=75&fm=webp",
+      image_url: "/banners/lineup-safety.webp",
       button_text: "SAFETY SYSTEMS",
       link: "/iot-solutions",
       hide_text: false,

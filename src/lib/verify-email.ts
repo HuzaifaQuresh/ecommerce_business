@@ -52,7 +52,7 @@ export function clearPendingVerification() {
   sessionStorage.removeItem(PENDING_KEY);
 }
 
-export async function completeEmailSignup(email: string, userId?: string): Promise<SendSignupResult> {
+export async function completeEmailSignup(email: string, userId?: string, password?: string): Promise<SendSignupResult> {
   const address = email.trim().toLowerCase();
   persistPendingVerification(address, "signup");
   try {
@@ -60,15 +60,36 @@ export async function completeEmailSignup(email: string, userId?: string): Promi
   } catch {
     /* still send the confirmation mail */
   }
-  return sendSmartZoneSignupEmail({ data: { email: address, userId } });
+  return sendSmartZoneSignupEmail({ data: { email: address, userId, password } });
 }
 
 export async function verifyEmailCode(email: string, token: string, type: EmailOtpType) {
-  return supabase.auth.verifyOtp({
-    email: email.trim().toLowerCase(),
-    token: token.trim(),
+  const cleanEmail = email.trim().toLowerCase();
+  const cleanToken = token.trim();
+  const primary = await supabase.auth.verifyOtp({
+    email: cleanEmail,
+    token: cleanToken,
     type,
   });
+  if (!primary.error) return primary;
+
+  // If signup code verification failed with default type, retry with email & magiclink
+  if (type === "signup") {
+    const retryEmail = await supabase.auth.verifyOtp({
+      email: cleanEmail,
+      token: cleanToken,
+      type: "email",
+    });
+    if (!retryEmail.error) return retryEmail;
+
+    const retryMagic = await supabase.auth.verifyOtp({
+      email: cleanEmail,
+      token: cleanToken,
+      type: "magiclink",
+    });
+    if (!retryMagic.error) return retryMagic;
+  }
+  return primary;
 }
 
 export async function verifyEmailTokenHash(tokenHash: string, type: EmailOtpType) {

@@ -1,10 +1,18 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import { CATEGORY_LANDING_LINKS } from "@/lib/categories";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { z } from "zod";
 import { fetchProducts } from "@/api/products";
 import { catalogListKey } from "@/lib/catalog-version";
-import { categorySeo } from "@/lib/seo";
+import {
+  breadcrumbJsonLd,
+  buildPageHead,
+  categorySeo,
+  collectionPageJsonLd,
+  DEFAULT_META,
+  ldJsonScript,
+} from "@/lib/seo";
 import { ProductCard, type Product } from "@/components/site/ProductCard";
 import {
   ProductCategoryChips,
@@ -34,6 +42,11 @@ const PAGE_SIZE = 24;
 
 export const Route = createFileRoute("/products/")({
   validateSearch: searchSchema,
+  beforeLoad: ({ search }) => {
+    const category = typeof search.category === "string" ? search.category : "";
+    const landing = category ? CATEGORY_LANDING_LINKS[category] : undefined;
+    if (landing) throw redirect({ to: landing.to });
+  },
   loaderDeps: ({ search: { category } }) => ({ category }),
   loader: ({ context: { queryClient }, deps: { category } }) =>
     queryClient.ensureQueryData({
@@ -63,24 +76,31 @@ export const Route = createFileRoute("/products/")({
       category && !brand
         ? `/products?category=${encodeURIComponent(category)}`
         : "/products";
-    return {
-      meta: [
-        { title },
-        { name: "description", content: description },
-        {
-          name: "keywords",
-          content:
-            "smartzone, smartzone pk, iot sensor, smart home, zigbee sensors, automations, MQTT sensors, wifi sensors, tuya sensor Pakistan, iot devices Pakistan",
-        },
-        { property: "og:title", content: title },
-        { property: "og:description", content: description },
-        { property: "og:url", content: `https://smartzone.pk${canonicalPath}` },
-        ...(brand || match.search.q || match.search.sort
-          ? [{ name: "robots", content: "noindex,follow" }]
-          : []),
-      ],
-      links: [{ rel: "canonical", href: `https://smartzone.pk${canonicalPath}` }],
-    };
+    const noindex = Boolean(brand || match.search.q || match.search.sort);
+    return buildPageHead({
+      title,
+      description,
+      path: canonicalPath,
+      keywords: DEFAULT_META.keywords,
+      noindex,
+      scripts: noindex
+        ? undefined
+        : [
+            ldJsonScript(
+              collectionPageJsonLd({
+                name: title,
+                description,
+                urlPath: canonicalPath,
+              }),
+            ),
+            ldJsonScript(
+              breadcrumbJsonLd([
+                { name: "Home", path: "/" },
+                { name: category || "Products", path: canonicalPath },
+              ]),
+            ),
+          ],
+    });
   },
   component: ProductsPage,
 });
@@ -225,9 +245,9 @@ function ProductsPage() {
                 <h1 className="text-base sm:text-lg font-bold leading-tight">
                   {category
                     ? isTopLevelCategory(category)
-                      ? category
+                      ? `${category} in Pakistan`
                       : `${getParentCategory(category)} — ${category}`
-                    : "All Products"}
+                    : "IoT Devices & Smart Home Products in Pakistan"}
                 </h1>
                 <p className="text-xs text-muted-foreground mt-0.5">
                   {q ? (
@@ -236,6 +256,7 @@ function ProductsPage() {
                     </>
                   ) : null}
                   {filtered.length} product{filtered.length !== 1 && "s"} found
+                  {!q && !category ? " · PKR pricing · COD nationwide" : ""}
                 </p>
               </div>
             </div>

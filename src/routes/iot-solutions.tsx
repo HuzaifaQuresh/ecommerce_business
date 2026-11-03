@@ -22,6 +22,7 @@ import { PageContainer } from "@/components/site/PageLayout";
 import { IotAboutVisual, IotSolutionBands, IotSolutionsHeroBackdrop } from "@/components/site/IotSolutionBands";
 import { HomeSectionBadge, HomeSectionHeader } from "@/components/site/HomeSectionHeader";
 import { submitInboxLead } from "@/api/inbox";
+import { SiteSurveyMapPicker, type MapPinValue } from "@/components/site/SiteSurveyMapPicker";
 import { ADDON_SUITES, SOLUTIONS } from "@/lib/solutions";
 import { toast } from "sonner";
 import { useSiteSettings } from "@/hooks/useSiteSettings";
@@ -30,35 +31,61 @@ import {
   officeAddressFromSettings,
 } from "@/lib/storefront-contact";
 
+import {
+  breadcrumbJsonLd,
+  buildPageHead,
+  faqPageJsonLd,
+  ldJsonScript,
+  servicePageJsonLd,
+} from "@/lib/seo";
+import {
+  BRAND_ENTITY,
+  IOT_SOLUTIONS_AEO_FAQ,
+  speakableWebPageJsonLd,
+} from "@/lib/geo-aeo";
+import { AeoFaqSection } from "@/components/site/AeoFaqSection";
+
 export const Route = createFileRoute("/iot-solutions")({
-  head: () => ({
-    meta: [
-      {
-        title: "IoT Solutions & Smart Home Automations Pakistan | SmartZone",
-      },
-      {
-        name: "description",
-        content:
-          "SmartZone IoT solutions — smart home automations, Zigbee/WiFi/MQTT sensors, Tuya installs, CCTV and industrial IoT in Islamabad & Pakistan. Book a survey on smartzone.pk.",
-      },
-      {
-        name: "keywords",
-        content:
-          "smartzone, smartzone pk, iot sensor, smart home, zigbee sensors, automations, MQTT sensors, wifi sensors, tuya sensor Pakistan, iot devices Pakistan",
-      },
-      {
-        property: "og:title",
-        content: "IoT Solutions & Smart Home Automations Pakistan | SmartZone",
-      },
-      {
-        property: "og:description",
-        content:
-          "Custom IoT installs for homes, offices, and industry — sensors, automations, and hardware from smartzone.pk.",
-      },
-      { property: "og:url", content: "https://smartzone.pk/iot-solutions" },
-    ],
-    links: [{ rel: "canonical", href: "https://smartzone.pk/iot-solutions" }],
-  }),
+  head: () =>
+    buildPageHead({
+      title: "IoT Solutions & Smart Home Automations Pakistan | SmartZone",
+      description:
+        "SmartZone IoT solutions — smart home automations, Zigbee/WiFi/MQTT sensors, Tuya installs, CCTV and industrial IoT in Islamabad & Pakistan. Book a survey on smartzone.pk.",
+      path: "/iot-solutions",
+      keywords:
+        "smartzone, smartzone pk, iot sensor, smart home, zigbee sensors, automations, MQTT sensors, wifi sensors, tuya sensor Pakistan, iot devices Pakistan",
+      scripts: [
+        ldJsonScript(
+          servicePageJsonLd({
+            name: "IoT Solutions & Smart Home Automations",
+            description:
+              "Custom IoT installs for homes, offices, and industry — sensors, automations, CCTV and industrial systems from smartzone.pk.",
+            path: "/iot-solutions",
+            serviceTypes: [
+              "IoT solutions",
+              "Smart home automation",
+              "CCTV installation",
+              "Industrial automation",
+              "Site survey",
+            ],
+          }),
+        ),
+        ldJsonScript(
+          speakableWebPageJsonLd({
+            name: "IoT Solutions Pakistan | SmartZone",
+            description: BRAND_ENTITY.definition,
+            path: "/iot-solutions",
+          }),
+        ),
+        ldJsonScript(faqPageJsonLd(IOT_SOLUTIONS_AEO_FAQ)),
+        ldJsonScript(
+          breadcrumbJsonLd([
+            { name: "Home", path: "/" },
+            { name: "IoT Solutions", path: "/iot-solutions" },
+          ]),
+        ),
+      ],
+    }),
   component: Solutions,
 });
 
@@ -68,8 +95,27 @@ const EMPTY = {
   email: "",
   phone: "",
   solution: "",
+  property_type: "",
+  address: "",
+  city: "",
+  preferred_window: "",
   message: "",
 };
+
+const PROPERTY_TYPES = [
+  { value: "villa", label: "Villa / house" },
+  { value: "society", label: "Society / apartment" },
+  { value: "office", label: "Office" },
+  { value: "factory", label: "Factory / plant" },
+  { value: "other", label: "Other" },
+];
+
+const VISIT_WINDOWS = [
+  { value: "Weekday morning", label: "Weekday morning" },
+  { value: "Weekday afternoon", label: "Weekday afternoon" },
+  { value: "Weekend", label: "Weekend" },
+  { value: "Flexible / call to schedule", label: "Flexible / call to schedule" },
+];
 
 const STACK = ["Hikvision", "Dahua", "ZKTeco", "Tuya", "Siemens", "NVIDIA Jetson"];
 
@@ -87,6 +133,7 @@ function ConsultationForm({
   const { data: settings } = useSiteSettings();
   const contactEmail = contactEmailFromSettings(settings);
   const [form, setForm] = useState({ ...EMPTY, solution: defaultSolution });
+  const [pin, setPin] = useState<MapPinValue | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
 
@@ -98,6 +145,10 @@ function ConsultationForm({
     event.preventDefault();
     if (!form.name.trim() || !form.email.trim() || !form.email.includes("@") || !form.solution) {
       toast.error("Name, email, and solution are required");
+      return;
+    }
+    if (!form.address.trim()) {
+      toast.error("Enter the site address so our engineer can find it");
       return;
     }
     setBusy(true);
@@ -112,6 +163,12 @@ function ConsultationForm({
           company: form.company.trim(),
           phone: form.phone.trim(),
           solution: form.solution,
+          property_type: form.property_type,
+          address: form.address.trim(),
+          city: form.city.trim(),
+          preferred_window: form.preferred_window,
+          lat: pin?.lat,
+          lng: pin?.lng,
         },
       });
       setDone(true);
@@ -145,6 +202,7 @@ function ConsultationForm({
             onClick={() => {
               setDone(false);
               setForm({ ...EMPTY });
+              setPin(null);
             }}
           >
             Send another request
@@ -205,26 +263,99 @@ function ConsultationForm({
           />
         </div>
       </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <Label>Solution of interest *</Label>
+          <Select value={form.solution} onValueChange={(v) => setForm({ ...form, solution: v })}>
+            <SelectTrigger className="mt-1.5 min-h-[44px]">
+              <SelectValue placeholder="Select a solution…" />
+            </SelectTrigger>
+            <SelectContent>
+              {SOLUTIONS.map((s) => (
+                <SelectItem key={s.title} value={s.title}>
+                  {s.title}
+                </SelectItem>
+              ))}
+              {ADDON_SUITES.filter((s) => !SOLUTIONS.some((p) => p.title === s.title)).map((s) => (
+                <SelectItem key={s.title} value={s.title}>
+                  {s.title}
+                </SelectItem>
+              ))}
+              <SelectItem value="Custom">Custom / other IoT project</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div>
+          <Label>Property type</Label>
+          <Select
+            value={form.property_type}
+            onValueChange={(v) => setForm({ ...form, property_type: v })}
+          >
+            <SelectTrigger className="mt-1.5 min-h-[44px]">
+              <SelectValue placeholder="Villa, factory…" />
+            </SelectTrigger>
+            <SelectContent>
+              {PROPERTY_TYPES.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="sm:col-span-2">
+          <Label htmlFor={`${idPrefix}-address`}>Site address *</Label>
+          <Input
+            id={`${idPrefix}-address`}
+            autoComplete="street-address"
+            placeholder="Street, landmark, sector…"
+            className="mt-1.5 min-h-[44px]"
+            value={form.address}
+            onChange={(e) => setForm({ ...form, address: e.target.value })}
+            required
+          />
+        </div>
+        <div>
+          <Label htmlFor={`${idPrefix}-city`}>City</Label>
+          <Input
+            id={`${idPrefix}-city`}
+            autoComplete="address-level2"
+            placeholder="Islamabad"
+            className="mt-1.5 min-h-[44px]"
+            value={form.city}
+            onChange={(e) => setForm({ ...form, city: e.target.value })}
+          />
+        </div>
+        <div>
+          <Label>Preferred visit window</Label>
+          <Select
+            value={form.preferred_window}
+            onValueChange={(v) => setForm({ ...form, preferred_window: v })}
+          >
+            <SelectTrigger className="mt-1.5 min-h-[44px]">
+              <SelectValue placeholder="When can we visit?" />
+            </SelectTrigger>
+            <SelectContent>
+              {VISIT_WINDOWS.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
       <div>
-        <Label>Solution of interest *</Label>
-        <Select value={form.solution} onValueChange={(v) => setForm({ ...form, solution: v })}>
-          <SelectTrigger className="mt-1.5 min-h-[44px]">
-            <SelectValue placeholder="Select a solution…" />
-          </SelectTrigger>
-          <SelectContent>
-            {SOLUTIONS.map((s) => (
-              <SelectItem key={s.title} value={s.title}>
-                {s.title}
-              </SelectItem>
-            ))}
-            {ADDON_SUITES.filter((s) => !SOLUTIONS.some((p) => p.title === s.title)).map((s) => (
-              <SelectItem key={s.title} value={s.title}>
-                {s.title}
-              </SelectItem>
-            ))}
-            <SelectItem value="Custom">Custom / other IoT project</SelectItem>
-          </SelectContent>
-        </Select>
+        <Label className="flex items-center gap-1.5">
+          <MapPin className="h-3.5 w-3.5 text-[#FF7A00]" />
+          Drop a pin on the map
+        </Label>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Optional but helps the engineer find the gate / plant entrance.
+        </p>
+        <SiteSurveyMapPicker className="mt-2" value={pin} onChange={setPin} />
       </div>
       <div>
         <Label htmlFor={`${idPrefix}-brief`}>Project brief</Label>
@@ -298,7 +429,7 @@ function Solutions() {
           <h1 className="mt-4 max-w-3xl text-4xl font-extrabold leading-[1.12] tracking-tight sm:text-5xl">
             IoT, CCTV and industrial automation — designed, installed, supported
           </h1>
-          <p className="mt-5 max-w-2xl text-base leading-relaxed text-slate-300 sm:text-lg">
+          <p className="sz-aeo-answer mt-5 max-w-2xl text-base leading-relaxed text-slate-300 sm:text-lg">
             SmartZone is a working command-center practice: Tuya smart home, Hikvision/Dahua
             surveillance, ANPR barriers, ZKTeco access, and PLC/SCADA on the shop floor. Hardware
             from the catalog, commissioning by our engineers.
@@ -360,10 +491,12 @@ function Solutions() {
                   </li>
                 ))}
               </ul>
+              {officeAddress ? (
               <p className="flex items-start gap-2 pt-2 text-sm text-muted-foreground">
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#0052B4]" />
                 {officeAddress}
               </p>
+              ) : null}
             </div>
             <div className="lg:col-span-5 space-y-3">
               <IotAboutVisual />
@@ -424,6 +557,12 @@ function Solutions() {
           </div>
         </PageContainer>
       </section>
+
+      <AeoFaqSection
+        title="IoT solutions — quick answers"
+        lead="SmartZone installs and supplies IoT and smart home systems across Pakistan from Blue Area, Islamabad."
+        items={IOT_SOLUTIONS_AEO_FAQ}
+      />
 
       <section id="quote" className="scroll-mt-24 bg-[#0B192C] py-12 text-white sm:py-16">
         <PageContainer className="py-0">

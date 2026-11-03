@@ -17,10 +17,13 @@ import { ImageOptimizerUploader } from "@/components/ui/ImageOptimizerUploader";
 import { Textarea } from "@/components/ui/textarea";
 import {
   DEFAULT_OFFICE_ADDRESS,
+  DEFAULT_RECEIPT_DETAILS,
   SOCIAL_KEYS,
   SOCIAL_LABELS,
+  headerTopBarEnabled,
   normalizeHttpUrl,
   officeAddressFromSettings,
+  receiptDetailsFromSettings,
   socialLinksFromSettings,
 } from "@/lib/storefront-contact";
 import {
@@ -263,6 +266,7 @@ function AdminSettings() {
     site_name: "SmartZone",
     contact_email: "info@smartzone.pk",
     contact_phone: "",
+    header_top_bar_enabled: true,
     office_address: DEFAULT_OFFICE_ADDRESS,
     office_maps_url: "",
     social_facebook: "",
@@ -278,6 +282,11 @@ function AdminSettings() {
     free_shipping_min_pkr: "15000",
     cod_handling_fee_pkr: "0",
     google_analytics_id: "",
+    receipt_shop_name: DEFAULT_RECEIPT_DETAILS.shop_name,
+    receipt_address: DEFAULT_RECEIPT_DETAILS.address,
+    receipt_email: DEFAULT_RECEIPT_DETAILS.email,
+    receipt_phone: DEFAULT_RECEIPT_DETAILS.phone,
+    receipt_phone_2: "",
   });
   const [siteLogo, setSiteLogo] = useState("");
   const [heroSlides, setHeroSlides] = useState<HomeHeroSlide[]>(defaultHeroSlides);
@@ -307,10 +316,12 @@ function AdminSettings() {
   useEffect(() => {
     if (!settings && !checkout) return;
     const social = socialLinksFromSettings(settings);
+    const receipt = receiptDetailsFromSettings(settings);
     setMeta({
       site_name: String(settings?.site_name ?? "SmartZone").replace(/"/g, ""),
       contact_email: String(settings?.contact_email ?? "").replace(/"/g, ""),
       contact_phone: String(settings?.contact_phone ?? "").replace(/"/g, ""),
+      header_top_bar_enabled: headerTopBarEnabled(settings),
       office_address: officeAddressFromSettings(settings),
       office_maps_url: String(settings?.office_maps_url ?? "")
         .replace(/^"+|"+$/g, "")
@@ -338,6 +349,11 @@ function AdminSettings() {
       google_analytics_id: String(settings?.google_analytics_id ?? "")
         .replace(/^"+|"+$/g, "")
         .trim(),
+      receipt_shop_name: receipt.shop_name,
+      receipt_address: receipt.address,
+      receipt_email: receipt.email,
+      receipt_phone: receipt.phone,
+      receipt_phone_2: receipt.phone_2,
     });
     if (settings?.site_logo) setSiteLogo(String(settings.site_logo).replace(/"/g, ""));
     if (checkout?.payment_methods) setPayments(checkout.payment_methods);
@@ -362,6 +378,7 @@ function AdminSettings() {
       await updateSiteSetting("site_name", JSON.stringify(meta.site_name));
       await updateSiteSetting("contact_email", JSON.stringify(meta.contact_email));
       await updateSiteSetting("contact_phone", JSON.stringify(meta.contact_phone));
+      await updateSiteSetting("header_top_bar_enabled", meta.header_top_bar_enabled);
       await updateSiteSetting("social_links", {
         facebook: normalizeHttpUrl(meta.social_facebook),
         instagram: normalizeHttpUrl(meta.social_instagram),
@@ -385,6 +402,22 @@ function AdminSettings() {
     }
   };
 
+  const saveReceipt = async () => {
+    try {
+      await updateSiteSetting("receipt_details", {
+        shop_name: meta.receipt_shop_name.trim() || DEFAULT_RECEIPT_DETAILS.shop_name,
+        address: meta.receipt_address.trim() || DEFAULT_RECEIPT_DETAILS.address,
+        email: meta.receipt_email.trim() || DEFAULT_RECEIPT_DETAILS.email,
+        phone: meta.receipt_phone.trim() || DEFAULT_RECEIPT_DETAILS.phone,
+        phone_2: meta.receipt_phone_2.trim(),
+      });
+      toast.success("Receipt details saved — Print receipt will use them");
+      await qc.refetchQueries({ queryKey: ["site-settings"] });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not save receipt details");
+    }
+  };
+
   const saveLocation = async () => {
     try {
       await updateSiteSetting("office_address", meta.office_address.trim());
@@ -393,7 +426,7 @@ function AdminSettings() {
         "google_analytics_id",
         JSON.stringify(meta.google_analytics_id.trim()),
       );
-      toast.success("Store location updated on header, footer, and Contact Us");
+      toast.success("Store location updated across the website");
       await qc.refetchQueries({ queryKey: ["site-settings"] });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not save location");
@@ -575,6 +608,23 @@ function AdminSettings() {
               value={meta.contact_phone}
               onChange={(e) => setMeta({ ...meta, contact_phone: e.target.value })}
             />
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Footer, track order, and EasyPaisa / JazzCash. Leave empty to hide the phone on the
+              website.
+            </p>
+          </div>
+          <div className="sm:col-span-2 flex items-center justify-between rounded-lg border p-3">
+            <div>
+              <p className="text-sm font-medium">Header bar</p>
+              <p className="text-xs text-muted-foreground">
+                The dark strip at the top of every page: email, address, Contact Us, and Track
+                Order. Turn off to hide it.
+              </p>
+            </div>
+            <Switch
+              checked={meta.header_top_bar_enabled}
+              onCheckedChange={(v) => setMeta({ ...meta, header_top_bar_enabled: v })}
+            />
           </div>
           <div className="sm:col-span-2">
             <Label>Google Analytics 4 ID</Label>
@@ -596,10 +646,62 @@ function AdminSettings() {
         </Button>
       </SectionCard>
 
+      <SectionCard title="Sales receipt">
+        <p className="text-sm text-muted-foreground mb-4">
+          These lines print at the top of every order receipt. Phone 2 is optional.
+        </p>
+        <div className="grid sm:grid-cols-2 gap-4">
+          <div>
+            <Label>Shop name</Label>
+            <Input
+              className="mt-1.5"
+              value={meta.receipt_shop_name}
+              onChange={(e) => setMeta({ ...meta, receipt_shop_name: e.target.value })}
+            />
+          </div>
+          <div>
+            <Label>Email</Label>
+            <Input
+              className="mt-1.5"
+              value={meta.receipt_email}
+              onChange={(e) => setMeta({ ...meta, receipt_email: e.target.value })}
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <Label>Address</Label>
+            <Input
+              className="mt-1.5"
+              value={meta.receipt_address}
+              onChange={(e) => setMeta({ ...meta, receipt_address: e.target.value })}
+            />
+          </div>
+          <div>
+            <Label>Phone 1</Label>
+            <Input
+              className="mt-1.5"
+              value={meta.receipt_phone}
+              onChange={(e) => setMeta({ ...meta, receipt_phone: e.target.value })}
+            />
+          </div>
+          <div>
+            <Label>Phone 2</Label>
+            <Input
+              className="mt-1.5"
+              placeholder="Optional"
+              value={meta.receipt_phone_2}
+              onChange={(e) => setMeta({ ...meta, receipt_phone_2: e.target.value })}
+            />
+          </div>
+        </div>
+        <Button onClick={() => void saveReceipt()} className="mt-4 bg-[#0B192C] hover:bg-[#0F2C59]">
+          Save receipt
+        </Button>
+      </SectionCard>
+
       <SectionCard title="Store location">
         <p className="text-sm text-muted-foreground mb-4">
-          This is the address on the storefront header, footer, and Contact Us dialog. Save here to
-          change it site-wide.
+          This is the address on the header, footer, Contact Us, and IoT Solutions page. Leave it
+          empty to hide the address everywhere on the website.
         </p>
         <div className="space-y-4">
           <div>

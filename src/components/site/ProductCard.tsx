@@ -86,19 +86,19 @@ export const ProductCard = React.memo(function ProductCard({
         <Link
           to={detailTo}
           params={{ slug: productSlug }}
-          className="relative h-28 w-28 sm:h-36 sm:w-36 shrink-0 rounded-md bg-[#F8FAFC] border border-[#E2E8F0] overflow-hidden block"
+          className="relative flex h-28 w-28 sm:h-36 sm:w-36 shrink-0 items-center justify-center rounded-md bg-[#F8FAFC] border border-[#E2E8F0] overflow-hidden"
         >
           <img
             src={optimizeProductImageUrl(p.image_url, "card")}
             srcSet={productImageSrcSet(p.image_url, "card")}
             sizes={productImageSizes("card")}
-            alt={p.title}
-            width="144"
-            height="144"
+            alt={p.title ? `${p.title} - SmartZone Pakistan` : "IoT Smart Home Device - SmartZone Pakistan"}
+            width={144}
+            height={144}
             loading={priority ? "eager" : "lazy"}
             decoding="async"
             fetchPriority={priority ? "high" : "low"}
-            className="h-full w-full object-contain object-center group-hover:scale-105 transition duration-500"
+            className="mx-auto max-h-full max-w-full object-contain object-center group-hover:scale-105 transition duration-500"
           />
           {p.discount_pct > 0 && (
             <span className="absolute top-1.5 left-1.5 bg-[#FF7A00] text-white text-[10px] font-bold px-1.5 py-0.5 rounded shadow-xs">
@@ -170,19 +170,19 @@ export const ProductCard = React.memo(function ProductCard({
       <Link
         to={detailTo}
         params={{ slug: productSlug }}
-        className="block relative aspect-[4/3] bg-[#F8FAFC] border-b border-[#E2E8F0] overflow-hidden"
+        className="relative flex aspect-[4/3] items-center justify-center bg-[#F8FAFC] border-b border-[#E2E8F0] overflow-hidden"
       >
         <img
           src={optimizeProductImageUrl(p.image_url, "card")}
           srcSet={productImageSrcSet(p.image_url, "card")}
           sizes={productImageSizes("card")}
-          alt={p.title}
-          width="360"
-          height="270"
+          alt={p.title ? `${p.title} - SmartZone Pakistan` : "IoT Smart Home Device - SmartZone Pakistan"}
+          width={360}
+          height={270}
           loading={priority ? "eager" : "lazy"}
           decoding="async"
           fetchPriority={priority ? "high" : "low"}
-          className="absolute inset-0 h-full w-full object-contain object-center group-hover:scale-105 transition duration-500"
+          className="max-h-full max-w-full object-contain object-center group-hover:scale-105 transition duration-500"
         />
         {p.discount_pct > 0 && (
           <span className="absolute top-2 left-2 bg-[#FF7A00] text-white text-[10px] sm:text-xs font-bold px-2 py-0.5 rounded shadow-xs">

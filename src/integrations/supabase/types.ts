@@ -8,6 +8,90 @@ export type Database = {
   };
   public: {
     Tables: {
+      quotations: {
+        Row: {
+          id: string;
+          quote_no: string;
+          customer_name: string;
+          phone: string;
+          email: string;
+          address: string;
+          notes: string;
+          valid_days: number;
+          discount_pkr: number;
+          extra_pkr: number;
+          show_watermark: boolean;
+          created_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          quote_no: string;
+          customer_name: string;
+          phone?: string;
+          email?: string;
+          address?: string;
+          notes?: string;
+          valid_days?: number;
+          discount_pkr?: number;
+          extra_pkr?: number;
+          show_watermark?: boolean;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          quote_no?: string;
+          customer_name?: string;
+          phone?: string;
+          email?: string;
+          address?: string;
+          notes?: string;
+          valid_days?: number;
+          discount_pkr?: number;
+          extra_pkr?: number;
+          show_watermark?: boolean;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      quotation_items: {
+        Row: {
+          id: string;
+          quotation_id: string;
+          product_id: string | null;
+          title: string;
+          quantity: number;
+          price_pkr: number;
+          sort_order: number;
+          image_url: string | null;
+        };
+        Insert: {
+          id?: string;
+          quotation_id: string;
+          product_id?: string | null;
+          title: string;
+          quantity: number;
+          price_pkr: number;
+          sort_order?: number;
+          image_url?: string | null;
+        };
+        Update: {
+          id?: string;
+          quotation_id?: string;
+          product_id?: string | null;
+          title?: string;
+          quantity?: number;
+          price_pkr?: number;
+          sort_order?: number;
+          image_url?: string | null;
+        };
+        Relationships: [];
+      };
       order_items: {
         Row: {
           id: string;
@@ -356,6 +440,7 @@ export type Database = {
       };
       profiles: {
         Row: {
+          can_send_customer_email: boolean;
           created_at: string;
           full_name: string | null;
           id: string;
@@ -363,6 +448,7 @@ export type Database = {
           updated_at: string;
         };
         Insert: {
+          can_send_customer_email?: boolean;
           created_at?: string;
           full_name?: string | null;
           id: string;
@@ -370,6 +456,7 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          can_send_customer_email?: boolean;
           created_at?: string;
           full_name?: string | null;
           id?: string;
@@ -484,7 +571,19 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"];
           created_at: string;
           is_disabled: boolean;
+          can_send_customer_email: boolean;
         }[];
+      };
+      staff_can_send_customer_email: {
+        Args: Record<PropertyKey, never>;
+        Returns: boolean;
+      };
+      staff_set_email_access: {
+        Args: {
+          _target_user_id: string;
+          _enabled: boolean;
+        };
+        Returns: Json;
       };
       admin_remove_user: {
         Args: {

@@ -27,11 +27,13 @@ export function HomePromoPair() {
             slides={pair.left}
             delayMs={delayMs}
             className="h-[200px] sm:h-[240px] lg:h-[280px] rounded-lg"
-            renderSlide={(slide) => (
-              <div className="absolute inset-0">
-                <PromoBannerCard {...slide} />
-              </div>
-            )}
+            renderSlide={(slide, active) =>
+              active ? (
+                <div className="absolute inset-0">
+                  <PromoBannerCard {...slide} />
+                </div>
+              ) : null
+            }
           />
         ) : null}
         {pair.right.length ? (
@@ -40,11 +42,13 @@ export function HomePromoPair() {
             delayMs={delayMs}
             offsetMs={900}
             className="h-[200px] sm:h-[240px] lg:h-[280px] rounded-lg"
-            renderSlide={(slide) => (
-              <div className="absolute inset-0">
-                <PromoBannerCard {...slide} />
-              </div>
-            )}
+            renderSlide={(slide, active) =>
+              active ? (
+                <div className="absolute inset-0">
+                  <PromoBannerCard {...slide} />
+                </div>
+              ) : null
+            }
           />
         ) : null}
       </div>

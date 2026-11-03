@@ -30,11 +30,20 @@ import { ensureTuyaCatalogLoaded, initializeMockProductsOnClient } from "@/lib/m
 import { fetchSiteSettings, SITE_SETTINGS_QUERY_KEY, SITE_SETTINGS_STALE_MS } from "@/api/settings";
 import {
   DEFAULT_META,
+  DEFAULT_OG_IMAGE,
   absoluteUrl,
   ldJsonScript,
   organizationJsonLd,
   websiteJsonLd,
 } from "@/lib/seo";
+import {
+  contactEmailFromSettings,
+  contactPhoneFromSettings,
+  officeAddressFromSettings,
+  socialLinksFromSettings,
+  visibleSocials,
+} from "@/lib/storefront-contact";
+import { isChunkLoadError, reloadForStaleDeploy } from "@/lib/stale-deploy";
 
 function NotFoundComponent() {
   return (
@@ -58,13 +67,6 @@ function NotFoundComponent() {
   );
 }
 
-function isChunkLoadError(error: unknown) {
-  const msg = error instanceof Error ? error.message : String(error ?? "");
-  return /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|Loading chunk [\d]+ failed/i.test(
-    msg,
-  );
-}
-
 function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   console.error(error);
   const router = useRouter();
@@ -73,16 +75,31 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
 
   useEffect(() => {
     if (!chunkMiss) return;
-    try {
-      const key = "sz:chunk-reload";
-      const last = Number(sessionStorage.getItem(key) || "0");
-      if (Date.now() - last < 15_000) return;
-      sessionStorage.setItem(key, String(Date.now()));
-      window.location.reload();
-    } catch {
-      /* ignore */
-    }
+    reloadForStaleDeploy();
   }, [chunkMiss]);
+
+  if (chunkMiss) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background px-4">
+        <div className="max-w-md text-center">
+          <h1 className="text-xl font-semibold tracking-tight text-foreground">Updating SmartZone…</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            A newer version just went live. Refreshing this page automatically.
+          </p>
+          <div className="mt-6 flex flex-wrap justify-center gap-2">
+            <button
+              onClick={() => {
+                if (!reloadForStaleDeploy()) window.location.reload();
+              }}
+              className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+            >
+              Refresh now
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -91,11 +108,9 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
           This page didn't load
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          {chunkMiss
-            ? "A newer version of the site just rolled out. Reloading to pick up the latest files…"
-            : "Something went wrong on our end. You can try refreshing or head back home."}
+          Something went wrong on our end. You can try refreshing or head back home.
         </p>
-        {detail && !chunkMiss ? (
+        {detail ? (
           <pre className="mt-3 max-h-32 overflow-auto rounded-md border bg-muted/60 px-3 py-2 text-left text-[11px] leading-snug text-muted-foreground whitespace-pre-wrap">
             {detail}
           </pre>
@@ -103,10 +118,6 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
             onClick={() => {
-              if (chunkMiss) {
-                window.location.reload();
-                return;
-              }
               router.invalidate();
               reset();
             }}
@@ -133,7 +144,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       staleTime: SITE_SETTINGS_STALE_MS,
       queryFn: fetchSiteSettings,
     }),
-  head: () => ({
+  head: ({ loaderData }) => ({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
@@ -142,35 +153,53 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { title: DEFAULT_META.title },
       { name: "description", content: DEFAULT_META.description },
       { name: "keywords", content: DEFAULT_META.keywords },
+      { name: "author", content: "SmartZone" },
+      { name: "geo.region", content: "PK-IS" },
+      { name: "geo.placename", content: "Islamabad" },
       { property: "og:site_name", content: "SmartZone" },
       { property: "og:locale", content: "en_PK" },
       { property: "og:title", content: DEFAULT_META.ogTitle },
       { property: "og:description", content: DEFAULT_META.ogDescription },
       { property: "og:type", content: "website" },
       { property: "og:url", content: absoluteUrl("/") },
-      { property: "og:image", content: absoluteUrl("/og-image.svg") },
+      { name: "geo.position", content: "33.7294;73.0931" },
+      { name: "ICBM", content: "33.7294, 73.0931" },
+      { property: "og:image", content: DEFAULT_OG_IMAGE },
+      { property: "og:image:alt", content: DEFAULT_META.ogTitle },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: DEFAULT_META.ogTitle },
       { name: "twitter:description", content: DEFAULT_META.ogDescription },
-      { name: "twitter:image", content: absoluteUrl("/og-image.svg") },
+      { name: "twitter:image", content: DEFAULT_OG_IMAGE },
+      { name: "twitter:image:alt", content: DEFAULT_META.ogTitle },
     ],
     links: [
       // Canonical is set per-route only — a root "/" canonical duplicated every page
       // and triggered GSC "Duplicate without user-selected canonical".
-      { rel: "preconnect", href: "https://images.unsplash.com", crossOrigin: "anonymous" },
-      { rel: "dns-prefetch", href: "https://images.unsplash.com" },
+      { rel: "preconnect", href: "https://wsrv.nl", crossOrigin: "anonymous" },
+      { rel: "dns-prefetch", href: "https://wsrv.nl" },
       { rel: "preconnect", href: "https://sperknmkbyrbmebipnfq.supabase.co" },
       { rel: "dns-prefetch", href: "https://www.googletagmanager.com" },
-      { rel: "icon", href: "/favicon.svg?v=3", type: "image/svg+xml", sizes: "any" },
-      { rel: "icon", href: "/favicon-32x32.png?v=3", type: "image/png", sizes: "32x32" },
-      { rel: "icon", href: "/favicon-16x16.png?v=3", type: "image/png", sizes: "16x16" },
-      { rel: "icon", href: "/favicon.ico?v=3", sizes: "any" },
-      { rel: "apple-touch-icon", href: "/apple-touch-icon.png?v=3", sizes: "180x180" },
-      { rel: "shortcut icon", href: "/favicon.ico?v=3" },
-      // Render-blocking stylesheet — avoids FOUC on refresh (async print→all caused unstyled flash).
+      // favicon.ico first (no query) — Detailed SEO / crawlers expect a plain /favicon.ico link.
+      { rel: "icon", href: "/favicon.ico", sizes: "48x48" },
+      { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+      { rel: "icon", href: "/favicon-32x32.png", type: "image/png", sizes: "32x32" },
+      { rel: "icon", href: "/favicon-16x16.png", type: "image/png", sizes: "16x16" },
+      { rel: "apple-touch-icon", href: "/apple-touch-icon.png", sizes: "180x180" },
+      // Preload CSS then apply — reduces render-blocking time without FOUC.
+      { rel: "preload", href: appCss, as: "style" },
       { rel: "stylesheet", href: appCss },
     ],
-    scripts: [ldJsonScript(organizationJsonLd()), ldJsonScript(websiteJsonLd())],
+    scripts: [
+      ldJsonScript(
+        organizationJsonLd({
+          email: contactEmailFromSettings(loaderData),
+          telephone: contactPhoneFromSettings(loaderData),
+          address: officeAddressFromSettings(loaderData),
+          sameAs: visibleSocials(socialLinksFromSettings(loaderData)).map((item) => item.href),
+        }),
+      ),
+      ldJsonScript(websiteJsonLd()),
+    ],
   }),
   shellComponent: RootShell,
   component: RootComponent,
@@ -180,7 +209,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en-PK">
       <head>
         <HeadContent />
         <script dangerouslySetInnerHTML={{ __html: AUTH_BOOT_SCRIPT }} />

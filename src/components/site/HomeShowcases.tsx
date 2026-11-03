@@ -169,8 +169,8 @@ export function HomeHotSelling({ products }: { products: Product[] }) {
         />
         <div className="px-4 sm:px-5 pb-4 sm:pb-5">
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
-            {items.map((p, idx) => (
-              <ProductCard key={p.id} p={p} priority={idx < 3} />
+            {items.map((p) => (
+              <ProductCard key={p.id} p={p} />
             ))}
           </div>
         </div>

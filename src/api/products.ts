@@ -8,6 +8,7 @@ import {
   deleteLocalProduct,
   ensureTuyaCatalogLoaded,
   isDemoOrTestProduct,
+  isCatalogItemDeleted,
 } from "@/lib/mock-products";
 import { pickHomeFeaturedProductsWithFlags } from "@/lib/home-featured";
 import {
@@ -142,7 +143,8 @@ async function loadMergedCatalog(): Promise<ProductRow[]> {
   await ensureTuyaCatalogLoaded();
   initializeMockProductsOnClient();
   const db = await fetchDbProducts();
-  return mergeCatalog(MOCK_PRODUCTS as ProductRow[], db);
+  const merged = mergeCatalog(MOCK_PRODUCTS as ProductRow[], db);
+  return merged.filter((p) => !isCatalogItemDeleted(p.id, p.slug));
 }
 
 /**
@@ -165,6 +167,7 @@ export async function fetchHomeProducts(limit = 24) {
 export async function fetchProductBySlug(slug: string) {
   const key = (slug || "").trim();
   if (!key) return null;
+  if (isCatalogItemDeleted(null, key)) return null;
 
   if (isSupabaseConfigured()) {
     try {
@@ -290,7 +293,10 @@ export async function deleteProduct(id: string) {
   deleteLocalProduct(id);
   if (isSupabaseConfigured()) {
     try {
-      await supabase.from("products").delete().eq("id", id);
+      if (isUuid(id)) {
+        await supabase.from("products").delete().eq("id", id);
+      }
+      await supabase.from("products").delete().eq("slug", id);
     } catch (e) {
       console.warn("Supabase delete product fallback:", e);
     }

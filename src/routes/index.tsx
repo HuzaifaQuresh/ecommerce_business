@@ -1,3 +1,4 @@
+import { TrustFeaturesStrip } from "@/components/site/TrustFeaturesStrip";
 import { createFileRoute } from "@tanstack/react-router";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -10,7 +11,17 @@ import { HomeSolutionsStrip } from "@/components/site/HomeSolutionsStrip";
 import { HomeSectionHeader } from "@/components/site/HomeSectionHeader";
 import { fetchSiteSettings, SITE_SETTINGS_QUERY_KEY, SITE_SETTINGS_STALE_MS } from "@/api/settings";
 import { catalogHomeKey } from "@/lib/catalog-version";
-import { DEFAULT_META } from "@/lib/seo";
+import {
+  buildPageHead,
+  DEFAULT_META,
+  faqPageJsonLd,
+  ldJsonScript,
+} from "@/lib/seo";
+import {
+  BRAND_ENTITY,
+  HOME_AEO_FAQ,
+  speakableWebPageJsonLd,
+} from "@/lib/geo-aeo";
 import { ChevronRight } from "lucide-react";
 
 export const Route = createFileRoute("/")({
@@ -26,7 +37,7 @@ export const Route = createFileRoute("/")({
         staleTime: 60_000,
         queryFn: async () => {
           try {
-            return (await fetchHomeProducts(24)) as Product[];
+            return (await fetchHomeProducts(16)) as Product[];
           } catch {
             return [] as Product[];
           }
@@ -35,17 +46,24 @@ export const Route = createFileRoute("/")({
     ]);
     return Array.isArray(products) ? products : [];
   },
-  head: () => ({
-    meta: [
-      { title: DEFAULT_META.title },
-      { name: "description", content: DEFAULT_META.description },
-      { name: "keywords", content: DEFAULT_META.keywords },
-      { property: "og:title", content: DEFAULT_META.ogTitle },
-      { property: "og:description", content: DEFAULT_META.ogDescription },
-      { property: "og:url", content: "https://smartzone.pk/" },
-    ],
-    links: [{ rel: "canonical", href: "https://smartzone.pk/" }],
-  }),
+  head: () =>
+    buildPageHead({
+      title: DEFAULT_META.title,
+      description: DEFAULT_META.description,
+      path: "/",
+      keywords: DEFAULT_META.keywords,
+      scripts: [
+        ldJsonScript(
+          speakableWebPageJsonLd({
+            name: DEFAULT_META.title,
+            description: BRAND_ENTITY.definition,
+            path: "/",
+            cssSelectors: [".sz-aeo-answer", ".sz-aeo-faq", "h1"],
+          }),
+        ),
+        ldJsonScript(faqPageJsonLd(HOME_AEO_FAQ)),
+      ],
+    }),
   component: Index,
 });
 
@@ -55,7 +73,7 @@ function Index() {
     queryKey: catalogHomeKey(),
     queryFn: async () => {
       try {
-        return (await fetchHomeProducts(24)) as Product[];
+        return (await fetchHomeProducts(16)) as Product[];
       } catch {
         return [] as Product[];
       }
@@ -70,13 +88,18 @@ function Index() {
     (p): p is Product => Boolean(p && typeof p === "object" && typeof p.id === "string" && p.id),
   );
   const featuredProducts = list.slice(0, 8);
-  const justForYouProducts = list.slice(0, 12);
+  const justForYouProducts = list.slice(0, 8);
 
   return (
     <div className="bg-[#F8FAFC] min-h-screen pb-12">
-      <h1 className="sr-only">SmartZone IoT Sensors Pakistan</h1>
-
       <HomeHeroSlider />
+
+      <TrustFeaturesStrip />
+
+      {/* Invisible H1 for SEO keyword indexing without cluttering customer shopping experience */}
+      <h1 className="sr-only">
+        Smart Zone Pakistan (SmartZone PK) - IoT Sensors, Gadgets &amp; Smart Home Store
+      </h1>
 
       <HomeShopByCategories products={list} />
 
@@ -99,7 +122,7 @@ function Index() {
           />
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
             {featuredProducts.map((p, idx) => (
-              <ProductCard key={p.id} p={p} priority={idx < 2} />
+              <ProductCard key={p.id} p={p} priority={idx === 0} />
             ))}
           </div>
         </section>
@@ -125,13 +148,15 @@ function Index() {
         />
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-          {justForYouProducts.map((p, idx) => (
-            <ProductCard key={p.id} p={p} priority={idx < 4} />
+          {justForYouProducts.map((p) => (
+            <ProductCard key={p.id} p={p} />
           ))}
         </div>
       </section>
 
       <HomeSolutionsStrip />
+
+      
     </div>
   );
 }

@@ -7,6 +7,7 @@ import {
   robotsTxt,
   type SitemapEntry,
 } from "@/lib/seo";
+import { llmsFullTxt, llmsTxt } from "@/lib/geo-aeo";
 
 function xmlResponse(body: string, cacheSeconds = 3600): Response {
   return new Response(body, {
@@ -30,8 +31,19 @@ function textResponse(body: string, contentType: string, cacheSeconds = 86400): 
 
 export function tryServeSeoDocument(request: Request): Response | null {
   const { pathname } = new URL(request.url);
-  if (pathname === "/robots.txt") {
+  if (pathname === "/robots.txt" || pathname === "/robots.txt/") {
     return textResponse(robotsTxt(), "text/plain; charset=utf-8");
+  }
+  if (
+    pathname === "/llms.txt" ||
+    pathname === "/llms.txt/" ||
+    pathname === "/ai.txt" ||
+    pathname === "/.well-known/llms.txt"
+  ) {
+    return textResponse(llmsTxt(), "text/plain; charset=utf-8", 3600);
+  }
+  if (pathname === "/llms-full.txt" || pathname === "/llms-full.txt/") {
+    return textResponse(llmsFullTxt(), "text/plain; charset=utf-8", 3600);
   }
   if (pathname === "/sitemap.xml") {
     return null; // async path — handled by serveSitemap
@@ -57,6 +69,12 @@ export async function serveSitemap(): Promise<Response> {
     { loc: absoluteUrl("/products"), lastmod: today, changefreq: "daily", priority: 0.9 },
     {
       loc: absoluteUrl("/iot-solutions"),
+      lastmod: today,
+      changefreq: "weekly",
+      priority: 0.9,
+    },
+    {
+      loc: absoluteUrl("/pcb"),
       lastmod: today,
       changefreq: "weekly",
       priority: 0.9,

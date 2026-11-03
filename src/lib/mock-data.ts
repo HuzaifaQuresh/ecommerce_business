@@ -168,6 +168,47 @@ export function getMockOrderWithItems(orderId: string): OrderWithItems | null {
 }
 
 export function getMockReviewsForProduct(productId: string): ProductReview[] {
+  if (productId === "pcb-services") {
+    return [
+      {
+        id: "pcb-rev-1",
+        product_id: "pcb-services",
+        customer_name: "Engr. Bilal Farooq",
+        rating: 5,
+        verified: true,
+        body: "Fastest PCB turnaround in Pakistan. Received assembled 4-layer boards with clean SMT solder joints within 7 days in Lahore. Their pre-fab DFM review caught an overlapping trace that saved our sprint.",
+        created_at: daysAgo(14),
+      },
+      {
+        id: "pcb-rev-2",
+        product_id: "pcb-services",
+        customer_name: "Dr. Usman Tariq (NUST)",
+        rating: 5,
+        verified: true,
+        body: "SmartZone is hands-down the most reliable partner for high-precision SMD & BGA assembly. Board quality and finish matched international standards.",
+        created_at: daysAgo(21),
+      },
+      {
+        id: "pcb-rev-3",
+        product_id: "pcb-services",
+        customer_name: "Hamza Siddiqui",
+        rating: 5,
+        verified: true,
+        body: "Sourcing genuine STM32 ICs and passives was seamless. BOM consolidation + turnkey fabrication saved us both time and import hassles.",
+        created_at: daysAgo(30),
+      },
+      {
+        id: "pcb-rev-4",
+        product_id: "pcb-services",
+        customer_name: "Ayesha Malik",
+        rating: 5,
+        verified: true,
+        body: "From schematic review to delivering assembled boards at our doorstep, the engineering support was exceptional. Highly recommended for hardware startups in Pakistan.",
+        created_at: daysAgo(42),
+      },
+    ];
+  }
+
   return [
     {
       id: `mock-rev-${productId}-1`,

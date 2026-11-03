@@ -90,6 +90,7 @@ export function ContactUsDialog({ open, onOpenChange }: ContactUsDialogProps) {
               </p>
 
               <div className="space-y-5">
+                {officeAddress ? (
                 <div className="flex items-start gap-3">
                   <MapPin className="h-5 w-5 text-primary shrink-0 mt-0.5" />
                   <div>
@@ -110,6 +111,7 @@ export function ContactUsDialog({ open, onOpenChange }: ContactUsDialogProps) {
                     )}
                   </div>
                 </div>
+                ) : null}
 
                 <div className="flex items-start gap-3">
                   <Clock className="h-5 w-5 text-primary shrink-0 mt-0.5" />

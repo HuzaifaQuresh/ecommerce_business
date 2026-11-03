@@ -4,11 +4,13 @@ import { Button } from "@/components/ui/button";
 import { PageContainer } from "@/components/site/PageLayout";
 import {
   DEFAULT_META,
-  absoluteUrl,
-  canonicalLink,
+  breadcrumbJsonLd,
+  buildPageHead,
   collectionPageJsonLd,
+  faqPageJsonLd,
   ldJsonScript,
 } from "@/lib/seo";
+import { speakableWebPageJsonLd } from "@/lib/geo-aeo";
 
 const TITLE = "IoT Sensors Pakistan | Zigbee, WiFi, MQTT & Tuya | SmartZone";
 const DESCRIPTION =
@@ -33,48 +35,39 @@ const FAQ = [
   },
 ] as const;
 
-function faqJsonLd() {
-  return {
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    mainEntity: FAQ.map((item) => ({
-      "@type": "Question",
-      name: item.q,
-      acceptedAnswer: { "@type": "Answer", text: item.a },
-    })),
-  };
-}
-
 export const Route = createFileRoute("/iot-sensors")({
-  head: () => ({
-    meta: [
-      { title: TITLE },
-      { name: "description", content: DESCRIPTION },
-      {
-        name: "keywords",
-        content:
-          "iot sensor, iot sensors, zigbee sensors, wifi sensors, MQTT sensors, tuya sensor Pakistan, iot devices Pakistan, smartzone, smartzone pk",
-      },
-      { property: "og:title", content: TITLE },
-      { property: "og:description", content: DESCRIPTION },
-      { property: "og:url", content: absoluteUrl("/iot-sensors") },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: TITLE },
-      { name: "twitter:description", content: DESCRIPTION },
-    ],
-    links: [canonicalLink("/iot-sensors")],
-    scripts: [
-      ldJsonScript(
-        collectionPageJsonLd({
-          name: TITLE,
-          description: DESCRIPTION,
-          urlPath: "/iot-sensors",
-        }),
-      ),
-      ldJsonScript(faqJsonLd()),
-    ],
-  }),
+  head: () =>
+    buildPageHead({
+      title: TITLE,
+      description: DESCRIPTION,
+      path: "/iot-sensors",
+      keywords:
+        "iot sensor, iot sensors, zigbee sensors, wifi sensors, MQTT sensors, tuya sensor Pakistan, iot devices Pakistan, smartzone, smartzone pk",
+      scripts: [
+        ldJsonScript(
+          collectionPageJsonLd({
+            name: TITLE,
+            description: DESCRIPTION,
+            urlPath: "/iot-sensors",
+          }),
+        ),
+        ldJsonScript(
+          speakableWebPageJsonLd({
+            name: TITLE,
+            description: DESCRIPTION,
+            path: "/iot-sensors",
+            cssSelectors: [".sz-aeo-answer", ".sz-aeo-faq", "h1"],
+          }),
+        ),
+        ldJsonScript(faqPageJsonLd([...FAQ])),
+        ldJsonScript(
+          breadcrumbJsonLd([
+            { name: "Home", path: "/" },
+            { name: "IoT Sensors", path: "/iot-sensors" },
+          ]),
+        ),
+      ],
+    }),
   component: IotSensorsPage,
 });
 
@@ -114,7 +107,7 @@ function IotSensorsPage() {
       <h1 className="mt-2 max-w-3xl text-3xl font-extrabold tracking-tight text-[#0B192C] sm:text-4xl">
         IoT sensors in Pakistan — Zigbee, WiFi, MQTT & Tuya
       </h1>
-      <p className="mt-4 max-w-2xl text-base leading-relaxed text-slate-600">
+      <p className="sz-aeo-answer mt-4 max-w-2xl text-base leading-relaxed text-slate-600">
         Looking for an <strong>IoT sensor</strong>, <strong>Zigbee sensors</strong>,{" "}
         <strong>WiFi sensors</strong>, <strong>MQTT sensors</strong>, or a{" "}
         <strong>Tuya sensor in Pakistan</strong>? SmartZone stocks catalog hardware and can
@@ -184,7 +177,7 @@ function IotSensorsPage() {
         </p>
       </section>
 
-      <section className="mt-10 space-y-4">
+      <section className="sz-aeo-faq mt-10 space-y-4" aria-label="FAQ">
         <h2 className="text-xl font-bold text-[#0B192C]">Common searches we answer</h2>
         {FAQ.map((item) => (
           <div key={item.q} className="rounded-xl border border-slate-200 bg-white p-4">

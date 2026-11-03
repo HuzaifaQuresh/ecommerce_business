@@ -13,7 +13,9 @@ import { Button } from "@/components/ui/button";
 import { useCart } from "@/contexts/CartContext";
 import { toast } from "sonner";
 import { Calendar, CreditCard, Hash, Printer, Copy, Check, RotateCcw } from "lucide-react";
-import { PAYMENT_INSTRUCTIONS } from "@/lib/payment-instructions";
+import { paymentInstruction } from "@/lib/payment-instructions";
+import { useSiteSettings } from "@/hooks/useSiteSettings";
+import { contactPhoneFromSettings } from "@/lib/storefront-contact";
 import { paymentMethodLabel, recalculateOrderTotal } from "@/lib/order-payment";
 
 export function OrderDetailView({
@@ -31,6 +33,7 @@ export function OrderDetailView({
   onItemStatusChange?: (itemId: string, status: string) => void;
   adminSlot?: React.ReactNode;
 }) {
+  const { data: settings } = useSiteSettings();
   const [copied, setCopied] = useState(false);
   const { add } = useCart();
   const navigate = useNavigate();
@@ -38,7 +41,7 @@ export function OrderDetailView({
   const items = order.items ?? [];
   const paymentId = String(order.payment_method ?? "cod").toLowerCase();
   const paymentLabel = paymentMethodLabel(paymentId);
-  const paymentNote = PAYMENT_INSTRUCTIONS[paymentId];
+  const paymentNote = paymentInstruction(paymentId, contactPhoneFromSettings(settings));
   const isCod = paymentId === "cod";
   const isPaidLike =
     ["delivered", "shipped", "processing"].includes(String(order.status ?? "").toLowerCase()) &&

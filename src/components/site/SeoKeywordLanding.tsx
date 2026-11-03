@@ -4,27 +4,20 @@ import { Button } from "@/components/ui/button";
 import { PageContainer } from "@/components/site/PageLayout";
 import type { SeoKeywordLanding } from "@/lib/seo-keyword-landings";
 import {
-  absoluteUrl,
-  canonicalLink,
+  breadcrumbJsonLd,
+  buildPageHead,
   collectionPageJsonLd,
+  faqPageJsonLd,
   ldJsonScript,
 } from "@/lib/seo";
+import { speakableWebPageJsonLd } from "@/lib/geo-aeo";
 
 export function seoKeywordHead(page: SeoKeywordLanding) {
-  return {
-    meta: [
-      { title: page.title },
-      { name: "description", content: page.description },
-      { name: "keywords", content: page.keywords },
-      { property: "og:title", content: page.title },
-      { property: "og:description", content: page.description },
-      { property: "og:url", content: absoluteUrl(page.path) },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: page.title },
-      { name: "twitter:description", content: page.description },
-    ],
-    links: [canonicalLink(page.path)],
+  return buildPageHead({
+    title: page.title,
+    description: page.description,
+    path: page.path,
+    keywords: page.keywords,
     scripts: [
       ldJsonScript(
         collectionPageJsonLd({
@@ -33,17 +26,23 @@ export function seoKeywordHead(page: SeoKeywordLanding) {
           urlPath: page.path,
         }),
       ),
-      ldJsonScript({
-        "@context": "https://schema.org",
-        "@type": "FAQPage",
-        mainEntity: page.faq.map((item) => ({
-          "@type": "Question",
-          name: item.q,
-          acceptedAnswer: { "@type": "Answer", text: item.a },
-        })),
-      }),
+      ldJsonScript(
+        speakableWebPageJsonLd({
+          name: page.title,
+          description: page.description,
+          path: page.path,
+          cssSelectors: [".sz-aeo-answer", ".sz-aeo-faq", "h1"],
+        }),
+      ),
+      ldJsonScript(faqPageJsonLd(page.faq)),
+      ldJsonScript(
+        breadcrumbJsonLd([
+          { name: "Home", path: "/" },
+          { name: page.h1, path: page.path },
+        ]),
+      ),
     ],
-  };
+  });
 }
 
 export function SeoKeywordLandingPage({ page }: { page: SeoKeywordLanding }) {
@@ -55,7 +54,9 @@ export function SeoKeywordLandingPage({ page }: { page: SeoKeywordLanding }) {
       <h1 className="mt-2 max-w-3xl text-3xl font-extrabold tracking-tight text-[#0B192C] sm:text-4xl">
         {page.h1}
       </h1>
-      <p className="mt-4 max-w-2xl text-base leading-relaxed text-slate-600">{page.intro}</p>
+      <p className="sz-aeo-answer mt-4 max-w-2xl text-base leading-relaxed text-slate-600">
+        {page.intro}
+      </p>
 
       <div className="mt-6 flex flex-wrap gap-3">
         {page.productSearch ? (
@@ -85,7 +86,7 @@ export function SeoKeywordLandingPage({ page }: { page: SeoKeywordLanding }) {
         ))}
       </div>
 
-      <section className="mt-10 space-y-4">
+      <section className="sz-aeo-faq mt-10 space-y-4" aria-label="FAQ">
         <h2 className="text-xl font-bold text-[#0B192C]">FAQ</h2>
         {page.faq.map((item) => (
           <div key={item.q} className="rounded-xl border border-slate-200 bg-white p-4">

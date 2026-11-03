@@ -20,7 +20,7 @@ const BASE_HARDWARE_PRODUCTS: ProductRow[] = [
     category: "Raspberry Pi",
     price_pkr: 32000,
     stock: 18,
-    image_url: IMG,
+    image_url: "https://images.unsplash.com/photo-1518770660439-4636190af475?w=600&auto=format&fit=crop&q=80",
     manufacturer: "Raspberry Pi",
     color: "Green",
     availability: "in_stock",
@@ -47,7 +47,7 @@ const BASE_HARDWARE_PRODUCTS: ProductRow[] = [
     category: "ESP32 / MCU Boards",
     price_pkr: 1450,
     stock: 200,
-    image_url: IMG,
+    image_url: "https://images.unsplash.com/photo-1676955741614-3c6d3867f11a?w=600&auto=format&fit=crop&q=80",
     manufacturer: "Espressif",
     color: "Black",
     availability: "in_stock",
@@ -71,7 +71,7 @@ const BASE_HARDWARE_PRODUCTS: ProductRow[] = [
     category: "Connectors",
     price_pkr: 1450,
     stock: 85,
-    image_url: IMG,
+    image_url: "https://images.unsplash.com/photo-1581092334651-ddf19d754e3e?w=600&auto=format&fit=crop&q=80",
     manufacturer: "Generic",
     color: "Blue",
     availability: "in_stock",
@@ -94,7 +94,7 @@ const BASE_HARDWARE_PRODUCTS: ProductRow[] = [
     category: "Programmable Logic Controller (PLC)",
     price_pkr: 145000,
     stock: 5,
-    image_url: IMG,
+    image_url: "https://images.unsplash.com/photo-1563770660941-20978e870e26?w=600&auto=format&fit=crop&q=80",
     manufacturer: "Siemens",
     color: "Gray",
     availability: "in_stock",
@@ -113,7 +113,7 @@ const BASE_HARDWARE_PRODUCTS: ProductRow[] = [
     category: "3D Printer",
     price_pkr: 89000,
     stock: 8,
-    image_url: IMG2,
+    image_url: "https://images.unsplash.com/photo-1611117775350-ac3950990985?w=600&auto=format&fit=crop&q=80",
     manufacturer: "Creality",
     color: "Black",
     availability: "in_stock",
@@ -131,7 +131,7 @@ const BASE_HARDWARE_PRODUCTS: ProductRow[] = [
     category: "Multimeters",
     price_pkr: 12500,
     stock: 24,
-    image_url: IMG,
+    image_url: "https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=600&auto=format&fit=crop&q=80",
     manufacturer: "UNI-T",
     color: "Yellow",
     availability: "in_stock",
@@ -149,7 +149,7 @@ const BASE_HARDWARE_PRODUCTS: ProductRow[] = [
     category: "Motors",
     price_pkr: 3200,
     stock: 60,
-    image_url: IMG2,
+    image_url: "https://images.unsplash.com/photo-1565043589221-1a6fd9ae45c7?w=600&auto=format&fit=crop&q=80",
     manufacturer: "Generic",
     color: "Black",
     availability: "in_stock",
@@ -168,7 +168,7 @@ const BASE_HARDWARE_PRODUCTS: ProductRow[] = [
     category: "DC Power Supplies",
     price_pkr: 9800,
     stock: 40,
-    image_url: IMG,
+    image_url: "https://images.unsplash.com/photo-1605745341112-85968b19335b?w=600&auto=format&fit=crop&q=80",
     manufacturer: "MeanWell",
     color: "Silver",
     availability: "in_stock",
@@ -217,6 +217,74 @@ function rebuildLookupIndexes() {
   }
 }
 
+const DELETED_STORAGE_KEY = "smartzone_deleted_catalog_items";
+const EDITED_STORAGE_KEY = "smartzone_edited_catalog_products";
+
+export function getDeletedCatalogItems(): Set<string> {
+  if (!isBrowser) return new Set();
+  try {
+    const raw = localStorage.getItem(DELETED_STORAGE_KEY);
+    if (!raw) return new Set();
+    const arr = JSON.parse(raw);
+    return new Set(Array.isArray(arr) ? arr.map((s: string) => String(s).trim().toLowerCase()) : []);
+  } catch {
+    return new Set();
+  }
+}
+
+export function saveDeletedCatalogItem(identifier?: string | null, secondIdentifier?: string | null) {
+  if (!isBrowser) return;
+  try {
+    const current = getDeletedCatalogItems();
+    if (identifier) current.add(String(identifier).trim().toLowerCase());
+    if (secondIdentifier) current.add(String(secondIdentifier).trim().toLowerCase());
+    localStorage.setItem(DELETED_STORAGE_KEY, JSON.stringify(Array.from(current)));
+  } catch (err) {
+    console.warn("Failed to persist deleted item:", err);
+  }
+}
+
+export function removeDeletedCatalogItem(identifier?: string | null, secondIdentifier?: string | null) {
+  if (!isBrowser) return;
+  try {
+    const current = getDeletedCatalogItems();
+    if (identifier) current.delete(String(identifier).trim().toLowerCase());
+    if (secondIdentifier) current.delete(String(secondIdentifier).trim().toLowerCase());
+    localStorage.setItem(DELETED_STORAGE_KEY, JSON.stringify(Array.from(current)));
+  } catch (err) {
+    console.warn("Failed to remove deleted item flag:", err);
+  }
+}
+
+export function isCatalogItemDeleted(id?: string | null, slug?: string | null): boolean {
+  if (!id && !slug) return false;
+  const deleted = getDeletedCatalogItems();
+  if (id && deleted.has(String(id).trim().toLowerCase())) return true;
+  if (slug && deleted.has(String(slug).trim().toLowerCase())) return true;
+  return false;
+}
+
+export function readEditedProducts(): Record<string, ProductRow> {
+  if (!isBrowser) return {};
+  try {
+    const val = localStorage.getItem(EDITED_STORAGE_KEY);
+    if (!val) return {};
+    const parsed = JSON.parse(val);
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export function persistEditedProducts(map: Record<string, ProductRow>) {
+  if (!isBrowser) return;
+  try {
+    localStorage.setItem(EDITED_STORAGE_KEY, JSON.stringify(map));
+  } catch (e) {
+    console.warn("Failed to persist edited products:", e);
+  }
+}
+
 function purgeStaleCatalogStorage() {
   if (!isBrowser) return;
   try {
@@ -258,8 +326,52 @@ function persistUserProducts() {
 }
 
 function rebuildCatalog(userProducts: ProductRow[] = readUserProducts()) {
+  const deleted = getDeletedCatalogItems();
+  const edited = readEditedProducts();
+
+  // 1. Filter builtin catalog by deleted set, and apply any edited product overrides
+  const validBuiltin = builtinCatalog
+    .filter((p) => {
+      const pId = (p.id || "").trim().toLowerCase();
+      const pSlug = (p.slug || "").trim().toLowerCase();
+      return !deleted.has(pId) && !deleted.has(pSlug);
+    })
+    .map((p) => {
+      const editKey = (p.slug || p.id || "").trim().toLowerCase();
+      const override = edited[editKey] || (p.id ? edited[p.id.toLowerCase()] : undefined);
+      return override ? { ...p, ...override } : p;
+    });
+
+  // 2. Filter user products by deleted set, and apply any edited overrides
+  const validUser = userProducts
+    .filter((p) => {
+      const pId = (p.id || "").trim().toLowerCase();
+      const pSlug = (p.slug || "").trim().toLowerCase();
+      return !deleted.has(pId) && !deleted.has(pSlug);
+    })
+    .map((p) => {
+      const editKey = (p.slug || p.id || "").trim().toLowerCase();
+      const override = edited[editKey] || (p.id ? edited[p.id.toLowerCase()] : undefined);
+      return override ? { ...p, ...override } : p;
+    });
+
   MOCK_PRODUCTS.length = 0;
-  MOCK_PRODUCTS.push(...userProducts, ...builtinCatalog);
+  MOCK_PRODUCTS.push(...validUser, ...validBuiltin);
+
+  // 3. Inject any standalone edited products that are not yet in MOCK_PRODUCTS
+  for (const [key, ep] of Object.entries(edited)) {
+    const epId = (ep.id || "").trim().toLowerCase();
+    const epSlug = (ep.slug || "").trim().toLowerCase();
+    if (deleted.has(key) || deleted.has(epId) || (epSlug && deleted.has(epSlug))) continue;
+
+    const exists = MOCK_PRODUCTS.some(
+      (p) => p.id === ep.id || (ep.slug && p.slug === ep.slug)
+    );
+    if (!exists) {
+      MOCK_PRODUCTS.unshift(ep);
+    }
+  }
+
   rebuildLookupIndexes();
 }
 
@@ -337,6 +449,18 @@ export function saveLocalProduct(product: ProductRow) {
   const targetId = product.id || `user-${Date.now()}`;
   const normalizedProduct = { ...product, id: targetId };
 
+  // Remove from deleted set in case it was previously deleted
+  removeDeletedCatalogItem(targetId, product.slug);
+
+  // Persist to edited products map so updates survive page reload
+  const edited = readEditedProducts();
+  const key = (product.slug || targetId).toLowerCase();
+  edited[key] = normalizedProduct;
+  if (targetId && targetId !== key) {
+    edited[targetId.toLowerCase()] = normalizedProduct;
+  }
+  persistEditedProducts(edited);
+
   const index = MOCK_PRODUCTS.findIndex(
     (p) => p.id === targetId || (product.slug && p.slug === product.slug),
   );
@@ -358,21 +482,61 @@ export function saveLocalProduct(product: ProductRow) {
 
 export function deleteLocalProduct(id: string) {
   initializeMockProductsOnClient();
-  const index = MOCK_PRODUCTS.findIndex((p) => p.id === id || p.slug === id);
-  if (index >= 0) {
-    MOCK_PRODUCTS.splice(index, 1);
-    rebuildLookupIndexes();
-    persistUserProducts();
+  const cleanId = (id || "").trim();
+  if (!cleanId) return;
+
+  // Find match to get both id and slug
+  const match =
+    MOCK_PRODUCTS.find((p) => p.id === cleanId || p.slug === cleanId) ||
+    builtinCatalog.find((p) => p.id === cleanId || p.slug === cleanId);
+
+  const idToDelete = match?.id || cleanId;
+  const slugToDelete = match?.slug;
+
+  // 1. Mark as permanently deleted in local storage
+  saveDeletedCatalogItem(idToDelete, slugToDelete);
+
+  // 2. Remove from edited products if present
+  const edited = readEditedProducts();
+  let editedChanged = false;
+  if (idToDelete && edited[idToDelete.toLowerCase()]) {
+    delete edited[idToDelete.toLowerCase()];
+    editedChanged = true;
+  }
+  if (slugToDelete && edited[slugToDelete.toLowerCase()]) {
+    delete edited[slugToDelete.toLowerCase()];
+    editedChanged = true;
+  }
+  if (editedChanged) {
+    persistEditedProducts(edited);
   }
 
+  // 3. Remove from in-memory MOCK_PRODUCTS
+  for (let i = MOCK_PRODUCTS.length - 1; i >= 0; i--) {
+    const p = MOCK_PRODUCTS[i];
+    if (
+      p.id === idToDelete ||
+      p.id === cleanId ||
+      (slugToDelete && p.slug === slugToDelete) ||
+      p.slug === cleanId
+    ) {
+      MOCK_PRODUCTS.splice(i, 1);
+    }
+  }
+
+  rebuildLookupIndexes();
+  persistUserProducts();
+
   // Delete from server so other devices reflect deletion
-  deleteServerProductFn({ data: { id } }).catch((err) => {
+  deleteServerProductFn({ data: { id: idToDelete } }).catch((err) => {
     console.warn("Server delete error:", err);
   });
 }
 
 export function getMockProductBySlug(slug: string) {
   initializeMockProductsOnClient();
+  if (!slug) return null;
+  if (isCatalogItemDeleted(null, slug)) return null;
   if (!slug || !MOCK_PRODUCTS.length) return null;
 
   let decoded = slug;

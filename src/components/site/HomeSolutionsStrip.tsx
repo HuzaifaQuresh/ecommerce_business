@@ -50,17 +50,24 @@ export function HomeSolutionsStrip() {
             }))}
             delayMs={delayMs}
             className="h-[260px] sm:h-[320px] lg:h-[380px] rounded-lg"
-            renderSlide={(_slide, _active, index) => {
+            renderSlide={(_slide, active, index) => {
               const item = items[index] ?? items[0];
               const photo = item.image_url ? optimizeProductImageUrl(item.image_url, "banner") : "";
               return (
                 <div className="absolute inset-0 rounded-lg overflow-hidden bg-[#071018]">
-                  {photo ? (
+                  {photo && active ? (
                     <img
                       src={photo}
                       alt={item.title}
+                      width={1400}
+                      height={700}
+                      loading="lazy"
+                      decoding="async"
+                      fetchPriority="low"
                       className="absolute inset-0 h-full w-full object-cover object-center"
                     />
+                  ) : photo ? (
+                    <div className="absolute inset-0 bg-[#071018]" aria-hidden />
                   ) : (
                     <div className="absolute inset-0 bg-gradient-to-r from-[#071018] to-[#0052B4]" />
                   )}
@@ -109,7 +116,12 @@ export function HomeSolutionsStrip() {
                   {photo ? (
                     <img
                       src={photo}
-                      alt=""
+                      alt={item.title}
+                      width={640}
+                      height={360}
+                      loading="lazy"
+                      decoding="async"
+                      fetchPriority="low"
                       className="h-full w-full object-cover object-center"
                     />
                   ) : (

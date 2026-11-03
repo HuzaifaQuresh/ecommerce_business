@@ -15,7 +15,11 @@ import {
   Headset,
   Tag,
   Check,
+  MessageCircle,
 } from "lucide-react";
+import { useSiteSettings } from "@/hooks/useSiteSettings";
+import { cleanSetting, buildWhatsAppUrl } from "@/lib/whatsapp";
+import { ProductMobileStickyBar } from "./ProductMobileStickyBar";
 import { fmtPKR, AVAILABILITY_LABEL } from "@/lib/format";
 import { useCart } from "@/contexts/CartContext";
 import { useAuth } from "@/hooks/useAuth";
@@ -37,6 +41,7 @@ export function ProductPurchasePanel({ product, activeVoucher }: Props) {
   const { add } = useCart();
   const { user } = useAuth();
   const { isWishlisted, toggleWishlist, setDrawerOpen: openWishlistDrawer } = useWishlist();
+  const { data: settings } = useSiteSettings();
   const navigate = useNavigate();
   const [qty, setQty] = useState(1);
   const [copied, setCopied] = useState(false);
@@ -101,6 +106,36 @@ export function ProductPurchasePanel({ product, activeVoucher }: Props) {
   };
 
   const isFav = isWishlisted(product.id);
+
+  // WhatsApp 1-Click Order Link
+  const waPhone =
+    cleanSetting(settings?.whatsapp_number) ||
+    cleanSetting(settings?.contact_phone) ||
+    "923323059259";
+  const currentUnitPkr = pricePkr;
+  const currentTotalPkr = fmtPKR(currentUnitPkr * qty);
+  const productUrl =
+    typeof window !== "undefined"
+      ? window.location.href
+      : `https://smartzone.pk/products/${product.slug || product.id}`;
+  const waMessage = `Hello SmartZone! I would like to order:
+📦 *${product.title}*
+🔢 Quantity: ${qty}
+💰 Total: ${currentTotalPkr}
+🔗 Link: ${productUrl}
+
+Please confirm availability and Cash on Delivery details. Thank you!`;
+  const waOrderUrl = buildWhatsAppUrl(waPhone, waMessage);
+
+  const handleAddToCart = () => {
+    const capped = maxStock !== undefined ? Math.min(qty, maxStock) : qty;
+    if (maxStock !== undefined && qty > maxStock) {
+      toast.message(`Only ${maxStock} left — quantity adjusted.`);
+      setQty(maxStock);
+    }
+    add(cartPayload, capped, { maxStock });
+    toast.success("Added to cart");
+  };
 
   const handleToggleWishlist = () => {
     toggleWishlist({
@@ -274,15 +309,7 @@ export function ProductPurchasePanel({ product, activeVoucher }: Props) {
             size="lg"
             variant="outline"
             disabled={!inStock}
-            onClick={() => {
-              const capped = maxStock !== undefined ? Math.min(qty, maxStock) : qty;
-              if (maxStock !== undefined && qty > maxStock) {
-                toast.message(`Only ${maxStock} left — quantity adjusted.`);
-                setQty(maxStock);
-              }
-              add(cartPayload, capped, { maxStock });
-              toast.success("Added to cart");
-            }}
+            onClick={handleAddToCart}
             className="flex-1 h-12 py-3.5 border-2 border-[#0052B4] text-[#0052B4] bg-white hover:bg-blue-50 font-bold rounded-xl text-sm sm:text-base transition inline-flex items-center justify-center gap-2"
           >
             <ShoppingCart className="h-5 w-5 shrink-0" />
@@ -298,6 +325,39 @@ export function ProductPurchasePanel({ product, activeVoucher }: Props) {
             <Zap className="h-5 w-5 shrink-0 fill-current" />
             <span>Buy Now</span>
           </Button>
+        </div>
+
+        {/* 1-Click WhatsApp Quick Order Button */}
+        {inStock && (
+          <a
+            href={waOrderUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full h-11 px-4 bg-[#25D366] hover:bg-[#20BD5A] text-white font-bold rounded-xl text-sm transition-all shadow-sm hover:shadow-md inline-flex items-center justify-center gap-2 mt-2"
+          >
+            <MessageCircle className="h-4 w-4 fill-current shrink-0" />
+            <span>Order via WhatsApp ({currentTotalPkr})</span>
+          </a>
+        )}
+
+        {/* Engineering Trust & Delivery Assurances */}
+        <div className="mt-3.5 grid grid-cols-2 gap-2 text-[11px] text-slate-700 bg-slate-50 border border-slate-200/80 rounded-xl p-2.5">
+          <div className="flex items-center gap-1.5 font-medium">
+            <Check className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+            <span>100% Genuine & Tested ICs</span>
+          </div>
+          <div className="flex items-center gap-1.5 font-medium">
+            <Truck className="h-3.5 w-3.5 text-[#0052B4] shrink-0" />
+            <span>Pan-Pakistan COD Delivery</span>
+          </div>
+          <div className="flex items-center gap-1.5 font-medium">
+            <ShieldCheck className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+            <span>Physical Store: Blue Area, ISB</span>
+          </div>
+          <div className="flex items-center gap-1.5 font-medium">
+            <Headset className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
+            <span>Free Hardware Tech Support</span>
+          </div>
         </div>
       </div>
 
@@ -368,6 +428,17 @@ export function ProductPurchasePanel({ product, activeVoucher }: Props) {
           );
         })}
       </div>
+
+      {/* Sticky Bottom Bar for Mobile View */}
+      <ProductMobileStickyBar
+        product={product}
+        qty={qty}
+        setQty={setQty}
+        onAddToCart={handleAddToCart}
+        onBuyNow={buyNow}
+        waUrl={waOrderUrl}
+        inStock={inStock}
+      />
     </div>
   );
 }

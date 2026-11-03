@@ -35,11 +35,17 @@ export async function resolvePostLoginPath(opts?: {
   }
 
   const roles = await loadUserRoles(session.user.id, session.user.email);
-  if (roles.includes("super_admin") || roles.includes("admin")) return "/admin";
-  if (roles.includes("vendor")) return "/vendor";
-
   const next = safeInternalPath(opts?.explicitNext);
+  const staff = roles.includes("super_admin") || roles.includes("admin");
+
+  if (intent === "vendor") {
+    if (next?.startsWith("/vendor") && next !== "/vendor/auth") return next;
+    if (roles.includes("vendor") || staff) return "/vendor";
+    return "/vendor/auth";
+  }
+
   if (next && next !== "/" && !next.startsWith("/vendor")) return next;
-  if (intent === "vendor") return "/vendor/auth";
+  if (staff) return "/";
+  if (roles.includes("vendor")) return "/vendor";
   return "/account";
 }

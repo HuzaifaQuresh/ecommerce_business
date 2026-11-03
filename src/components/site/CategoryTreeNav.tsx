@@ -1,6 +1,6 @@
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
-import { CATEGORY_CATALOG, getParentCategory } from "@/lib/categories";
+import { CATEGORY_CATALOG, CATEGORY_LANDING_LINKS, getParentCategory } from "@/lib/categories";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
 
@@ -50,8 +50,23 @@ export function CategoryTreeNav({
       </button>
 
       {CATEGORY_CATALOG.map((node) => {
-        const hasChildren = (node.children?.length ?? 0) > 0;
+        const landing = CATEGORY_LANDING_LINKS[node.name];
+        const hasChildren = !landing && (node.children?.length ?? 0) > 0;
         const deptActive = isActive(category, node.name);
+        const label = landing?.label ?? node.name;
+
+        if (landing) {
+          return (
+            <Link
+              key={node.name}
+              to={landing.to}
+              onClick={() => onSelect?.()}
+              className="block w-full text-left px-2 py-2 rounded-md hover:bg-muted truncate font-medium"
+            >
+              {label}
+            </Link>
+          );
+        }
 
         if (!hasChildren) {
           return (
@@ -64,7 +79,7 @@ export function CategoryTreeNav({
                 deptActive && "bg-primary/10 text-primary font-medium",
               )}
             >
-              {node.name}
+              {label}
             </button>
           );
         }
@@ -77,7 +92,7 @@ export function CategoryTreeNav({
                 deptActive && "text-primary",
               )}
             >
-              <span className="truncate">{node.name}</span>
+              <span className="truncate">{label}</span>
               <ChevronRight className="h-3.5 w-3.5 shrink-0 transition-transform duration-200 [[data-state=open]_&]:rotate-90" />
             </CollapsibleTrigger>
             <CollapsibleContent className="pl-2 pb-1 space-y-0.5 border-l border-muted ml-2">

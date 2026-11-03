@@ -622,6 +622,8 @@ export const supabase = new Proxy({} as ReturnType<typeof createSupabaseClient>,
         "product_inventory",
         "product_reviews",
         "vouchers",
+        "quotations",
+        "quotation_items",
       ]);
       if (prop === "from") {
         return (table: string) => {
@@ -1115,6 +1117,8 @@ export const supabase = new Proxy({} as ReturnType<typeof createSupabaseClient>,
       return async (fn: string, args?: Record<string, unknown>) => {
         if (fn === "staff_list_users") {
           const users = getAllMockUsers(activeUser);
+          const emailAccess =
+            isClient ? JSON.parse(localStorage.getItem("nexus_email_access") || "{}") : {};
           return {
             data: users.map((u) => ({
               user_id: u.id,
@@ -1123,7 +1127,35 @@ export const supabase = new Proxy({} as ReturnType<typeof createSupabaseClient>,
               phone: u.phone ?? null,
               role: u.role,
               created_at: new Date().toISOString(),
+              is_disabled: false,
+              can_send_customer_email:
+                u.role === "super_admin" || Boolean(emailAccess[u.id]),
             })),
+            error: null,
+          };
+        }
+
+        if (fn === "staff_can_send_customer_email") {
+          const localUser = getActiveAuthUser() || activeUser;
+          if (!localUser) return { data: false, error: null };
+          if (localUser.role === "super_admin") return { data: true, error: null };
+          if (localUser.role !== "admin") return { data: false, error: null };
+          const emailAccess =
+            isClient ? JSON.parse(localStorage.getItem("nexus_email_access") || "{}") : {};
+          return { data: Boolean(emailAccess[localUser.id]), error: null };
+        }
+
+        if (fn === "staff_set_email_access") {
+          const targetId = String(args?._target_user_id ?? "");
+          const enabled = Boolean(args?._enabled);
+          if (!targetId) return { data: null, error: new Error("Missing account") };
+          if (isClient) {
+            const emailAccess = JSON.parse(localStorage.getItem("nexus_email_access") || "{}");
+            emailAccess[targetId] = enabled;
+            localStorage.setItem("nexus_email_access", JSON.stringify(emailAccess));
+          }
+          return {
+            data: { ok: true, user_id: targetId, can_send_customer_email: enabled },
             error: null,
           };
         }

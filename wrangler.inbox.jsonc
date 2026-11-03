@@ -22,6 +22,7 @@
   ],
   "vars": {
     "FROM_EMAIL": "info@smartzone.pk",
-    "FORWARD_TO": "huzaifaqur67@gmail.com"
+    "FORWARD_TO": "huzaifaqur67@gmail.com",
+    "SUPABASE_URL": "https://sperknmkbyrbmebipnfq.supabase.co"
   }
 }

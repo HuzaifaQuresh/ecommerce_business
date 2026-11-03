@@ -1,9 +1,18 @@
+import { useQuery } from "@tanstack/react-query";
+import { fetchSiteSettings, SITE_SETTINGS_QUERY_KEY } from "@/api/settings";
 import { fmtPKR } from "@/lib/format";
 import { formatAddressBlock, formatDeliveryDate, ORDER_STATUS_META } from "@/lib/order-fulfillment";
+import { receiptDetailsFromSettings } from "@/lib/storefront-contact";
 import type { OrderWithItems } from "@/types/commerce";
 
 /** Print-only receipt layout (visible when window.print / .print:block). */
 export function OrderPrintReceipt({ order }: { order: OrderWithItems }) {
+  const { data: settings } = useQuery({
+    queryKey: SITE_SETTINGS_QUERY_KEY,
+    queryFn: fetchSiteSettings,
+  });
+  const receipt = receiptDetailsFromSettings(settings);
+  const contactLine = [receipt.email, receipt.phone, receipt.phone_2].filter(Boolean).join(" · ");
   const items = order.items ?? [];
   const statusLabel =
     ORDER_STATUS_META[order.status as keyof typeof ORDER_STATUS_META]?.label ?? order.status;
@@ -15,9 +24,9 @@ export function OrderPrintReceipt({ order }: { order: OrderWithItems }) {
       <div className="mx-auto max-w-[720px] space-y-5 text-[12px] leading-relaxed">
         <header className="flex items-start justify-between border-b border-black pb-3">
           <div>
-            <div className="text-xl font-black tracking-tight">SmartZone</div>
-            <div className="text-[11px] text-neutral-600">smartzone.pk · Blue Area, Islamabad</div>
-            <div className="text-[11px] text-neutral-600">info@smartzone.pk · +92 332 3059259</div>
+            <div className="text-xl font-black tracking-tight">{receipt.shop_name}</div>
+            <div className="text-[11px] text-neutral-600">smartzone.pk · {receipt.address}</div>
+            <div className="text-[11px] text-neutral-600">{contactLine}</div>
           </div>
           <div className="text-right">
             <div className="text-sm font-bold uppercase tracking-wide">Sales receipt</div>
@@ -143,7 +152,7 @@ export function OrderPrintReceipt({ order }: { order: OrderWithItems }) {
         ) : null}
 
         <footer className="border-t border-neutral-300 pt-3 text-[10px] text-neutral-500">
-          Thank you for shopping at SmartZone. This is a computer-generated receipt.
+          Thank you for shopping at {receipt.shop_name}. This is a computer-generated receipt.
         </footer>
       </div>
     </div>

@@ -44,6 +44,7 @@ import {
   X,
   Flame,
   Star,
+  Eye,
 } from "lucide-react";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { optimizeProductImageUrl } from "@/lib/product-image";
@@ -64,6 +65,8 @@ import {
   deleteLocalProduct,
   initializeMockProductsOnClient,
   syncServerProducts,
+  isCatalogItemDeleted,
+  readEditedProducts,
 } from "@/lib/mock-products";
 import { MultiImageOptimizerUploader } from "@/components/ui/ImageOptimizerUploader";
 import { TechnicalSpecsEditor, TechSpecItem } from "@/components/product/TechnicalSpecsEditor";
@@ -175,10 +178,154 @@ const isCustomSpec = ([k]: [string, any]) => k !== "protocol" && k !== "power" &
 
 const PAGE_SIZE = 20;
 const LOW_STOCK_QTY = 15;
+const PRODUCT_DRAFT_KEY = "sz-admin-product-draft";
+
+function readProductDraft(): { open: boolean; form: Form } | null {
+  try {
+    const raw = sessionStorage.getItem(PRODUCT_DRAFT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { open?: boolean; form?: Partial<Form> };
+    if (!parsed?.form || typeof parsed.form !== "object") return null;
+    return {
+      open: Boolean(parsed.open),
+      form: {
+        ...EMPTY,
+        ...parsed.form,
+        gallery_urls: Array.isArray(parsed.form.gallery_urls) ? parsed.form.gallery_urls : [],
+        customSpecs: Array.isArray(parsed.form.customSpecs) ? parsed.form.customSpecs : EMPTY.customSpecs,
+      },
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeProductDraft(open: boolean, form: Form) {
+  try {
+    if (!open) {
+      sessionStorage.removeItem(PRODUCT_DRAFT_KEY);
+      return;
+    }
+    sessionStorage.setItem(PRODUCT_DRAFT_KEY, JSON.stringify({ open, form }));
+  } catch {
+    /* sessionStorage can be blocked */
+  }
+}
 
 function listPrice(price: number, discount: number): number | null {
   if (!discount || discount <= 0 || discount >= 100) return null;
   return Math.round(price / (1 - discount / 100));
+}
+
+type CatalogRow = {
+  id: string;
+  title: string;
+  slug?: string;
+  description?: string;
+  category?: string;
+  price_pkr?: number;
+  stock?: number;
+  image_url?: string;
+  gallery_urls?: string[];
+  manufacturer?: string;
+  discount_pct?: number;
+  availability?: string;
+  specs?: Record<string, string>;
+};
+
+function ProductViewDialog({
+  product,
+  onClose,
+  onEdit,
+}: {
+  product: CatalogRow | null;
+  onClose: () => void;
+  onEdit: () => void;
+}) {
+  const images = [
+    ...new Set([product?.image_url, ...(product?.gallery_urls ?? [])].filter((url): url is string => Boolean(url))),
+  ];
+  const [active, setActive] = useState(0);
+  useEffect(() => {
+    setActive(0);
+  }, [product?.id]);
+  const specs =
+    product?.specs && typeof product.specs === "object" ? Object.entries(product.specs) : [];
+  const avail = AVAIL_LABELS[product?.availability || "in_stock"] ?? AVAIL_LABELS.in_stock;
+  const original = product ? listPrice(Number(product.price_pkr), Number(product.discount_pct)) : null;
+  const current = images[active] || images[0];
+
+  return (
+    <Dialog open={Boolean(product)} onOpenChange={(v) => { if (!v) onClose(); }}>
+      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+        {product ? (
+          <>
+            <DialogHeader>
+              <DialogTitle className="text-xl pr-8">{product.title}</DialogTitle>
+              <p className="text-sm text-muted-foreground font-mono">{product.slug || product.id}</p>
+            </DialogHeader>
+            <div className="grid gap-4 md:grid-cols-[minmax(0,280px)_1fr] md:items-start">
+              <div className="space-y-2">
+                <div className="rounded-lg border bg-slate-50 overflow-hidden h-56 md:h-64 flex items-center justify-center">
+                  {current ? (
+                    <img src={current} alt="" className="h-full w-full object-contain" />
+                  ) : (
+                    <ImageOff className="h-8 w-8 text-muted-foreground/40" />
+                  )}
+                </div>
+                {images.length > 1 ? (
+                  <div className="flex gap-2 overflow-x-auto">
+                    {images.map((url, i) => (
+                      <button
+                        key={url}
+                        type="button"
+                        onClick={() => setActive(i)}
+                        className={cn(
+                          "h-14 w-14 shrink-0 rounded-md border overflow-hidden bg-white",
+                          i === active && "ring-2 ring-[#FF7A00]",
+                        )}
+                      >
+                        <img src={optimizeProductImageUrl(url, "thumb")} alt="" className="h-full w-full object-contain" />
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+              <div className="space-y-3 min-w-0">
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                  <span className="font-black tabular-nums text-[#0B192C]">{fmtPKR(Number(product.price_pkr))}</span>
+                  {original ? <span className="text-slate-400 line-through">{fmtPKR(original)}</span> : null}
+                  <span className={cn("text-[11px] rounded-full px-2.5 py-0.5 border font-semibold", avail.className)}>
+                    {avail.label}
+                  </span>
+                  <span className="tabular-nums text-muted-foreground">Stock {product.stock ?? "—"}</span>
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  {product.manufacturer || "SmartZone"} · {product.category}
+                </p>
+                {specs.length > 0 ? (
+                  <dl className="grid grid-cols-1 gap-y-1.5 text-sm">
+                    {specs.map(([key, value]) => (
+                      <div key={key} className="flex justify-between gap-3 border-b border-slate-100 py-1">
+                        <dt className="text-muted-foreground">{key}</dt>
+                        <dd className="font-medium text-right text-[#0B192C]">{String(value)}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                ) : null}
+              </div>
+            </div>
+            {product.description ? (
+              <p className="text-sm text-slate-600 whitespace-pre-wrap">{product.description}</p>
+            ) : null}
+            <Button type="button" className="bg-[#0B192C] hover:bg-[#0F2C59]" onClick={onEdit}>
+              <Pencil className="h-4 w-4 mr-1.5" /> Edit this SKU
+            </Button>
+          </>
+        ) : null}
+      </DialogContent>
+    </Dialog>
+  );
 }
 
 function AdminProducts() {
@@ -192,6 +339,8 @@ function AdminProducts() {
   const [page, setPage] = useState(1);
   const [saving, setSaving] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<CatalogRow | null>(null);
+  const [draftHydrated, setDraftHydrated] = useState(false);
 
   const toggleMerch = async (product: any, tag: string) => {
     const enabled = !hasProductTag(product.tags, tag);
@@ -243,12 +392,12 @@ function AdminProducts() {
       let list: typeof MOCK_PRODUCTS = [...MOCK_PRODUCTS];
       if (isSupabaseConfigured()) {
         try {
-          const { data, error } = await withTimeout(
+          const { data, error } = await withTimeout<any>(
             supabase.from("products").select("*").order("updated_at", { ascending: false }),
             12000,
           );
           if (!error && Array.isArray(data) && data.length > 0) {
-            // DB wins by slug/id — never keep a stale mock-* row when a live row exists
+            // DB wins by slug/id – never keep a stale mock-* row when a live row exists
             const dbBySlug = new Map(data.map((d: any) => [d.slug, d]));
             const localOnly = MOCK_PRODUCTS.filter(
               (lp) => !dbBySlug.has(lp.slug) && !data.some((d: any) => d.id === lp.id),
@@ -259,9 +408,22 @@ function AdminProducts() {
           /* fallback */
         }
       }
+
+      // Filter out permanently deleted products so deletions persist across reloads
+      const activeList = list.filter((p) => !isCatalogItemDeleted(p.id, p.slug));
+
+      // Overlay any local edits to ensure immediate & offline persistence
+      const editedMap = readEditedProducts();
+      const finalList = activeList.map((p) => {
+        const key = (p.slug || p.id || "").toLowerCase();
+        const override = editedMap[key] || (p.id ? editedMap[p.id.toLowerCase()] : undefined);
+        return override ? { ...p, ...override } : p;
+      });
+
       // Live first-come stock overlay (product_inventory by slug)
-      return mergeProductsWithInventory(list);
+      return mergeProductsWithInventory(finalList);
     },
+    refetchOnWindowFocus: false,
   });
 
   const filtered = useMemo(() => {
@@ -285,6 +447,20 @@ function AdminProducts() {
     setPage(1);
   }, [search, filterCat, filterAvail, filterStock]);
 
+  useEffect(() => {
+    const draft = readProductDraft();
+    if (draft?.open) {
+      setForm(draft.form);
+      setOpen(true);
+    }
+    setDraftHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    if (!draftHydrated) return;
+    writeProductDraft(open, form);
+  }, [draftHydrated, open, form]);
+
   const stats = useMemo(() => {
     const list = data ?? [];
     return {
@@ -306,6 +482,12 @@ function AdminProducts() {
   );
 
   const fillForm = (p: (typeof filtered)[number]) => {
+    const draft = readProductDraft();
+    if (draft?.form.id && draft.form.id === p.id) {
+      setForm(draft.form);
+      setOpen(true);
+      return;
+    }
     const specs = (p.specs && typeof p.specs === "object" ? p.specs : {}) as Record<string, string>;
     const tags = Array.isArray(p.tags) ? p.tags : [];
     const protocol =
@@ -410,39 +592,44 @@ function AdminProducts() {
     }
 
     // 2. Persist to Supabase products (source of truth for storefront)
-    // Catalog SKUs use mock-* ids — always upsert by unique slug so edits actually land in DB.
-    // Verify with .select() because RLS can silently update 0 rows without an error.
     if (isSupabaseConfigured()) {
       try {
-        const row = {
-          ...payload,
-          ...(isDbProductId(form.id) ? { id: form.id } : {}),
-        };
-
-        const { data: saved, error } = await withTimeout<any>(
-          supabase
-            .from("products")
-            .upsert(row, { onConflict: "slug" })
-            .select("id, slug, updated_at")
-            .maybeSingle(),
-          15000,
-        );
-
-        if (error) throw error;
-        if (!saved?.id) {
-          throw new Error(
-            "Save blocked by database permissions. Sign out/in as admin (or super admin) and try again.",
+        if (isDbProductId(form.id)) {
+          // Existing database SKU: update by primary key ID so slug or title edits don't conflict
+          const { data: updated, error } = await withTimeout<any>(
+            supabase
+              .from("products")
+              .update(payload)
+              .eq("id", form.id as string)
+              .select("id, slug, updated_at")
+              .maybeSingle(),
+            15000,
           );
+          if (error) throw error;
+          if (updated?.id) {
+            savedId = updated.id;
+            dbSynced = true;
+          }
+        } else {
+          // New SKU or built-in item being pushed to database
+          const { data: saved, error } = await withTimeout<any>(
+            supabase
+              .from("products")
+              .upsert(payload, { onConflict: "slug" })
+              .select("id, slug, updated_at")
+              .maybeSingle(),
+            15000,
+          );
+          if (error) throw error;
+          if (saved?.id) {
+            savedId = saved.id;
+            dbSynced = true;
+          }
         }
-
-        savedId = saved.id;
-        dbSynced = true;
       } catch (err: any) {
-        console.error("Supabase product save failed:", err);
-        const msg = err?.message || "Could not save product to database";
-        toast.error(msg);
-        setSaving(false);
-        return;
+        console.warn("Supabase product save warning:", err);
+        // Do NOT abort! Allow local storage to save changes so user never loses their edits
+        toast.warning(err?.message || "Database sync failed, saving locally");
       }
     }
 
@@ -468,22 +655,35 @@ function AdminProducts() {
   };
 
   const del = async (id: string) => {
-    deleteLocalProduct(id);
+    const match = (data ?? []).find((p) => p.id === id || p.slug === id);
+    const targetId = match?.id || id;
+    const targetSlug = match?.slug;
+
+    // 1. Permanently delete from local storage & in-memory catalog
+    deleteLocalProduct(targetId);
+    if (targetSlug && targetSlug !== targetId) {
+      deleteLocalProduct(targetSlug);
+    }
+
+    // 2. If Supabase is configured, delete by ID and by slug
     if (isSupabaseConfigured()) {
       try {
-        if (isDbProductId(id)) {
-          const { error } = await withTimeout(supabase.from("products").delete().eq("id", id), 12000);
-          if (error) throw error;
-        } else {
-          // Built-in catalog ids aren't in DB — try slug delete if present in list
-          const match = (data ?? []).find((p) => p.id === id);
-          if (match?.slug) {
-            await withTimeout(supabase.from("products").delete().eq("slug", match.slug), 12000);
-          }
+        if (isDbProductId(targetId)) {
+          const { error } = await withTimeout<any>(
+            supabase.from("products").delete().eq("id", targetId),
+            12000,
+          );
+          if (error) console.warn("Supabase delete by id error:", error);
+        }
+        if (targetSlug) {
+          const { error } = await withTimeout<any>(
+            supabase.from("products").delete().eq("slug", targetSlug),
+            12000,
+          );
+          if (error) console.warn("Supabase delete by slug error:", error);
         }
       } catch (err: any) {
-        console.warn("Supabase delete failed:", err);
-        toast.error(err?.message || "Could not delete from database");
+        console.warn("Supabase delete warning:", err);
       }
     }
     toast.success("Product deleted successfully");
@@ -511,6 +711,7 @@ function AdminProducts() {
             <Dialog
               open={open}
               onOpenChange={(v) => {
+                if (!v && typeof document !== "undefined" && document.hidden) return;
                 setOpen(v);
                 if (!v) setForm(EMPTY);
               }}
@@ -715,6 +916,17 @@ function AdminProducts() {
         }
       />
 
+      <ProductViewDialog
+        product={viewing}
+        onClose={() => setViewing(null)}
+        onEdit={() => {
+          if (!viewing) return;
+          const row = (data ?? []).find((p) => p.id === viewing.id) ?? viewing;
+          setViewing(null);
+          fillForm(row as (typeof filtered)[number]);
+        }}
+      />
+
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
         <button type="button" className="text-left" onClick={() => { setFilterAvail("all"); setFilterStock("all"); }}>
           <StatCard label="Total SKUs" value={stats.total} icon={Package} hint="Live catalog" />
@@ -822,7 +1034,12 @@ function AdminProducts() {
               return (
                 <div key={p.id} className="rounded-xl border bg-card p-3 shadow-xs">
                   <div className="flex gap-3">
-                    <div className="h-16 w-16 rounded-lg border bg-slate-50 overflow-hidden shrink-0">
+                    <button
+                      type="button"
+                      title="View images"
+                      onClick={() => setViewing(p)}
+                      className="h-16 w-16 rounded-lg border bg-slate-50 overflow-hidden shrink-0"
+                    >
                       {p.image_url ? (
                         <img
                           src={optimizeProductImageUrl(p.image_url, "thumb")}
@@ -834,7 +1051,7 @@ function AdminProducts() {
                           <ImageOff className="h-5 w-5 text-muted-foreground/40" />
                         </div>
                       )}
-                    </div>
+                    </button>
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-semibold text-[#0B192C] line-clamp-2">{p.title}</p>
                       <p className="text-[11px] text-muted-foreground mt-0.5">
@@ -884,7 +1101,16 @@ function AdminProducts() {
                       >
                         <Flame className={cn("h-3.5 w-3.5", hasProductTag(p.tags, HOT_SELLING_TAG) && "fill-current")} />
                       </Button>
-                      <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => fillForm(p)}>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="h-8 w-8"
+                        title="View images"
+                        onClick={() => setViewing(p)}
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button size="icon" variant="ghost" className="h-8 w-8" title="Edit SKU" onClick={() => fillForm(p)}>
                         <Pencil className="h-3.5 w-3.5" />
                       </Button>
                       <Button asChild size="icon" variant="ghost" className="h-8 w-8">
@@ -925,7 +1151,12 @@ function AdminProducts() {
                       <tr key={p.id} className="border-t hover:bg-sky-50/60 transition-colors">
                         <td className="p-3">
                           <div className="flex items-center gap-3 min-w-0">
-                            <div className="h-12 w-12 shrink-0 rounded-lg border bg-slate-50 overflow-hidden">
+                            <button
+                              type="button"
+                              title="View images"
+                              onClick={() => setViewing(p)}
+                              className="h-12 w-12 shrink-0 rounded-lg border bg-slate-50 overflow-hidden"
+                            >
                               {p.image_url ? (
                                 <img
                                   src={optimizeProductImageUrl(p.image_url, "thumb")}
@@ -937,7 +1168,7 @@ function AdminProducts() {
                                   <ImageOff className="h-4 w-4 text-muted-foreground/40" />
                                 </div>
                               )}
-                            </div>
+                            </button>
                             <div className="min-w-0">
                               <div className="font-semibold text-[#0B192C] line-clamp-1">{p.title}</div>
                               <div className="text-[11px] text-muted-foreground font-mono truncate">
@@ -1005,6 +1236,15 @@ function AdminProducts() {
                               onClick={() => void toggleMerch(p, HOT_SELLING_TAG)}
                             >
                               <Flame className={cn("h-3.5 w-3.5", hasProductTag(p.tags, HOT_SELLING_TAG) && "fill-current")} />
+                            </Button>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              className="h-8 w-8"
+                              title="View images"
+                              onClick={() => setViewing(p)}
+                            >
+                              <Eye className="h-3.5 w-3.5" />
                             </Button>
                             <Button
                               size="icon"

@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { fmtPKR } from "@/lib/format";
 import { getVendorMockProducts } from "@/lib/mock-data";
-import { syncServerProducts } from "@/lib/mock-products";
+import { syncServerProducts, deleteLocalProduct } from "@/lib/mock-products";
 import { DashboardPageHeader, ResponsiveScroll, EmptyState } from "@/components/site/PageLayout";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -41,6 +41,7 @@ function VendorProducts() {
     if (!vendorId) return toast.error("Cannot delete in demo mode");
     if (!confirm("Are you sure you want to delete this product?")) return;
 
+    deleteLocalProduct(id);
     const { error } = await supabase
       .from("products")
       .delete()
@@ -49,6 +50,8 @@ function VendorProducts() {
     if (error) return toast.error(error.message);
     toast.success("Product deleted");
     qc.invalidateQueries({ queryKey: ["vendor-products", vendorId] });
+    qc.invalidateQueries({ queryKey: ["admin-products"] });
+    qc.invalidateQueries({ queryKey: ["products"] });
   };
 
   const handleAdd = () => {

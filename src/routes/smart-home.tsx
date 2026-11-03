@@ -3,11 +3,13 @@ import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageContainer } from "@/components/site/PageLayout";
 import {
-  absoluteUrl,
-  canonicalLink,
+  breadcrumbJsonLd,
+  buildPageHead,
   collectionPageJsonLd,
+  faqPageJsonLd,
   ldJsonScript,
 } from "@/lib/seo";
+import { speakableWebPageJsonLd } from "@/lib/geo-aeo";
 
 const TITLE = "Smart Home Automations Pakistan | Tuya, Zigbee & WiFi | SmartZone";
 const DESCRIPTION =
@@ -28,48 +30,39 @@ const FAQ = [
   },
 ] as const;
 
-function faqJsonLd() {
-  return {
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    mainEntity: FAQ.map((item) => ({
-      "@type": "Question",
-      name: item.q,
-      acceptedAnswer: { "@type": "Answer", text: item.a },
-    })),
-  };
-}
-
 export const Route = createFileRoute("/smart-home")({
-  head: () => ({
-    meta: [
-      { title: TITLE },
-      { name: "description", content: DESCRIPTION },
-      {
-        name: "keywords",
-        content:
-          "smart home, smart home Pakistan, automations, home automation, zigbee sensors, tuya sensor Pakistan, smartzone, smartzone pk, iot devices Pakistan",
-      },
-      { property: "og:title", content: TITLE },
-      { property: "og:description", content: DESCRIPTION },
-      { property: "og:url", content: absoluteUrl("/smart-home") },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: TITLE },
-      { name: "twitter:description", content: DESCRIPTION },
-    ],
-    links: [canonicalLink("/smart-home")],
-    scripts: [
-      ldJsonScript(
-        collectionPageJsonLd({
-          name: TITLE,
-          description: DESCRIPTION,
-          urlPath: "/smart-home",
-        }),
-      ),
-      ldJsonScript(faqJsonLd()),
-    ],
-  }),
+  head: () =>
+    buildPageHead({
+      title: TITLE,
+      description: DESCRIPTION,
+      path: "/smart-home",
+      keywords:
+        "smart home, smart home Pakistan, automations, home automation, zigbee sensors, tuya sensor Pakistan, smartzone, smartzone pk, iot devices Pakistan",
+      scripts: [
+        ldJsonScript(
+          collectionPageJsonLd({
+            name: TITLE,
+            description: DESCRIPTION,
+            urlPath: "/smart-home",
+          }),
+        ),
+        ldJsonScript(
+          speakableWebPageJsonLd({
+            name: TITLE,
+            description: DESCRIPTION,
+            path: "/smart-home",
+            cssSelectors: [".sz-aeo-answer", ".sz-aeo-faq", "h1"],
+          }),
+        ),
+        ldJsonScript(faqPageJsonLd([...FAQ])),
+        ldJsonScript(
+          breadcrumbJsonLd([
+            { name: "Home", path: "/" },
+            { name: "Smart Home", path: "/smart-home" },
+          ]),
+        ),
+      ],
+    }),
   component: SmartHomePage,
 });
 
@@ -82,7 +75,7 @@ function SmartHomePage() {
       <h1 className="mt-2 max-w-3xl text-3xl font-extrabold tracking-tight text-[#0B192C] sm:text-4xl">
         Smart home & automations in Pakistan
       </h1>
-      <p className="mt-4 max-w-2xl text-base leading-relaxed text-slate-600">
+      <p className="sz-aeo-answer mt-4 max-w-2xl text-base leading-relaxed text-slate-600">
         Build <strong>smart home</strong> scenes with Tuya / Smart Life — lighting, climate,
         curtains, locks, and <strong>automations</strong> driven by Zigbee or WiFi sensors. SmartZone
         sells the hardware on <strong>smartzone.pk</strong> and installs full stacks for homes and
@@ -152,7 +145,7 @@ function SmartHomePage() {
         ))}
       </div>
 
-      <section className="mt-10 space-y-4">
+      <section className="sz-aeo-faq mt-10 space-y-4" aria-label="FAQ">
         <h2 className="text-xl font-bold text-[#0B192C]">Smart home FAQ</h2>
         {FAQ.map((item) => (
           <div key={item.q} className="rounded-xl border border-slate-200 bg-white p-4">

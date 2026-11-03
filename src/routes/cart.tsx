@@ -2,15 +2,23 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { useCart } from "@/contexts/CartContext";
 import { useAuth } from "@/hooks/useAuth";
-import { useCheckoutConfig } from "@/hooks/useSiteSettings";
+import { useCheckoutConfig, useSiteSettings } from "@/hooks/useSiteSettings";
 import { computeCheckoutTotals } from "@/lib/checkout-totals";
 import { fmtPKR } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { PageContainer, PageHeader, EmptyState } from "@/components/site/PageLayout";
-import { Minus, Plus, Trash2, ShoppingBag } from "lucide-react";
+import { Minus, Plus, Trash2, ShoppingBag, MessageCircle, Printer, ShieldCheck } from "lucide-react";
+import { cleanSetting, buildWhatsAppUrl } from "@/lib/whatsapp";
+import { buildPageHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/cart")({
-  head: () => ({ meta: [{ title: "Your Cart — SmartZone Pakistan" }] }),
+  head: () =>
+    buildPageHead({
+      title: "Your Cart — SmartZone Pakistan",
+      description: "Review items in your SmartZone cart before checkout.",
+      path: "/cart",
+      noindex: true,
+    }),
   component: CartPage,
 });
 
@@ -18,6 +26,12 @@ function CartPage() {
   const { items, setQty, remove, subtotal, clear } = useCart();
   const { user } = useAuth();
   const { data: config } = useCheckoutConfig();
+  const { data: settings } = useSiteSettings();
+
+  const waPhone =
+    cleanSetting(settings?.whatsapp_number) ||
+    cleanSetting(settings?.contact_phone) ||
+    "923323059259";
 
   const estimate = useMemo(() => {
     const delivery = config?.delivery_methods.find((d) => d.id === "standard")?.charge_pkr ?? 250;
@@ -34,6 +48,21 @@ function CartPage() {
     });
     return t;
   }, [config, subtotal]);
+
+  const cartSummaryLines = items
+    .map(
+      (item, idx) =>
+        `${idx + 1}. ${item.title} (Qty: ${item.quantity}) - ${fmtPKR(item.price_pkr * item.quantity)}`,
+    )
+    .join("\n");
+  const waCartMessage = `Hello SmartZone! I would like to place an order for my cart items:
+${cartSummaryLines}
+
+Subtotal: ${fmtPKR(subtotal)}
+Est. Total: ${fmtPKR(estimate.total)}
+
+Please confirm availability and Cash on Delivery details. Thank you!`;
+  const waCartUrl = buildWhatsAppUrl(waPhone, waCartMessage);
 
   if (items.length === 0) {
     return (
@@ -163,6 +192,32 @@ function CartPage() {
               </Link>
             )}
           </Button>
+
+          {/* Quick WhatsApp Order for Cart */}
+          <a
+            href={waCartUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full min-h-[44px] bg-[#25D366] hover:bg-[#20BD5A] text-white font-bold text-sm rounded-xl transition-all shadow-2xs hover:shadow-sm inline-flex items-center justify-center gap-2"
+          >
+            <MessageCircle className="h-4 w-4 fill-current shrink-0" />
+            <span>Order Cart on WhatsApp</span>
+          </a>
+
+          {/* Print/Save Formal Quotation */}
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="w-full text-xs font-semibold text-[#0052B4] hover:text-[#003E8A] inline-flex items-center justify-center gap-1.5 py-1 transition"
+          >
+            <Printer className="h-3.5 w-3.5" />
+            <span>Print / Save University Quotation</span>
+          </button>
+
+          <div className="pt-2 border-t text-[11px] text-slate-500 flex items-center justify-center gap-1.5">
+            <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+            <span>Genuine Components Guarantee · Islamabad Tech Store</span>
+          </div>
         </aside>
       </div>
     </PageContainer>

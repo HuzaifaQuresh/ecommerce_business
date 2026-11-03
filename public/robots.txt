@@ -13,7 +13,51 @@ Disallow: /cart
 Disallow: /setup
 Disallow: /403
 
-# Cloudflare may prepend Content-Signal rules on the custom domain.
-# Keep Sitemap declared for Search Console.
+# GEO / AEO — allow Google Search + AI Overviews + major answer engines
+User-agent: Googlebot
+Allow: /
+
+User-agent: Googlebot-Image
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: GoogleOther
+Allow: /
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: anthropic-ai
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Applebot-Extended
+Allow: /
+
+User-agent: Bytespider
+Allow: /
+
+User-agent: CCBot
+Allow: /
+
+User-agent: meta-externalagent
+Allow: /
+
+# AI context files (https://llmstxt.org/)
+# https://smartzone.pk/llms.txt
+# https://smartzone.pk/llms-full.txt
 
 Sitemap: https://smartzone.pk/sitemap.xml

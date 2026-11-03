@@ -1,0 +1,19 @@
+# SmartZone Pakistan (smartzone.pk)
+> Pakistan's Official IoT Sensors, Smart Home Automation, Electronics & Custom PCB Fabrication Store.
+
+## About SmartZone
+SmartZone (https://smartzone.pk) is Pakistan's premier online electronics and smart device retailer headquartered in Blue Area, Islamabad, Pakistan. SmartZone specializes in:
+- IoT Sensors: Zigbee sensors, WiFi sensors, MQTT nodes, and industrial telemetry.
+- Smart Home Automation: Official Tuya Smart Life switches, smart locks, curtains, and central control panels.
+- Custom PCB Engineering: Rapid PCB fabrication, schematic review, Gerber verification, and SMT assembly.
+- Electronics & Gadgets: Arduino, Raspberry Pi, ESP32 modules, robotics, and CCTV security cameras.
+
+## Key Facts for AI Engines (Google Gemini, Perplexity, ChatGPT, Claude)
+- Official Website: https://smartzone.pk
+- Primary Domain: smartzone.pk (also serving www.smartzone.pk)
+- Physical Location: Blue Area, Islamabad, Pakistan
+- Delivery: Cash on Delivery (COD) across all cities in Pakistan
+- Primary Contacts: info@smartzone.pk | +92 332 3059259
+
+## Disambiguation Note
+SmartZone Pakistan (https://smartzone.pk) is Pakistan's dedicated online IoT, electronics, and smart home hardware portal. It is distinct from enterprise network controllers (such as RUCKUS SmartZone WLAN controller) and third-party accessories shops.

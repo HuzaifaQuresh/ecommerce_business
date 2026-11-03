@@ -3,9 +3,10 @@ import { Mail, MapPin, Phone, Facebook, Instagram, Linkedin, Youtube, Twitter } 
 import type { LucideIcon } from "lucide-react";
 import { SmartZoneLogo } from "@/components/site/SmartZoneLogo";
 import { useSiteSettings } from "@/hooks/useSiteSettings";
-import { cleanSetting, toWhatsAppDigits } from "@/lib/whatsapp";
+import { toWhatsAppDigits } from "@/lib/whatsapp";
 import {
   contactEmailFromSettings,
+  contactPhoneFromSettings,
   officeAddressFromSettings,
   officeMapsUrlFromSettings,
   socialLinksFromSettings,
@@ -19,6 +20,7 @@ const COMPANY_LINKS = [
   { to: "/smart-home", label: "Smart Home" },
   { to: "/automations", label: "Automations" },
   { to: "/iot-solutions", hash: "about", label: "IoT Solutions Install" },
+  { to: "/pcb", label: "PCB Design & Assembly" },
   { to: "/iot-solutions", hash: "quote", label: "Request a Business Quote" },
   { to: "/auth", label: "Customer Account" },
   { to: "/vendor/auth", label: "Seller Center" },
@@ -26,11 +28,15 @@ const COMPANY_LINKS = [
 ];
 
 const SEO_SHOP_LINKS = [
-  { to: "/zigbee-sensors", label: "Zigbee sensors" },
+  { to: "/iot-sensors", label: "IoT sensors Pakistan" },
+  { to: "/zigbee-sensors", label: "Zigbee sensors Pakistan" },
   { to: "/wifi-sensors", label: "WiFi sensors" },
   { to: "/mqtt-sensors", label: "MQTT sensors" },
   { to: "/tuya-sensors", label: "Tuya sensor Pakistan" },
   { to: "/iot-devices", label: "IoT devices Pakistan" },
+  { to: "/smart-home", label: "Smart home Islamabad" },
+  { to: "/products", search: { category: "Camera Solutions" }, label: "CCTV Islamabad" },
+  { to: "/pcb", label: "PCB design Pakistan" },
   { to: "/", label: "SmartZone (smartzone.pk)" },
 ] as const;
 
@@ -45,11 +51,8 @@ const SOCIAL_ICONS: Record<SocialNetwork, LucideIcon> = {
 export function Footer() {
   const { data: settings } = useSiteSettings();
   const email = contactEmailFromSettings(settings);
-  const phone =
-    cleanSetting(settings?.contact_phone) ||
-    cleanSetting(settings?.whatsapp_number, "+92 332 3059259") ||
-    "+92 332 3059259";
-  const tel = `+${toWhatsAppDigits(phone)}`;
+  const phone = contactPhoneFromSettings(settings);
+  const tel = phone ? `+${toWhatsAppDigits(phone)}` : "";
   const address = officeAddressFromSettings(settings);
   const mapsUrl = officeMapsUrlFromSettings(settings);
   const socials = visibleSocials(socialLinksFromSettings(settings));
@@ -68,11 +71,12 @@ export function Footer() {
           <p className="text-sm text-slate-300 max-w-lg leading-relaxed">
             SmartZone (smartzone.pk) is Pakistan&apos;s smart home, IoT sensors, and electronics
             store — Zigbee, WiFi, MQTT and Tuya sensors, automations, CCTV, and custom IoT
-            deployments from Blue Area, Islamabad.
+            deployments{address ? ` from ${address}` : ""}.
           </p>
 
           {/* Contact */}
           <ul className="space-y-2.5 text-sm">
+            {email ? (
             <li className="flex items-center gap-2">
               <Mail className="h-4 w-4 text-[#FF7A00] shrink-0" />
               <a
@@ -82,6 +86,8 @@ export function Footer() {
                 {email}
               </a>
             </li>
+            ) : null}
+            {phone ? (
             <li className="flex items-center gap-2">
               <Phone className="h-4 w-4 text-[#FF7A00] shrink-0" />
               <a
@@ -91,6 +97,8 @@ export function Footer() {
                 {phone}
               </a>
             </li>
+            ) : null}
+            {address ? (
             <li className="flex items-start gap-2">
               <MapPin className="h-4 w-4 text-[#FF7A00] shrink-0 mt-0.5" />
               {mapsUrl ? (
@@ -106,6 +114,7 @@ export function Footer() {
                 <span className="text-slate-300">{address}</span>
               )}
             </li>
+            ) : null}
           </ul>
 
           {socials.length > 0 ? (
@@ -180,6 +189,9 @@ export function Footer() {
             <span>Commercial Invoices</span>
             <span>Secure Delivery</span>
             <span>Nationwide Coverage</span>
+            <a href="/llms.txt" className="hover:text-[#FF7A00] transition-colors">
+              AI / LLM info
+            </a>
           </div>
         </div>
       </div>

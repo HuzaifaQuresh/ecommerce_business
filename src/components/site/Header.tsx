@@ -1,4 +1,4 @@
-import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { getRouteApi, Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Cpu,
@@ -49,6 +49,7 @@ import { HeaderSearch } from "@/components/site/HeaderSearch";
 import { useSiteSettings } from "@/hooks/useSiteSettings";
 import {
   contactEmailFromSettings,
+  headerTopBarEnabled,
   officeAddressFromSettings,
   officeMapsUrlFromSettings,
   socialLinksFromSettings,
@@ -56,6 +57,8 @@ import {
   type SocialNetwork,
 } from "@/lib/storefront-contact";
 import { OPEN_CONTACT_EVENT } from "@/lib/storefront-link";
+
+const rootRoute = getRouteApi("__root__");
 
 const HEADER_SOCIAL_ICONS: Record<SocialNetwork, LucideIcon> = {
   facebook: Facebook,
@@ -69,13 +72,16 @@ export function Header() {
   const { count, setDrawerOpen } = useCart();
   const { count: wishlistCount, setDrawerOpen: setWishlistOpen } = useWishlist();
   const { user, displayName, roles, isAdmin, isSuperAdmin, isVendor, signOut } = useAuth();
+  const loaderSettings = rootRoute.useLoaderData();
   const { data: settings } = useSiteSettings();
-  const siteName = String(settings?.site_name ?? "SmartZone").replace(/"/g, "");
-  const siteLogoUrl = settings?.site_logo ? String(settings.site_logo).replace(/"/g, "") : "";
-  const contactEmail = contactEmailFromSettings(settings);
-  const officeAddress = officeAddressFromSettings(settings);
-  const officeMapsUrl = officeMapsUrlFromSettings(settings);
-  const headerSocials = visibleSocials(socialLinksFromSettings(settings));
+  const siteSettings = settings ?? loaderSettings;
+  const siteName = String(siteSettings?.site_name ?? "SmartZone").replace(/"/g, "");
+  const siteLogoUrl = siteSettings?.site_logo ? String(siteSettings.site_logo).replace(/"/g, "") : "";
+  const contactEmail = contactEmailFromSettings(siteSettings);
+  const officeAddress = officeAddressFromSettings(siteSettings);
+  const officeMapsUrl = officeMapsUrlFromSettings(siteSettings);
+  const showTopBar = Boolean(siteSettings) && headerTopBarEnabled(siteSettings);
+  const headerSocials = visibleSocials(socialLinksFromSettings(siteSettings));
   const navigate = useNavigate();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const [menuOpen, setMenuOpen] = useState(false);
@@ -129,10 +135,11 @@ export function Header() {
       {/* SmartZone Logo Brand Accent Bar (Cyan -> Deep Blue -> Logo Arrow Orange) */}
       <div className="h-0.5 w-full bg-gradient-to-r from-[#00A3E0] via-[#0052B4] to-[#FF7A00]" />
 
-      {/* Top Banner Bar - Solid Deep Navy */}
+      {showTopBar ? (
       <div className="bg-[#0B192C] text-slate-300 text-[11px] py-2 border-b border-white/10 hidden md:block">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 flex justify-between items-center">
           <div className="flex gap-6 items-center">
+            {contactEmail ? (
             <div className="flex items-center gap-1.5">
               <Mail className="h-3.5 w-3.5 text-[#00A3E0]" />
               <a
@@ -142,7 +149,9 @@ export function Header() {
                 {contactEmail}
               </a>
             </div>
-            <span className="text-slate-700">|</span>
+            ) : null}
+            {contactEmail && officeAddress ? <span className="text-slate-700">|</span> : null}
+            {officeAddress ? (
             <div className="flex items-center gap-1.5 min-w-0">
               <MapPin className="h-3.5 w-3.5 text-[#FF7A00] shrink-0" />
               {officeMapsUrl ? (
@@ -160,6 +169,7 @@ export function Header() {
                 </span>
               )}
             </div>
+            ) : null}
           </div>
           <div className="flex items-center gap-3">
             <button
@@ -202,6 +212,7 @@ export function Header() {
           </div>
         </div>
       </div>
+      ) : null}
 
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
         <div className="flex h-14 sm:h-16 items-center gap-2 sm:gap-4">

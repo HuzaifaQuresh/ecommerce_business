@@ -8,7 +8,7 @@ import { placeOrder } from "@/api/orders";
 import { validateVoucher } from "@/api/vouchers";
 import { fetchInventoryMap } from "@/lib/inventory";
 import { getMockProductBySlug } from "@/lib/mock-products";
-import { useCheckoutConfig } from "@/hooks/useSiteSettings";
+import { useCheckoutConfig, useSiteSettings } from "@/hooks/useSiteSettings";
 import { computeCheckoutTotals, getPaymentFee } from "@/lib/checkout-totals";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,7 +27,8 @@ import {
 } from "@/components/checkout/CheckoutOrderSummary";
 import { PaymentMethodCard } from "@/components/checkout/PaymentMethodCard";
 import { DeliveryMethodCard } from "@/components/checkout/DeliveryMethodCard";
-import { PAYMENT_INSTRUCTIONS } from "@/lib/payment-instructions";
+import { paymentInstruction } from "@/lib/payment-instructions";
+import { contactPhoneFromSettings } from "@/lib/storefront-contact";
 import { PK_PROVINCES } from "@/lib/pakistan-address";
 import { estimateDeliveryDate, formatDeliveryDate } from "@/lib/order-fulfillment";
 import {
@@ -41,8 +42,16 @@ import { Calendar, MapPin, Package } from "lucide-react";
 import { optimizeProductImageUrl } from "@/lib/product-image";
 import { StripePaymentWrapper } from "@/components/checkout/StripePaymentWrapper";
 
+import { buildPageHead } from "@/lib/seo";
+
 export const Route = createFileRoute("/checkout")({
-  head: () => ({ meta: [{ title: "Checkout — SmartZone Pakistan" }] }),
+  head: () =>
+    buildPageHead({
+      title: "Checkout — SmartZone Pakistan",
+      description: "Secure SmartZone checkout for IoT and electronics orders in Pakistan.",
+      path: "/checkout",
+      noindex: true,
+    }),
   component: CheckoutPage,
 });
 
@@ -71,6 +80,7 @@ function Checkout() {
   const qc = useQueryClient();
   const { user } = useAuth();
   const { data: config, isLoading: configLoading } = useCheckoutConfig();
+  const { data: siteSettings } = useSiteSettings();
 
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [pendingOrder, setPendingOrder] = useState<any>(null);
@@ -210,7 +220,7 @@ function Checkout() {
   }
 
   if (done) {
-    const instructions = PAYMENT_INSTRUCTIONS[done.payment];
+    const instructions = paymentInstruction(done.payment, contactPhoneFromSettings(siteSettings));
     const s = done.snapshot;
     return (
       <PageContainer size="md">

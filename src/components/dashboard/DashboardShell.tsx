@@ -16,7 +16,18 @@ export type NavItem = {
   icon: LucideIcon;
   exact?: boolean;
   group?: string;
+  badge?: number;
 };
+
+function NavBadge({ count }: { count?: number }) {
+  if (!count || count < 1) return null;
+  const label = count > 99 ? "99+" : String(count);
+  return (
+    <span className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold leading-none text-white">
+      {label}
+    </span>
+  );
+}
 
 function NavLinks({
   nav,
@@ -50,6 +61,7 @@ function NavLinks({
             >
               <n.icon className="h-4 w-4 shrink-0" />
               {n.label}
+              <NavBadge count={n.badge} />
             </Link>
           );
         })}
@@ -83,6 +95,7 @@ function NavLinks({
                   >
                     <n.icon className="h-4 w-4 shrink-0 opacity-90" />
                     {n.label}
+                    <NavBadge count={n.badge} />
                   </Link>
                 );
               })}

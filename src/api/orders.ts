@@ -59,6 +59,17 @@ function saveLocalOrder(order: OrderWithItems) {
   }
 }
 
+/** Created times of orders still waiting for the admin to confirm. */
+export async function fetchPendingOrderCreatedAt(): Promise<string[]> {
+  if (!isSupabaseConfigured()) return [];
+  const { data, error } = await supabase
+    .from("orders")
+    .select("created_at")
+    .eq("status", "pending");
+  if (error || !data) return [];
+  return data.map((row) => row.created_at);
+}
+
 export async function fetchOrders(opts?: { userId?: string; email?: string }) {
   const local = getLocalOrders();
   const searchUserId = opts?.userId?.trim();

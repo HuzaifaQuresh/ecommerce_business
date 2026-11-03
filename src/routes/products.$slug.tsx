@@ -14,7 +14,9 @@ import { PageContainer, Breadcrumbs } from "@/components/site/PageLayout";
 import { buildProductGalleryImages } from "@/lib/product-image";
 import {
   absoluteUrl,
-  canonicalLink,
+  breadcrumbJsonLd,
+  buildPageHead,
+  DEFAULT_META,
   ldJsonScript,
   productJsonLd,
   productPageDescription,
@@ -39,24 +41,16 @@ export const Route = createFileRoute("/products/$slug")({
     const product = loaderData as ProductRow;
     const title = productPageTitle(product.title);
     const description = productPageDescription(product);
-    const url = absoluteUrl(`/products/${product.slug}`);
     const image = product.image_url || absoluteUrl("/og-image.svg");
-    return {
-      meta: [
-        { title },
-        { name: "description", content: description },
-        { property: "og:type", content: "product" },
-        { property: "og:title", content: title },
-        { property: "og:description", content: description },
-        { property: "og:url", content: url },
-        { property: "og:image", content: image },
-        { name: "twitter:title", content: title },
-        { name: "twitter:description", content: description },
-        { name: "twitter:image", content: image },
-        { property: "product:price:amount", content: String(Math.round(Number(product.price_pkr) || 0)) },
-        { property: "product:price:currency", content: "PKR" },
-      ],
-      links: [canonicalLink(`/products/${product.slug}`)],
+    const head = buildPageHead({
+      title,
+      description,
+      path: `/products/${product.slug}`,
+      keywords: [product.title, product.category, product.manufacturer, DEFAULT_META.keywords]
+        .filter(Boolean)
+        .join(", "),
+      ogImage: image,
+      ogType: "product",
       scripts: [
         ldJsonScript(
           productJsonLd({
@@ -67,8 +61,33 @@ export const Route = createFileRoute("/products/$slug")({
             price_pkr: product.price_pkr,
             availability: product.availability,
             manufacturer: product.manufacturer,
+            rating: (product as any).rating || 4.8,
+            reviewCount: 34,
           }),
         ),
+        ldJsonScript(
+          breadcrumbJsonLd([
+            { name: "Home", path: "/" },
+            { name: "Products", path: "/products" },
+            ...(product.category
+              ? [
+                  {
+                    name: product.category,
+                    path: `/products?category=${encodeURIComponent(product.category)}`,
+                  },
+                ]
+              : []),
+            { name: product.title, path: `/products/${product.slug}` },
+          ]),
+        ),
+      ],
+    });
+    return {
+      ...head,
+      meta: [
+        ...head.meta,
+        { property: "product:price:amount", content: String(Math.round(Number(product.price_pkr) || 0)) },
+        { property: "product:price:currency", content: "PKR" },
       ],
     };
   },

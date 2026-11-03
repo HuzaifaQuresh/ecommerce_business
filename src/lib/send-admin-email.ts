@@ -66,14 +66,18 @@ export async function getOutboundMailHealth(): Promise<OutboundMailHealth> {
   const env = await workerEnv();
   const resendConfigured = Boolean(env.RESEND_API_KEY?.trim());
   const cloudflareEmailBound = Boolean(env.EMAIL?.send);
+  const adminEmails = await listAdminNotifyEmails(adminNotifyAddress(env));
   return {
     resendConfigured,
     cloudflareEmailBound,
     customerDirectSend: resendConfigured,
-    adminNotifyTarget: adminNotifyAddress(env),
+    adminNotifyTarget:
+      adminEmails.length > 1
+        ? `${adminEmails.length} admins (${adminEmails[0]}…)`
+        : adminNotifyAddress(env),
     from: fromAddress(env),
     hint: resendConfigured
-      ? "Resend is configured — replies go to any customer inbox."
+      ? "Resend is configured — inbox alerts go to every admin/super_admin, and replies go to any customer inbox."
       : "Customer replies need Worker secret RESEND_API_KEY (resend.com). Without it, Cloudflare can only email your verified Gmail.",
   };
 }
@@ -210,19 +214,83 @@ async function sendViaEmailMessage(input: {
   }
 }
 
-/**
- * Notify admin Gmail (verified Cloudflare destination).
- * Used for new contact / site-survey leads.
- */
-export async function notifyAdminInbox(input: {
-  subject: string;
-  body: string;
-  replyTo?: string;
-}): Promise<{ delivered: boolean; detail?: string }> {
-  const env = await workerEnv();
+const ADMIN_EMAIL_CACHE_MS = 60_000;
+let adminEmailCache: { at: number; emails: string[] } | null = null;
+
+async function ensureSupabaseAdminEnv(): Promise<boolean> {
+  try {
+    const { env } = await import("cloudflare:workers");
+    const cf = env as { SUPABASE_URL?: string; SUPABASE_SERVICE_ROLE_KEY?: string };
+    if (cf.SUPABASE_URL && !process.env.SUPABASE_URL) process.env.SUPABASE_URL = cf.SUPABASE_URL;
+    if (cf.SUPABASE_SERVICE_ROLE_KEY && !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      process.env.SUPABASE_SERVICE_ROLE_KEY = cf.SUPABASE_SERVICE_ROLE_KEY;
+    }
+  } catch {
+    /* local Node — .env already loaded */
+  }
+  return Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
+}
+
+function addEmail(target: Set<string>, value?: string | null) {
+  const email = value?.trim().toLowerCase();
+  if (email?.includes("@")) target.add(email);
+}
+
+/** Every admin and super_admin login, plus the verified notify inbox. */
+async function listAdminNotifyEmails(fallback: string): Promise<string[]> {
+  const now = Date.now();
+  if (adminEmailCache && now - adminEmailCache.at < ADMIN_EMAIL_CACHE_MS) {
+    return adminEmailCache.emails;
+  }
+
+  const emails = new Set<string>();
+  addEmail(emails, fallback);
+  addEmail(emails, ADMIN_INBOX);
+
+  if (await ensureSupabaseAdminEnv()) {
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: roles, error } = await supabaseAdmin
+        .from("user_roles")
+        .select("user_id")
+        .in("role", ["admin", "super_admin"]);
+      if (!error && roles?.length) {
+        const ids = new Set(roles.map((row) => row.user_id));
+        for (let page = 1; page <= 8; page += 1) {
+          const { data, error: listError } = await supabaseAdmin.auth.admin.listUsers({
+            page,
+            perPage: 200,
+          });
+          if (listError) break;
+          for (const user of data.users ?? []) {
+            if (!ids.has(user.id)) continue;
+            const bannedUntil = user.banned_until ? Date.parse(user.banned_until) : 0;
+            if (bannedUntil > Date.now()) continue;
+            addEmail(emails, user.email);
+          }
+          if ((data.users ?? []).length < 200) break;
+        }
+      } else if (error) {
+        console.warn("admin role lookup failed", error.message);
+      }
+    } catch (error) {
+      console.warn("admin notify list failed", errorDetail(error));
+    }
+  }
+
+  const list = [...emails];
+  adminEmailCache = { at: now, emails: list };
+  return list;
+}
+
+async function deliverAdminNotice(
+  env: WorkerEmailEnv,
+  to: string,
+  subject: string,
+  body: string,
+  replyTo?: string,
+): Promise<{ delivered: boolean; detail?: string }> {
   const from = fromAddress(env);
-  const to = adminNotifyAddress(env);
-  const subject = `SmartZone: ${input.subject}`;
   const details: string[] = [];
 
   if (env.RESEND_API_KEY) {
@@ -231,21 +299,22 @@ export async function notifyAdminInbox(input: {
       from,
       toEmail: to,
       subject,
-      text: input.body,
-      replyTo: input.replyTo || from,
+      text: body,
+      replyTo: replyTo || from,
     });
     if (resend.ok) return { delivered: true };
     details.push(resend.detail);
   }
 
-  if (env.EMAIL?.send) {
+  const cloudflareAllowed = adminNotifyAddress(env).toLowerCase();
+  if (env.EMAIL?.send && to.toLowerCase() === cloudflareAllowed) {
     const structured = await sendStructuredCustomerEmail({
       email: env.EMAIL,
       toEmail: to,
       from,
       subject,
-      text: input.body,
-      replyTo: input.replyTo,
+      text: body,
+      replyTo,
     });
     if (structured.ok) return { delivered: true };
     if (structured.detail) details.push(structured.detail);
@@ -255,18 +324,55 @@ export async function notifyAdminInbox(input: {
       from,
       to,
       subject,
-      body: input.body,
-      replyTo: input.replyTo,
+      body,
+      replyTo,
     });
     if (mime.ok) return { delivered: true };
     if (mime.detail) details.push(mime.detail);
+  } else if (!env.RESEND_API_KEY && to.toLowerCase() !== cloudflareAllowed) {
+    details.push("Cloudflare Email only delivers to the verified admin inbox");
   }
 
   const detail =
     details.filter(Boolean).join(" | ") ||
     "No email provider configured (set RESEND_API_KEY or EMAIL binding)";
-  console.warn("admin email notify skipped/failed", detail);
   return { delivered: false, detail };
+}
+
+/**
+ * Email every admin and super_admin when a new inbox message arrives.
+ * The verified Cloudflare destination always stays on the list.
+ */
+export async function notifyAdminInbox(input: {
+  subject: string;
+  body: string;
+  replyTo?: string;
+  /** Skip addresses that already received this message another way. */
+  skipEmails?: string[];
+}): Promise<{ delivered: boolean; detail?: string }> {
+  const env = await workerEnv();
+  const skip = new Set(
+    (input.skipEmails ?? []).map((email) => email.trim().toLowerCase()).filter((email) => email.includes("@")),
+  );
+  const recipients = (await listAdminNotifyEmails(adminNotifyAddress(env))).filter(
+    (email) => !skip.has(email),
+  );
+  if (!recipients.length) return { delivered: false };
+
+  const subject = `SmartZone: ${input.subject}`;
+  const text = `${input.body}\n\nOpen Inbox: https://smartzone.pk/admin/inbox`;
+  const details: string[] = [];
+  let delivered = false;
+
+  for (const to of recipients) {
+    const result = await deliverAdminNotice(env, to, subject, text, input.replyTo);
+    if (result.delivered) delivered = true;
+    else if (result.detail) details.push(`${to}: ${result.detail}`);
+  }
+
+  const detail = details.filter(Boolean).join(" | ");
+  if (!delivered && detail) console.warn("admin email notify skipped/failed", detail);
+  return { delivered, detail: detail || undefined };
 }
 
 function customerMime(input: {
