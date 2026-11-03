@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { MessageCircle, Minus, Plus, ShoppingCart, Zap } from "lucide-react";
+import { Minus, Plus, ShoppingCart, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { fmtPKR } from "@/lib/format";
 import type { ProductRow } from "@/types/commerce";
@@ -117,18 +117,6 @@ export function ProductMobileStickyBar({
             <Zap className="mr-1 h-3.5 w-3.5 fill-current" />
             Buy Now
           </Button>
-
-          {waUrl && inStock && (
-            <a
-              href={waUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Order on WhatsApp"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#25D366] text-white shadow-sm hover:bg-[#20BD5A] transition"
-            >
-              <MessageCircle className="h-4 w-4 fill-current" />
-            </a>
-          )}
         </div>
       </div>
     </div>

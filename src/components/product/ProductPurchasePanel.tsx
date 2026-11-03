@@ -107,25 +107,7 @@ export function ProductPurchasePanel({ product, activeVoucher }: Props) {
 
   const isFav = isWishlisted(product.id);
 
-  // WhatsApp 1-Click Order Link
-  const waPhone =
-    cleanSetting(settings?.whatsapp_number) ||
-    cleanSetting(settings?.contact_phone) ||
-    "923323059259";
-  const currentUnitPkr = pricePkr;
-  const currentTotalPkr = fmtPKR(currentUnitPkr * qty);
-  const productUrl =
-    typeof window !== "undefined"
-      ? window.location.href
-      : `https://smartzone.pk/products/${product.slug || product.id}`;
-  const waMessage = `Hello SmartZone! I would like to order:
-📦 *${product.title}*
-🔢 Quantity: ${qty}
-💰 Total: ${currentTotalPkr}
-🔗 Link: ${productUrl}
 
-Please confirm availability and Cash on Delivery details. Thank you!`;
-  const waOrderUrl = buildWhatsAppUrl(waPhone, waMessage);
 
   const handleAddToCart = () => {
     const capped = maxStock !== undefined ? Math.min(qty, maxStock) : qty;
@@ -327,19 +309,6 @@ Please confirm availability and Cash on Delivery details. Thank you!`;
           </Button>
         </div>
 
-        {/* 1-Click WhatsApp Quick Order Button */}
-        {inStock && (
-          <a
-            href={waOrderUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="w-full h-11 px-4 bg-[#25D366] hover:bg-[#20BD5A] text-white font-bold rounded-xl text-sm transition-all shadow-sm hover:shadow-md inline-flex items-center justify-center gap-2 mt-2"
-          >
-            <MessageCircle className="h-4 w-4 fill-current shrink-0" />
-            <span>Order via WhatsApp ({currentTotalPkr})</span>
-          </a>
-        )}
-
         {/* Engineering Trust & Delivery Assurances */}
         <div className="mt-3.5 grid grid-cols-2 gap-2 text-[11px] text-slate-700 bg-slate-50 border border-slate-200/80 rounded-xl p-2.5">
           <div className="flex items-center gap-1.5 font-medium">
@@ -436,7 +405,7 @@ Please confirm availability and Cash on Delivery details. Thank you!`;
         setQty={setQty}
         onAddToCart={handleAddToCart}
         onBuyNow={buyNow}
-        waUrl={waOrderUrl}
+        
         inStock={inStock}
       />
     </div>
