@@ -504,7 +504,7 @@ export function PcbInstantCalculator({ onApplySpecs, whatsappPhone = "9231454802
   };
 
   return (
-    <div className="w-full">
+    <div id="pcb-calculator" className="w-full scroll-mt-24">
       {/* 3 TOP SERVICE CARDS (Screenshot 1) */}
       <div className="mb-8 grid grid-cols-1 gap-4 md:grid-cols-3">
         {/* Card 1: Complete Project Design */}
@@ -540,7 +540,7 @@ export function PcbInstantCalculator({ onApplySpecs, whatsappPhone = "9231454802
           <button
             type="button"
             onClick={() => {
-              const el = document.getElementById("contact");
+              const el = document.getElementById("online-quote");
               if (el) el.scrollIntoView({ behavior: "smooth" });
             }}
             className="mt-4 flex items-center justify-between text-xs font-bold text-purple-700 hover:text-purple-800"

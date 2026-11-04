@@ -523,8 +523,12 @@ function PcbPage() {
   };
 
   const scrollCalculator = () => {
-    document.getElementById("pcb-calculator")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const el = document.getElementById("online-quote") || document.getElementById("pcb-calculator");
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
   };
+  const scrollOnlineQuote = scrollCalculator;
   const page = resolvePcbPage(settings);
   const contactEmail = contactEmailFromSettings(settings);
   const contactPhone =
@@ -618,7 +622,10 @@ function PcbPage() {
   };
 
   const scrollQuote = () => {
-    document.getElementById("contact")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const el = document.getElementById("online-quote") || document.getElementById("pcb-calculator") || document.getElementById("contact");
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
   };
   const scrollServices = () => {
     document.getElementById("services")?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -770,6 +777,16 @@ function PcbPage() {
                         {tag}
                       </span>
                     ))}
+                  </div>
+
+                  <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-3.5 text-sm font-bold text-[#0052B4]">
+                    <span className="flex items-center gap-1.5 text-xs sm:text-sm">
+                      <Sparkles className="h-4 w-4 text-[#FF7A00]" />
+                      Get Online PCB Quote
+                    </span>
+                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-blue-50 text-[#0052B4] transition-transform group-hover:translate-x-1">
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </span>
                   </div>
                 </article>
               );
