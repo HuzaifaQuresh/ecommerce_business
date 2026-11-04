@@ -216,21 +216,53 @@ function QuoteForm({ initialSpecs }: { initialSpecs?: PcbSpecs | null }) {
 
   useEffect(() => {
     if (initialSpecs) {
+      let specSummary = `PCB Manufacturing & Assembly Specs:
+` +
+        `- Dimensions: ${initialSpecs.length} x ${initialSpecs.width} mm
+` +
+        `- Layers: ${initialSpecs.layers} Layer(s) (${initialSpecs.baseMaterial || "FR-4"})
+` +
+        `- Quantity: ${initialSpecs.quantity} pcs
+` +
+        `- Solder Mask: ${initialSpecs.solderMask}
+` +
+        `- Surface Finish: ${initialSpecs.surfaceFinish}
+` +
+        `- Copper: ${initialSpecs.copperWeight || "1 oz"} | Thickness: ${initialSpecs.thickness || "1.6mm"}
+`;
+
+      if (initialSpecs.assemblyEnabled) {
+        specSummary += `- PCBA: YES (${initialSpecs.pcbaType}, ${initialSpecs.assemblySide}, ${initialSpecs.pcbaQty} boards)
+`;
+        if (initialSpecs.bomFile) specSummary += `- BOM File: ${initialSpecs.bomFile.name}
+`;
+        if (initialSpecs.cplFile) specSummary += `- CPL File: ${initialSpecs.cplFile.name}
+`;
+      }
+      if (initialSpecs.stencilEnabled) {
+        specSummary += `- Stencil: YES (${initialSpecs.stencilType}, ${initialSpecs.stencilSide})
+`;
+      }
+      specSummary += `- Estimated Total: Rs. ${(initialSpecs.totalPkr || 0).toLocaleString()} PKR
+
+`;
+
       setForm((prev) => ({
         ...prev,
-        service: "PCB Fabrication",
-        quantity: `${initialSpecs.quantity} pcs (${initialSpecs.length}x${initialSpecs.width}mm, ${initialSpecs.layers} Layer(s))`,
+        service: initialSpecs.assemblyEnabled ? "PCB Fabrication & Assembly" : "PCB Fabrication",
+        quantity: `${initialSpecs.quantity} pcs (${initialSpecs.length}x${initialSpecs.width}mm, ${initialSpecs.layers}L)`,
         message:
-          `PCB Specifications:\n` +
-          `- Dimensions: ${initialSpecs.length} × ${initialSpecs.width} mm\n` +
-          `- Layers: ${initialSpecs.layers} Layer(s) (FR4)\n` +
-          `- Quantity: ${initialSpecs.quantity} pcs\n` +
-          `- Solder Mask: ${initialSpecs.solderMask}\n` +
-          `- Surface Finish: ${initialSpecs.surfaceFinish}\n` +
-          `- Turnaround: ${initialSpecs.speed === "express" ? "Express (3-4 Days)" : "Standard (5-7 Days)"}\n` +
-          `- Est. Ballpark: Rs. ${initialSpecs.estimatedPkrMin.toLocaleString()} - ${initialSpecs.estimatedPkrMax.toLocaleString()}\n\n` +
-          (prev.message && !prev.message.startsWith("PCB Specifications:") ? prev.message : "Gerber files attached for DFM confirmation."),
+          specSummary +
+          (prev.message && !prev.message.startsWith("PCB Manufacturing") ? prev.message : "Gerber/BOM/CPL files attached for pre-production DFM check."),
       }));
+
+      if (initialSpecs.gerberFile) {
+        setAttachment({
+          url: initialSpecs.gerberFile.url,
+          fileName: initialSpecs.gerberFile.name,
+          size: initialSpecs.gerberFile.size,
+        });
+      }
     }
   }, [initialSpecs]);
 

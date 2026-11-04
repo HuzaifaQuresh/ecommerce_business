@@ -1,5 +1,5 @@
 const MAX_BYTES = 50 * 1024 * 1024;
-const ALLOWED_EXT = /\.(zip|rar)$/i;
+const ALLOWED_EXT = /\.(zip|rar|xlsx|xls|csv|txt)$/i;
 const BUCKET_NAME = "pcb-files";
 
 function json(status: number, body: Record<string, unknown>) {
@@ -65,10 +65,10 @@ export async function handlePcbUpload(request: Request): Promise<Response> {
 
   const file = form.get("file");
   if (!(file instanceof File)) {
-    return json(400, { ok: false, error: "Choose a .ZIP or .RAR file" });
+    return json(400, { ok: false, error: "Choose a .ZIP, .RAR, .XLSX, .CSV, or .TXT file" });
   }
   if (!ALLOWED_EXT.test(file.name)) {
-    return json(400, { ok: false, error: "Only .ZIP or .RAR files are accepted" });
+    return json(400, { ok: false, error: "Only .ZIP, .RAR, .XLSX, .CSV, or .TXT files are accepted" });
   }
   if (file.size <= 0) {
     return json(400, { ok: false, error: "File is empty" });
