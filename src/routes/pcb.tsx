@@ -545,7 +545,8 @@ function PcbPage() {
   };
 
   const scrollCalculator = () => {
-    const el = document.getElementById("online-quote") || document.getElementById("pcb-calculator");
+    setIsQuotePanelOpen(true);
+    const el = document.getElementById("quote-calculator-container") || document.getElementById("services");
     if (el) {
       el.scrollIntoView({ behavior: "smooth", block: "start" });
     }
@@ -644,7 +645,8 @@ function PcbPage() {
   };
 
   const scrollQuote = () => {
-    const el = document.getElementById("online-quote") || document.getElementById("pcb-calculator") || document.getElementById("contact");
+    setIsQuotePanelOpen(true);
+    const el = document.getElementById("quote-calculator-container") || document.getElementById("contact");
     if (el) {
       el.scrollIntoView({ behavior: "smooth", block: "start" });
     }
@@ -847,11 +849,13 @@ function PcbPage() {
             })}
           </div>
 
+
+
           {/* DYNAMIC QUOTE CALCULATOR DIRECTLY UNDER THE 4 SERVICE CARDS */}
           {isQuotePanelOpen && (
             <div
               id="quote-calculator-container"
-              className="mt-10 scroll-mt-24 rounded-3xl border border-blue-200 bg-white p-4 sm:p-7 shadow-[0_20px_50px_rgba(0,82,180,0.12)]"
+              className="mt-10 scroll-mt-24 overflow-hidden rounded-3xl border-2 border-[#0052B4]/30 bg-white p-4 sm:p-7 shadow-[0_24px_60px_rgba(0,82,180,0.18)] animate-in fade-in-50 slide-in-from-top-4 duration-300"
             >
               <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
                 <div className="flex items-center gap-3">

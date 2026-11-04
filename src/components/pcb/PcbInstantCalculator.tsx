@@ -774,15 +774,17 @@ export function PcbInstantCalculator({
               <div className="space-y-4 lg:col-span-8">
                 {/* 1. GERBER FILE DROP ZONE (Screenshot 2) */}
                 <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-                  <div className="flex items-center justify-between mb-4">
-                    <h2 className="text-xl font-bold text-slate-900 sm:text-2xl flex items-center gap-2">
-                      <Cpu className="h-6 w-6 text-[#0052B4]" />
-                      Online PCB Quote
-                    </h2>
-                    <span className="text-[11px] font-semibold text-[#0052B4] bg-blue-50 px-2.5 py-0.5 rounded-full">
-                      Instant Online Pricing
-                    </span>
-                  </div>
+                  {!hideTopCards && (
+                    <div className="flex items-center justify-between mb-4">
+                      <h2 className="text-xl font-bold text-slate-900 sm:text-2xl flex items-center gap-2">
+                        <Cpu className="h-6 w-6 text-[#0052B4]" />
+                        Online PCB Quote
+                      </h2>
+                      <span className="text-[11px] font-semibold text-[#0052B4] bg-blue-50 px-2.5 py-0.5 rounded-full">
+                        Instant Online Pricing
+                      </span>
+                    </div>
+                  )}
 
                   <div
                     onClick={() => gerberInputRef.current?.click()}
