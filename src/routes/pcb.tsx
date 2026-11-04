@@ -1,5 +1,5 @@
-import { PcbInstantCalculator, type PcbSpecs, type ActiveTabType } from "@/components/pcb/PcbInstantCalculator";
-import { createFileRoute } from "@tanstack/react-router";
+import { type PcbSpecs } from "@/components/pcb/PcbInstantCalculator";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -514,11 +514,10 @@ function PcbPage() {
   const qc = useQueryClient();
   const { user } = useAuth();
   const { data: settings } = useSiteSettings();
+  const navigate = useNavigate();
   const [selectedSpecs, setSelectedSpecs] = useState<PcbSpecs | null>(null);
-  const [activeServiceTab, setActiveServiceTab] = useState<ActiveTabType>("fabrication");
-  const [isQuotePanelOpen, setIsQuotePanelOpen] = useState(true);
 
-  const getServiceTab = (title: string): ActiveTabType => {
+  const getServiceTab = (title: string): "fabrication" | "project_design" | "component_sourcing" | "equipment_supply" => {
     const t = title.toLowerCase();
     if (t.includes("project") || t.includes("design")) return "project_design";
     if (t.includes("sourcing") || t.includes("component")) return "component_sourcing";
@@ -528,14 +527,10 @@ function PcbPage() {
 
   const handleServiceCardClick = (cardTitle: string) => {
     const targetTab = getServiceTab(cardTitle);
-    setActiveServiceTab(targetTab);
-    setIsQuotePanelOpen(true);
-    setTimeout(() => {
-      const el = document.getElementById("quote-calculator-container");
-      if (el) {
-        el.scrollIntoView({ behavior: "smooth", block: "start" });
-      }
-    }, 50);
+    navigate({
+      to: "/quote",
+      search: { service: targetTab },
+    });
   };
 
   const handleApplySpecs = (specs: PcbSpecs) => {
@@ -547,11 +542,10 @@ function PcbPage() {
   };
 
   const scrollCalculator = () => {
-    setIsQuotePanelOpen(true);
-    const el = document.getElementById("quote-calculator-container") || document.getElementById("services");
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
+    navigate({
+      to: "/quote",
+      search: { service: "fabrication" },
+    });
   };
   const scrollOnlineQuote = scrollCalculator;
   const page = resolvePcbPage(settings);
@@ -647,11 +641,10 @@ function PcbPage() {
   };
 
   const scrollQuote = () => {
-    setIsQuotePanelOpen(true);
-    const el = document.getElementById("quote-calculator-container") || document.getElementById("contact");
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
+    navigate({
+      to: "/quote",
+      search: { service: "fabrication" },
+    });
   };
   const scrollServices = () => {
     document.getElementById("services")?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -755,11 +748,17 @@ function PcbPage() {
             <span className="absolute -bottom-2.5 left-0 h-1 w-[70%] rounded bg-gradient-to-r from-[#0052B4] to-[#00A3E0]" />
           </h2>
 
-          <div className="card-grid mt-2 grid grid-cols-1 gap-6 sm:gap-8 md:grid-cols-2">
+          <div className="card-grid mt-6 grid grid-cols-1 gap-6 sm:gap-8 md:grid-cols-2">
             {page.services.map((card, index) => {
               const Icon = SERVICE_ICONS[index % SERVICE_ICONS.length];
               const cardTab = getServiceTab(card.title);
-              const isSelected = isQuotePanelOpen && activeServiceTab === cardTab;
+
+              const serviceBadges: Record<string, string> = {
+                project_design: "Hardware R&D",
+                fabrication: "Turnkey SMT & Fab",
+                component_sourcing: "Original BOM Supply",
+                equipment_supply: "Production & Lab Tools",
+              };
 
               return (
                 <article
@@ -774,128 +773,67 @@ function PcbPage() {
                     }
                   }}
                   className={cn(
-                    "service-card group relative flex cursor-pointer flex-col rounded-[36px_18px] border transition-all duration-300 hover:-translate-y-1.5 sm:px-7 sm:py-8 px-5 py-7",
-                    isSelected
-                      ? "border-[#0052B4] ring-4 ring-[#0052B4]/30 bg-blue-50/20 shadow-[0_24px_45px_-8px_rgba(0,82,180,0.35)]"
-                      : "border-[#E7EDF6] border-t-4 bg-white shadow-[0_20px_35px_-8px_rgba(179,199,221,0.4)] hover:shadow-[0_28px_40px_-8px_rgba(127,156,187,0.55)]",
+                    "service-card group relative flex cursor-pointer flex-col rounded-[32px_16px] border border-[#E7EDF6] bg-white transition-all duration-300 hover:-translate-y-1.5 hover:border-[#0052B4]/40 hover:shadow-[0_24px_50px_-8px_rgba(0,82,180,0.18)] sm:px-7 sm:py-8 px-5 py-7 shadow-[0_12px_30px_-6px_rgba(179,199,221,0.35)]",
                     CARD_ACCENT[card.accent],
                   )}
                 >
-                  {/* SELECTED BADGE */}
-                  {isSelected && (
-                    <div className="absolute right-5 top-5 z-10 flex items-center gap-1.5 rounded-full bg-[#0052B4] px-3.5 py-1 text-xs font-bold text-white shadow-md animate-in fade-in zoom-in-95">
-                      <Check className="h-3.5 w-3.5" />
-                      <span>Quotation Form Open Below ↓</span>
-                    </div>
-                  )}
+                  <div className="flex items-center justify-between mb-4">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-[#0052B4] uppercase tracking-wider border border-blue-100">
+                      <Sparkles className="h-3 w-3 text-[#FF7A00]" />
+                      {serviceBadges[cardTab] || "Electronic Engineering"}
+                    </span>
+                    <span className="text-[11px] font-semibold text-slate-400 group-hover:text-[#0052B4] transition flex items-center gap-1">
+                      Online Calculator
+                      <ArrowRight className="h-3 w-3 transition-transform duration-200 group-hover:translate-x-1" />
+                    </span>
+                  </div>
 
-                  <div className="img-placeholder relative mb-4 h-40 w-full overflow-hidden rounded-3xl border border-[#DDE7F0] bg-[#1E2A3A] sm:h-[200px]">
+                  <div className="img-placeholder relative mb-5 h-44 w-full overflow-hidden rounded-2xl border border-slate-100 bg-slate-900 sm:h-[210px]">
                     {card.image ? (
                       <img
                         src={card.image}
                         alt={`${card.title} – SmartZone PCB services Pakistan`}
-                        className="h-full w-full object-cover object-center transition duration-300 group-hover:scale-[1.03]"
+                        className="h-full w-full object-cover object-center transition duration-500 group-hover:scale-105"
                         loading="lazy"
                       />
                     ) : null}
+                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-transparent opacity-60 group-hover:opacity-40 transition-opacity" />
+                    <div className="absolute bottom-3 left-3 flex h-10 w-10 items-center justify-center rounded-xl bg-white/90 text-[#FF7A00] shadow-sm backdrop-blur-xs">
+                      <Icon className="h-6 w-6" strokeWidth={1.75} />
+                    </div>
                   </div>
-                  <div className="service-icon mb-3 text-[#FF7A00]">
-                    <Icon className="h-7 w-7" strokeWidth={1.75} />
-                  </div>
-                  <h3 className="mb-3 text-xl font-semibold text-[#0B192C] sm:text-2xl lg:text-[1.9rem] flex items-center justify-between">
-                    <span>{card.title}</span>
+
+                  <h3 className="mb-2 text-xl font-bold text-[#0B192C] sm:text-2xl transition-colors group-hover:text-[#0052B4]">
+                    {card.title}
                   </h3>
-                  <p className="mb-6 flex-1 text-sm leading-relaxed text-[#2D3F5E] sm:text-base">
+                  <p className="mb-5 flex-1 text-sm leading-relaxed text-[#2D3F5E] sm:text-base">
                     {card.desc}
                   </p>
-                  <div className="feature-tags flex flex-wrap gap-2.5">
+
+                  <div className="feature-tags flex flex-wrap gap-2 mb-6">
                     {card.tags.map((tag) => (
                       <span
                         key={tag}
-                        className="rounded-full bg-[#EEF4FA] px-4 py-1.5 text-[13px] font-medium text-[#1F3A60]"
+                        className="rounded-full bg-[#EEF4FA] px-3.5 py-1 text-xs font-semibold text-[#1F3A60] border border-slate-200/60"
                       >
                         {tag}
                       </span>
                     ))}
                   </div>
 
-                  <div
-                    className={cn(
-                      "mt-5 flex items-center justify-between border-t pt-3.5 text-sm font-bold transition",
-                      isSelected
-                        ? "border-blue-200 text-[#0052B4]"
-                        : "border-slate-100 text-[#0052B4] group-hover:text-[#00A3E0]",
-                    )}
-                  >
-                    <span className="flex items-center gap-1.5 text-xs sm:text-sm">
-                      <Sparkles className="h-4 w-4 text-[#FF7A00]" />
-                      {isSelected ? "Quotation Form Active Below ↓" : "Configure & Get Quote →"}
+                  <div className="mt-auto flex items-center justify-between border-t border-slate-100 pt-4">
+                    <span className="text-xs font-bold text-slate-500 uppercase tracking-wider group-hover:text-[#0052B4] transition">
+                      Instant Online Pricing
                     </span>
-                    <span
-                      className={cn(
-                        "flex h-8 w-8 items-center justify-center rounded-full transition-all",
-                        isSelected
-                          ? "bg-[#0052B4] text-white shadow-xs"
-                          : "bg-blue-50 text-[#0052B4] group-hover:translate-x-1",
-                      )}
-                    >
-                      {isSelected ? (
-                        <ChevronDown className="h-4 w-4" />
-                      ) : (
-                        <ArrowRight className="h-3.5 w-3.5" />
-                      )}
+                    <span className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#0052B4] to-[#00A3E0] px-4 py-2 text-xs sm:text-sm font-bold text-white shadow-sm transition-all group-hover:shadow-md group-hover:scale-[1.02]">
+                      Configure & Quote
+                      <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-1" />
                     </span>
                   </div>
                 </article>
               );
             })}
           </div>
-
-
-
-          {/* DYNAMIC QUOTE CALCULATOR DIRECTLY UNDER THE 4 SERVICE CARDS */}
-          {isQuotePanelOpen && (
-            <div
-              id="quote-calculator-container"
-              className="mt-10 scroll-mt-24 overflow-hidden rounded-3xl border-2 border-[#0052B4]/30 bg-white p-4 sm:p-7 shadow-[0_24px_60px_rgba(0,82,180,0.18)] animate-in fade-in-50 slide-in-from-top-4 duration-300"
-            >
-              <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
-                <div className="flex items-center gap-3">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-[#0052B4] to-[#00A3E0] text-white shadow-sm">
-                    <Sparkles className="h-5 w-5" />
-                  </span>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold uppercase tracking-wider text-[#0052B4]">
-                        Interactive Online Quotation
-                      </span>
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
-                        <Check className="h-3 w-3" /> Live Tool
-                      </span>
-                    </div>
-                    <h3 className="text-lg font-bold text-[#0B192C] sm:text-2xl">
-                      {activeServiceTab === "fabrication" && "Online PCB Fabrication & SMT Assembly Quote"}
-                      {activeServiceTab === "project_design" && "Complete Project Design & Hardware R&D"}
-                      {activeServiceTab === "component_sourcing" && "Component Sourcing & BOM Pricing"}
-                      {activeServiceTab === "equipment_supply" && "Equipment Supply & Testing Tools Quote"}
-                    </h3>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 text-xs text-slate-500">
-                  <span>Click any card above to switch between quotes</span>
-                </div>
-              </div>
-
-              <PcbInstantCalculator
-                activeTab={activeServiceTab}
-                onTabChange={(tab) => setActiveServiceTab(tab)}
-                onApplySpecs={handleApplySpecs}
-                whatsappPhone={contactPhone}
-                hideTopCards={true}
-              />
-            </div>
-          )}
 
           <div className="design-flow mt-10 rounded-[40px_16px] bg-[#0B2545] px-5 py-10 text-white sm:mt-12 sm:rounded-[64px_24px] sm:px-10 sm:py-12 lg:px-12">
             <h2 className="section-title relative mb-10 inline-block text-2xl font-semibold sm:mb-12 sm:text-3xl lg:text-[2.4rem]">

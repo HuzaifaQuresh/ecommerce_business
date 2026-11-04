@@ -23,6 +23,7 @@ import { Route as IotSolutionsRouteImport } from './routes/iot-solutions'
 import { Route as MqttSensorsRouteImport } from './routes/mqtt-sensors'
 import { Route as PcbRouteImport } from './routes/pcb'
 import { Route as ProductsRouteImport } from './routes/products'
+import { Route as QuoteRouteImport } from './routes/quote'
 import { Route as SetupRouteImport } from './routes/setup'
 import { Route as SmartHomeRouteImport } from './routes/smart-home'
 import { Route as TuyaSensorsRouteImport } from './routes/tuya-sensors'
@@ -131,6 +132,11 @@ const PcbRoute = PcbRouteImport.update({
 const ProductsRoute = ProductsRouteImport.update({
   id: '/products',
   path: '/products',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const QuoteRoute = QuoteRouteImport.update({
+  id: '/quote',
+  path: '/quote',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SetupRoute = SetupRouteImport.update({
@@ -344,6 +350,7 @@ export interface FileRoutesByFullPath {
   '/mqtt-sensors': typeof MqttSensorsRoute
   '/pcb': typeof PcbRoute
   '/products': typeof ProductsRouteWithChildren
+  '/quote': typeof QuoteRoute
   '/setup': typeof SetupRoute
   '/smart-home': typeof SmartHomeRoute
   '/tuya-sensors': typeof TuyaSensorsRoute
@@ -396,6 +403,7 @@ export interface FileRoutesByTo {
   '/iot-solutions': typeof IotSolutionsRoute
   '/mqtt-sensors': typeof MqttSensorsRoute
   '/pcb': typeof PcbRoute
+  '/quote': typeof QuoteRoute
   '/setup': typeof SetupRoute
   '/smart-home': typeof SmartHomeRoute
   '/tuya-sensors': typeof TuyaSensorsRoute
@@ -449,6 +457,7 @@ export interface FileRoutesById {
   '/mqtt-sensors': typeof MqttSensorsRoute
   '/pcb': typeof PcbRoute
   '/products': typeof ProductsRouteWithChildren
+  '/quote': typeof QuoteRoute
   '/setup': typeof SetupRoute
   '/smart-home': typeof SmartHomeRoute
   '/tuya-sensors': typeof TuyaSensorsRoute
@@ -506,6 +515,7 @@ export interface FileRouteTypes {
     | '/mqtt-sensors'
     | '/pcb'
     | '/products'
+    | '/quote'
     | '/setup'
     | '/smart-home'
     | '/tuya-sensors'
@@ -558,6 +568,7 @@ export interface FileRouteTypes {
     | '/iot-solutions'
     | '/mqtt-sensors'
     | '/pcb'
+    | '/quote'
     | '/setup'
     | '/smart-home'
     | '/tuya-sensors'
@@ -610,6 +621,7 @@ export interface FileRouteTypes {
     | '/mqtt-sensors'
     | '/pcb'
     | '/products'
+    | '/quote'
     | '/setup'
     | '/smart-home'
     | '/tuya-sensors'
@@ -666,6 +678,7 @@ export interface RootRouteChildren {
   MqttSensorsRoute: typeof MqttSensorsRoute
   PcbRoute: typeof PcbRoute
   ProductsRoute: typeof ProductsRouteWithChildren
+  QuoteRoute: typeof QuoteRoute
   SetupRoute: typeof SetupRoute
   SmartHomeRoute: typeof SmartHomeRoute
   TuyaSensorsRoute: typeof TuyaSensorsRoute
@@ -773,6 +786,13 @@ declare module '@tanstack/react-router' {
       path: '/products'
       fullPath: '/products'
       preLoaderRoute: typeof ProductsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/quote': {
+      id: '/quote'
+      path: '/quote'
+      fullPath: '/quote'
+      preLoaderRoute: typeof QuoteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/setup': {
@@ -1194,6 +1214,7 @@ const rootRouteChildren: RootRouteChildren = {
   MqttSensorsRoute: MqttSensorsRoute,
   PcbRoute: PcbRoute,
   ProductsRoute: ProductsRouteWithChildren,
+  QuoteRoute: QuoteRoute,
   SetupRoute: SetupRoute,
   SmartHomeRoute: SmartHomeRoute,
   TuyaSensorsRoute: TuyaSensorsRoute,
