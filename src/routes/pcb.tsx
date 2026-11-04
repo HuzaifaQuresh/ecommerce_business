@@ -5,6 +5,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowRight,
   BadgeCheck,
+  Check,
+  ChevronDown,
   CheckCircle2,
   CircuitBoard,
   Cpu,
