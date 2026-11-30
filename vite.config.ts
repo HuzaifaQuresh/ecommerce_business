@@ -19,7 +19,11 @@ export default defineConfig(({ mode }) => {
   return {
     define: envDefine,
     resolve: {
-      alias: { "@": path.resolve(root, "src") },
+      alias: {
+        "@": path.resolve(root, "src"),
+        buffer: "buffer/",
+        events: "events/",
+      },
       dedupe: [
         "react",
         "react-dom",
@@ -28,6 +32,9 @@ export default defineConfig(({ mode }) => {
         "@tanstack/react-query",
         "@tanstack/query-core",
       ],
+    },
+    optimizeDeps: {
+      include: ["buffer", "events", "jszip", "whats-that-gerber", "gerber-to-svg", "pcb-stackup-core"],
     },
     plugins: [
       cloudflare({ viteEnvironment: { name: "ssr" } }),

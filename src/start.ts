@@ -5,6 +5,9 @@ import { renderErrorPage } from "./lib/error-page";
 import { applyHttpCachePolicy } from "./lib/http-cache";
 import { canonicalRedirect } from "./lib/canonical";
 import { handleInboxNotify } from "./lib/inbox-notify-api";
+import { handleInboxSubmit } from "./lib/inbox-submit-api";
+import { handleGerberAnalyze } from "./lib/gerber-analyze-api";
+import { handleLcscMatch } from "./lib/lcsc-analyze-api";
 import { handlePcbUpload } from "./lib/pcb-upload-api";
 import { legacySeoRedirect } from "./lib/legacy-seo";
 import { serveSitemap, tryServeSeoDocument } from "./lib/seo-documents";
@@ -24,8 +27,17 @@ const errorMiddleware = createMiddleware().server(async ({ next, request }) => {
     if (pathname === "/api/inbox-notify") {
       return applyHttpCachePolicy(request, await handleInboxNotify(request));
     }
+    if (pathname === "/api/inbox") {
+      return applyHttpCachePolicy(request, await handleInboxSubmit(request));
+    }
     if (pathname === "/api/pcb-upload") {
       return applyHttpCachePolicy(request, await handlePcbUpload(request));
+    }
+    if (pathname === "/api/gerber-analyze") {
+      return applyHttpCachePolicy(request, await handleGerberAnalyze(request));
+    }
+    if (pathname === "/api/lcsc-match") {
+      return applyHttpCachePolicy(request, await handleLcscMatch(request));
     }
     if (pathname === "/sitemap.xml" || pathname === "/sitemap.xml/") {
       return applyHttpCachePolicy(request, await serveSitemap());

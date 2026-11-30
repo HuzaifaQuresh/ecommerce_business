@@ -12,6 +12,7 @@ import {
   groupInboxThreads,
   inboxReplyAttribution,
   inboxSourceLabel,
+  isPcbQuoteMessage,
   pcbAttachmentFromBody,
   type InboxMessage,
   type InboxStatus,
@@ -128,7 +129,10 @@ function AdminInbox() {
   });
 
   const messages = useMemo(
-    () => (inbox.data ?? []).filter((row) => !hiddenIds.has(row.id)),
+    () =>
+      (inbox.data ?? []).filter(
+        (row) => !hiddenIds.has(row.id) && !isPcbQuoteMessage(row),
+      ),
     [inbox.data, hiddenIds],
   );
   const threads = useMemo(() => {

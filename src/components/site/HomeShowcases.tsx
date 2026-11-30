@@ -1,11 +1,14 @@
 import { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { fetchProducts } from "@/api/products";
 import { Flame, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { InfiniteMarquee } from "@/components/site/InfiniteMarquee";
 import { ProductCard, type Product } from "@/components/site/ProductCard";
 import { useSiteSettings } from "@/hooks/useSiteSettings";
 import {
+  catalogImageByCategory,
   catalogImagesByBrand,
   mergeShopCategories,
   mergeTopBrands,
@@ -23,7 +26,10 @@ function ShowcaseSectionSkeleton({ chips = 8 }: { chips?: number }) {
     <div className="px-4 sm:px-5 pb-4 sm:pb-5">
       <div className="flex gap-3 overflow-hidden">
         {Array.from({ length: chips }).map((_, i) => (
-          <div key={i} className="flex w-[118px] sm:w-[132px] shrink-0 flex-col items-center gap-2.5 px-2 py-1">
+          <div
+            key={i}
+            className="flex w-[118px] sm:w-[132px] shrink-0 flex-col items-center gap-2.5 px-2 py-1"
+          >
             <span className="h-[78px] w-[78px] sm:h-[88px] sm:w-[88px] rounded-full border border-[#E2E8F0] bg-slate-100 animate-pulse" />
             <span className="h-3 w-20 rounded bg-slate-100 animate-pulse" />
           </div>
@@ -42,14 +48,17 @@ function CategoryThumb({
   alt: string;
   Icon: ShopByCategoryItem["icon"];
 }) {
-  const photo = src ? optimizeProductImageUrl(src, "card") : "";
-  if (!photo || !src) {
+  const raw = src?.trim() || "";
+  const photo = raw ? optimizeProductImageUrl(raw, "card") : "";
+  const imgSrc =
+    photo && photo !== "/placeholder-product.svg" ? photo : raw.includes("http") ? raw : "";
+  if (!imgSrc) {
     return <Icon className="h-7 w-7 sm:h-8 sm:w-8 text-[#0052B4]" strokeWidth={1.7} />;
   }
   return (
     <img
-      key={photo}
-      src={photo}
+      key={imgSrc}
+      src={imgSrc}
       alt={alt}
       width={88}
       height={88}
@@ -57,22 +66,33 @@ function CategoryThumb({
       loading="lazy"
       decoding="async"
       draggable={false}
+      onError={(e) => {
+        const el = e.currentTarget;
+        if (raw && el.src !== raw) el.src = raw;
+      }}
     />
   );
 }
 
-export function HomeShopByCategories({ products: _products }: { products: Product[] }) {
+export function HomeShopByCategories({ products }: { products: Product[] }) {
   const { data: settings, isPending } = useSiteSettings();
-  const merchReady = Boolean(settings) || !isPending;
+  const thumbCatalog = useQuery({
+    queryKey: ["home-shop-category-thumbs"],
+    queryFn: () => fetchProducts({ limit: 200 }),
+    staleTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
+  });
+  const catalogImages = useMemo(() => {
+    const source = thumbCatalog.data?.length ? thumbCatalog.data : products;
+    return catalogImageByCategory(source);
+  }, [thumbCatalog.data, products]);
   const items = useMemo(() => {
-    if (!merchReady) return [];
     const admin = parseMerchOverrides<ShopByCategoryOverride>(settings?.home_shop_categories);
-    // Featured-home SKUs share generic first-product photos across categories.
-    // Only admin merch URLs are stable through refresh — never paint catalog fallback first.
-    return mergeShopCategories(admin, {});
-  }, [merchReady, settings?.home_shop_categories]);
+    if (isPending && admin === null && !Object.keys(catalogImages).length) return [];
+    return mergeShopCategories(admin, catalogImages);
+  }, [settings?.home_shop_categories, catalogImages, isPending]);
 
-  if (!merchReady) {
+  if (!items.length && isPending) {
     return (
       <section className="mx-auto max-w-7xl px-4 sm:px-6 mt-6">
         <div className="bg-white rounded-lg border border-[#E2E8F0] shadow-xs overflow-hidden min-w-0">

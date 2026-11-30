@@ -35,6 +35,8 @@ import {
   saveLocalProduct,
   syncServerProducts,
 } from "@/lib/mock-products";
+import { upsertProduct } from "@/api/products";
+import { isSupabaseConfigured } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 
 type ImportLogItem = {
@@ -163,6 +165,9 @@ export function ProductImportModal({ onImportComplete }: { onImportComplete: () 
           const existing = findExistingProduct(MOCK_PRODUCTS, row);
           const product = toProductRow(row, existing);
           saveLocalProduct(product);
+          if (isSupabaseConfigured()) {
+            await upsertProduct(product);
+          }
           if (existing) updated++;
           else created++;
         } catch (err: any) {

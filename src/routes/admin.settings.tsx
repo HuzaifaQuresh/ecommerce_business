@@ -64,6 +64,7 @@ import {
   emptyIotPageBand,
   resolveIotPageBands,
 } from "@/lib/iot-page-bands";
+import { PcbPageEditor } from "@/components/admin/PcbPageEditor";
 
 function BannerTextToggle({
   checked,
@@ -189,6 +190,7 @@ function SettingsJumpNav() {
     { id: "settings-store", label: "Store" },
     { id: "settings-homepage", label: "Homepage" },
     { id: "settings-iot", label: "IoT Solutions page" },
+    { id: "settings-pcb", label: "PCB page" },
     { id: "settings-checkout", label: "Checkout" },
   ];
   return (
@@ -219,7 +221,7 @@ function SettingsGroup({
   kicker: string;
   title: string;
   livePath: string;
-  tone?: "neutral" | "home" | "iot";
+  tone?: "neutral" | "home" | "iot" | "pcb";
   children: ReactNode;
 }) {
   return (
@@ -229,6 +231,7 @@ function SettingsGroup({
         "scroll-mt-8 space-y-4 rounded-2xl border-2 p-3 sm:p-5",
         tone === "home" && "border-[#FF7A00]/35 bg-[#FF7A00]/[0.04]",
         tone === "iot" && "border-[#0052B4]/35 bg-[#0052B4]/[0.04]",
+        tone === "pcb" && "border-[#00A3E0]/35 bg-[#00A3E0]/[0.05]",
         tone === "neutral" && "border-slate-200 bg-slate-50/50",
       )}
     >
@@ -236,7 +239,7 @@ function SettingsGroup({
         <p
           className={cn(
             "text-[10px] font-bold uppercase tracking-widest",
-            tone === "iot" ? "text-[#0052B4]" : "text-[#FF7A00]",
+            tone === "iot" ? "text-[#0052B4]" : tone === "pcb" ? "text-[#00A3E0]" : "text-[#FF7A00]",
           )}
         >
           {kicker}
@@ -302,7 +305,7 @@ function AdminSettings() {
 
   const { data: catalogProducts } = useQuery({
     queryKey: ["all-products"],
-    queryFn: fetchProducts,
+    queryFn: () => fetchProducts({ storefrontOnly: false }),
   });
   const categoryFallbacks = useMemo(
     () => catalogImageByCategory(catalogProducts ?? []),
@@ -567,7 +570,7 @@ function AdminSettings() {
     <div className="space-y-8 max-w-5xl">
       <DashboardPageHeader
         title="Site & checkout configuration"
-        description="Jump to a group below. Homepage merch and the IoT Solutions page are separate — they do not share images."
+        description="Jump to a group below. Homepage, IoT, and PCB storefront pages are edited here. PCB quote ZIPs are reviewed under Admin → PCB quotes."
       />
 
       <SettingsJumpNav />
@@ -1596,6 +1599,16 @@ function AdminSettings() {
           <Button onClick={saveIotPageBands}>Save IoT page cards</Button>
         </div>
       </SectionCard>
+      </SettingsGroup>
+
+      <SettingsGroup
+        id="settings-pcb"
+        kicker="PCB page"
+        title="Hero, services & flow"
+        livePath="/pcb"
+        tone="pcb"
+      >
+        <PcbPageEditor />
       </SettingsGroup>
 
       <SettingsGroup

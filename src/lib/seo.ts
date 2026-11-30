@@ -75,7 +75,11 @@ export const SEO_TOPIC_LINKS: {
   { label: "MQTT Sensors", to: "/mqtt-sensors" },
   { label: "Tuya Sensors Pakistan", to: "/tuya-sensors" },
   { label: "IoT Devices Pakistan", to: "/iot-devices" },
-  { label: "Smart Home Automation", to: "/products", search: { category: "Smart Home Automation" } },
+  {
+    label: "Smart Home Automation",
+    to: "/products",
+    search: { category: "Smart Home Automation" },
+  },
   { label: "IoT Solutions Install", to: "/iot-solutions" },
 ];
 
@@ -105,7 +109,7 @@ const CATEGORY_SEO: Record<string, { title: string; description: string }> = {
     description:
       "Turnkey IoT solutions in Pakistan — smart gateways, PLC telemetry, remote energy monitoring, and sensor integration with commercial invoicing.",
   },
-  "Gateways": {
+  Gateways: {
     title: "Tuya Zigbee 3.0 Hubs & Multi-Mode Gateways Pakistan | SmartZone",
     description:
       "Buy Tuya Zigbee 3.0 wired & wireless gateways in Pakistan. Connect up to 128 smart home devices with local offline mesh automation reliability.",
@@ -222,8 +226,18 @@ export function organizationJsonLd(overrides?: {
     "@context": "https://schema.org",
     "@type": ["Organization", "LocalBusiness", "ElectronicsStore"],
     name: SITE_NAME,
-    disambiguatingDescription: "SmartZone Pakistan (smartzone.pk) is Pakistan's dedicated online IoT sensors, Tuya smart home automation, electronics and PCB engineering store in Blue Area, Islamabad (distinct from RUCKUS SmartZone enterprise networking controller and generic third-party gadget shops).",
-    alternateName: ["SmartZone Pakistan", "SmartZone PK", "Smart Zone", "Smart Zone PK", "smartzone.pk", "smartzonepk.com", "smartzone.com.pk", "smartzonepk.shop"],
+    disambiguatingDescription:
+      "SmartZone Pakistan (smartzone.pk) is Pakistan's dedicated online IoT sensors, Tuya smart home automation, electronics and PCB engineering store in Blue Area, Islamabad (distinct from RUCKUS SmartZone enterprise networking controller and generic third-party gadget shops).",
+    alternateName: [
+      "SmartZone Pakistan",
+      "SmartZone PK",
+      "Smart Zone",
+      "Smart Zone PK",
+      "smartzone.pk",
+      "smartzonepk.com",
+      "smartzone.com.pk",
+      "smartzonepk.shop",
+    ],
     url: SITE_ORIGIN,
     logo: absoluteUrl("/smartzone-logo.svg"),
     image: absoluteUrl("/og-image.svg"),
@@ -296,8 +310,18 @@ export function websiteJsonLd() {
     "@context": "https://schema.org",
     "@type": "WebSite",
     name: SITE_NAME,
-    disambiguatingDescription: "SmartZone Pakistan (smartzone.pk) is Pakistan's dedicated online IoT sensors, Tuya smart home automation, electronics and PCB engineering store in Blue Area, Islamabad (distinct from RUCKUS SmartZone enterprise networking controller and generic third-party gadget shops).",
-    alternateName: ["SmartZone Pakistan", "SmartZone PK", "Smart Zone", "Smart Zone PK", "smartzone.pk", "smartzonepk.com", "smartzone.com.pk", "smartzonepk.shop"],
+    disambiguatingDescription:
+      "SmartZone Pakistan (smartzone.pk) is Pakistan's dedicated online IoT sensors, Tuya smart home automation, electronics and PCB engineering store in Blue Area, Islamabad (distinct from RUCKUS SmartZone enterprise networking controller and generic third-party gadget shops).",
+    alternateName: [
+      "SmartZone Pakistan",
+      "SmartZone PK",
+      "Smart Zone",
+      "Smart Zone PK",
+      "smartzone.pk",
+      "smartzonepk.com",
+      "smartzone.com.pk",
+      "smartzonepk.shop",
+    ],
     url: SITE_ORIGIN,
     description: DEFAULT_META.description,
     publisher: {
@@ -338,9 +362,9 @@ export function productJsonLd(input: {
           : "https://schema.org/LimitedAvailability";
 
   // Calculate deterministic rating based on slug hash if not provided
-  const hash = input.slug.split("").reduce((acc, char) => acc + char.charCodeAt(0), 0);
-  const ratingValue = input.rating ? Number(input.rating).toFixed(1) : (4.5 + (hash % 5) / 10).toFixed(1);
-  const reviews = input.reviewCount ? Math.max(5, input.reviewCount) : 12 + (hash % 38);
+  // Only real reviews go into structured data — invented ratings violate Google's guidelines.
+  const reviews = Math.max(0, Math.floor(Number(input.reviewCount) || 0));
+  const ratingValue = reviews > 0 && input.rating ? Number(input.rating).toFixed(1) : null;
 
   const rawPrice = Math.max(0, Math.round(Number(input.price_pkr) || 0));
 
@@ -349,7 +373,10 @@ export function productJsonLd(input: {
     "@type": "Product",
     name: input.title,
     description: clipMeta(
-      (input.description || `${input.title} authentic smart home & IoT device available at SmartZone Pakistan with warranty and fast shipping.`).replace(/<[^>]+>/g, " "),
+      (
+        input.description ||
+        `${input.title} authentic smart home & IoT device available at SmartZone Pakistan with warranty and fast shipping.`
+      ).replace(/<[^>]+>/g, " "),
       300,
     ),
     sku: input.slug,
@@ -360,13 +387,17 @@ export function productJsonLd(input: {
     image: input.image_url ? [input.image_url] : [absoluteUrl("/placeholder-product.svg")],
     url,
     itemCondition: "https://schema.org/NewCondition",
-    aggregateRating: {
-      "@type": "AggregateRating",
-      ratingValue: String(ratingValue),
-      reviewCount: String(reviews),
-      bestRating: "5",
-      worstRating: "1",
-    },
+    ...(ratingValue
+      ? {
+          aggregateRating: {
+            "@type": "AggregateRating",
+            ratingValue,
+            reviewCount: String(reviews),
+            bestRating: "5",
+            worstRating: "1",
+          },
+        }
+      : {}),
     offers: {
       "@type": "Offer",
       url,
@@ -503,7 +534,6 @@ ${body}
 `;
 }
 
-
 /** Default social/share image (raster â€” better than SVG for Google/Facebook). */
 export const DEFAULT_OG_IMAGE = absoluteUrl("/banners/smart-life-lineup.webp");
 
@@ -516,6 +546,13 @@ export type PageSeoInput = {
   ogImage?: string;
   ogType?: string;
   noindex?: boolean;
+  /** With noindex: also tell crawlers not to follow links. */
+  nofollow?: boolean;
+  /** Absolute canonical URL override (when content duplicates another page). */
+  canonicalUrl?: string;
+  /** Social share overrides (default to title / description). */
+  ogTitle?: string;
+  ogDescription?: string;
   scripts?: Array<ReturnType<typeof ldJsonScript>>;
 };
 
@@ -524,8 +561,13 @@ export function buildPageHead(input: PageSeoInput) {
   const description = clipMeta(input.description.trim(), 155);
   const url = absoluteUrl(input.path);
   const image = input.ogImage?.trim() || DEFAULT_OG_IMAGE;
+  const ogTitle = clipMeta((input.ogTitle || input.title).trim(), 95);
+  const ogDescription = clipMeta((input.ogDescription || input.description).trim(), 200);
+  const canonical = input.canonicalUrl?.trim();
   const robots = input.noindex
-    ? "noindex,follow"
+    ? input.nofollow
+      ? "noindex,nofollow"
+      : "noindex,follow"
     : "index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1";
 
   return {
@@ -539,21 +581,21 @@ export function buildPageHead(input: PageSeoInput) {
       { name: "geo.placename", content: "Islamabad" },
       { name: "geo.position", content: "33.7294;73.0931" },
       { name: "ICBM", content: "33.7294, 73.0931" },
-      { property: "og:title", content: title },
-      { property: "og:description", content: description },
-      { property: "og:url", content: url },
+      { property: "og:title", content: ogTitle },
+      { property: "og:description", content: ogDescription },
+      { property: "og:url", content: canonical || url },
       { property: "og:type", content: input.ogType || "website" },
       { property: "og:site_name", content: SITE_NAME },
       { property: "og:locale", content: "en_PK" },
       { property: "og:image", content: image },
-      { property: "og:image:alt", content: title },
+      { property: "og:image:alt", content: ogTitle },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: title },
-      { name: "twitter:description", content: description },
+      { name: "twitter:title", content: ogTitle },
+      { name: "twitter:description", content: ogDescription },
       { name: "twitter:image", content: image },
-      { name: "twitter:image:alt", content: title },
+      { name: "twitter:image:alt", content: ogTitle },
     ],
-    links: [canonicalLink(input.path)],
+    links: [canonical ? { rel: "canonical", href: canonical } : canonicalLink(input.path)],
     scripts: input.scripts ?? [],
   };
 }

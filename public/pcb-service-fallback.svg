@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="700" viewBox="0 0 1200 700" fill="none">
+  <defs>
+    <linearGradient id="background" x1="70" y1="50" x2="1090" y2="680" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#102B43"/>
+      <stop offset="1" stop-color="#071322"/>
+    </linearGradient>
+    <linearGradient id="board" x1="280" y1="130" x2="900" y2="600" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#12936F"/>
+      <stop offset="1" stop-color="#075844"/>
+    </linearGradient>
+    <linearGradient id="chip" x1="440" y1="260" x2="760" y2="450" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#253B4D"/>
+      <stop offset="1" stop-color="#111F30"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="700" fill="url(#background)"/>
+  <g opacity=".22" stroke="#52C7DE" stroke-width="2">
+    <path d="M0 130h150l40 40h120M0 570h180l55-55h125M1200 170h-135l-45 45H900M1200 540h-170l-50-50H900"/>
+    <path d="M145 0v92l55 55M1050 0v90l-55 55M145 700v-90l55-55M1050 700v-90l-55-55"/>
+    <circle cx="150" cy="130" r="7" fill="#52C7DE"/>
+    <circle cx="1050" cy="170" r="7" fill="#52C7DE"/>
+    <circle cx="180" cy="570" r="7" fill="#52C7DE"/>
+    <circle cx="1030" cy="540" r="7" fill="#52C7DE"/>
+  </g>
+  <rect x="205" y="105" width="790" height="490" rx="54" fill="url(#board)" stroke="#52E6B1" stroke-width="5"/>
+  <g fill="#B5F5D9" opacity=".8">
+    <circle cx="255" cy="155" r="17"/>
+    <circle cx="945" cy="155" r="17"/>
+    <circle cx="255" cy="545" r="17"/>
+    <circle cx="945" cy="545" r="17"/>
+  </g>
+  <g stroke="#8AF0C3" stroke-linecap="round" stroke-linejoin="round" stroke-width="8">
+    <path d="M275 280h120l55 55"/>
+    <path d="M275 415h145l40-40"/>
+    <path d="M925 280H805l-55 55"/>
+    <path d="M925 415H780l-30-40"/>
+    <path d="M600 145v75"/>
+    <path d="M600 480v75"/>
+  </g>
+  <g fill="#C5FDE3">
+    <circle cx="395" cy="280" r="10"/>
+    <circle cx="420" cy="415" r="10"/>
+    <circle cx="805" cy="280" r="10"/>
+    <circle cx="780" cy="415" r="10"/>
+    <circle cx="600" cy="220" r="10"/>
+    <circle cx="600" cy="480" r="10"/>
+  </g>
+  <rect x="430" y="235" width="340" height="230" rx="22" fill="url(#chip)" stroke="#B5F5D9" stroke-width="4"/>
+  <g stroke="#D3B46E" stroke-width="8">
+    <path d="M460 215v20m38-20v20m38-20v20m38-20v20m38-20v20m38-20v20m38-20v20m38-20v20m38-20v20"/>
+    <path d="M460 465v20m38-20v20m38-20v20m38-20v20m38-20v20m38-20v20m38-20v20m38-20v20m38-20v20"/>
+  </g>
+  <text x="600" y="355" text-anchor="middle" fill="#E8F7FF" font-family="system-ui,sans-serif" font-size="54" font-weight="700" letter-spacing="8">PCB</text>
+  <text x="600" y="405" text-anchor="middle" fill="#9BB6C8" font-family="system-ui,sans-serif" font-size="20" letter-spacing="5">ENGINEERED ELECTRONICS</text>
+</svg>

@@ -18,6 +18,18 @@ import {
   upsertInventoryStock,
 } from "@/lib/inventory";
 import type { ProductRow } from "@/types/commerce";
+import {
+  coalesceProductImageUrl,
+  enrichCatalogProductImage,
+  productHasAcceptableStorefrontImage,
+  resolveProductImageForRow,
+  resolveProductImageUrl,
+  storefrontImageIssue,
+  type StorefrontImageIssue,
+} from "@/lib/product-image";
+import { hasStorefrontQualityImage, isStorefrontListedProduct } from "@/lib/storefront-visibility";
+import type { ProductMarketRefs } from "@/types/commerce";
+import { readStoredEditorial } from "@/lib/product-editorial";
 
 function filterByOpts(list: ProductRow[], opts?: { category?: string; limit?: number }) {
   let next = list.filter((p) => !isDemoOrTestProduct(p));
@@ -27,13 +39,21 @@ function filterByOpts(list: ProductRow[], opts?: { category?: string; limit?: nu
 }
 
 /** Compact card payload — no description/specs/gallery, so SSR HTML stays light. */
-export function toStorefrontProduct(p: ProductRow) {
+/** Storefront rule: an in-stock item with 0 units left is sold "on demand" (never hidden/greyed). */
+export function withOnDemandWhenEmpty<T extends { availability: string; stock: number }>(p: T): T {
+  return p.availability === "in_stock" && !(Number(p.stock) > 0)
+    ? { ...p, availability: "on_demand" }
+    : p;
+}
+
+export function toStorefrontProduct(input: ProductRow) {
+  const p = withOnDemandWhenEmpty(input);
   return {
     id: p.id,
     title: p.title,
     slug: p.slug,
     price_pkr: Number(p.price_pkr) || 0,
-    image_url: p.image_url,
+    image_url: resolveProductImageForRow(p),
     category: p.category,
     manufacturer: p.manufacturer,
     discount_pct: Number(p.discount_pct) || 0,
@@ -42,6 +62,8 @@ export function toStorefrontProduct(p: ProductRow) {
     stock: Number(p.stock) || 0,
     color: p.color,
     tags: p.tags ?? null,
+    card_heading: p.editorial?.card.heading?.trim() || undefined,
+    badge: p.editorial?.card.badge?.trim() || undefined,
   };
 }
 
@@ -81,10 +103,28 @@ function normalizeDbProduct(row: Record<string, unknown>): ProductRow {
     availability: String(row.availability ?? "in_stock"),
     discount_pct: Number(row.discount_pct) || 0,
     tags: Array.isArray(row.tags) ? (row.tags as string[]) : [],
-    rating: row.rating == null ? 4.5 : Number(row.rating),
+    rating: row.rating == null ? null : Number(row.rating),
     specs,
     vendor_id: (row.vendor_id as string | null) ?? null,
     created_at: row.created_at ? String(row.created_at) : undefined,
+    storefront_visible:
+      row.storefront_visible === false || row.storefront_visible === "false" ? false : true,
+    market_refs: parseMarketRefs(row.market_refs),
+    editorial: readStoredEditorial(row).editorial,
+    publish_status: readStoredEditorial(row).publish_status,
+    publish_at: readStoredEditorial(row).publish_at,
+    updated_at: row.updated_at ? String(row.updated_at) : undefined,
+  };
+}
+
+function parseMarketRefs(raw: unknown): ProductMarketRefs | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const o = raw as Record<string, unknown>;
+  return {
+    competitor_url: o.competitor_url != null ? String(o.competitor_url) : null,
+    competitor_price_pkr: o.competitor_price_pkr != null ? Number(o.competitor_price_pkr) : null,
+    competitor_name: o.competitor_name != null ? String(o.competitor_name) : null,
+    last_checked_at: o.last_checked_at != null ? String(o.last_checked_at) : null,
   };
 }
 
@@ -113,25 +153,37 @@ function mergeCatalog(builtin: ProductRow[], db: ProductRow[]): ProductRow[] {
 
   for (const p of builtin) {
     if (!p?.slug) continue;
-    bySlug.set(p.slug, p);
-    if (p.id) byId.set(p.id, p);
+    const enriched = enrichCatalogProductImage(p);
+    bySlug.set(enriched.slug, enriched);
+    if (enriched.id) byId.set(enriched.id, enriched);
   }
 
   // DB / admin rows override catalog (price, stock, images, new SKUs)
   for (const p of db) {
     if (!p?.slug) continue;
     const prev = bySlug.get(p.slug) || (p.id ? byId.get(p.id) : undefined);
-    const merged = prev
+    const combined: ProductRow = prev
       ? {
           ...prev,
           ...p,
           description: p.description || prev.description,
-          image_url: p.image_url || prev.image_url,
           gallery_urls: p.gallery_urls?.length ? p.gallery_urls : prev.gallery_urls,
           specs: p.specs && Object.keys(p.specs).length ? p.specs : prev.specs,
           tags: p.tags?.length ? p.tags : prev.tags,
         }
       : p;
+    const merged = enrichCatalogProductImage({
+      ...combined,
+      image_url:
+        resolveProductImageForRow({
+          slug: combined.slug,
+          title: combined.title,
+          image_url: combined.image_url,
+          gallery_urls: combined.gallery_urls,
+          category: combined.category,
+          specs: combined.specs,
+        }) ?? combined.image_url,
+    });
     bySlug.set(p.slug, merged);
     if (merged.id) byId.set(merged.id, merged);
   }
@@ -151,8 +203,16 @@ async function loadMergedCatalog(): Promise<ProductRow[]> {
  * Storefront catalog = built-in TYSH/hardware + admin Supabase products.
  * Live stock overlays from product_inventory when present.
  */
-export async function fetchProducts(opts?: { category?: string; limit?: number }) {
-  const merged = await loadMergedCatalog();
+export async function fetchProducts(opts?: {
+  category?: string;
+  limit?: number;
+  /** Default true — hides drafts (storefront_visible=false); does not hide by image quality. */
+  storefrontOnly?: boolean;
+}) {
+  let merged = await loadMergedCatalog();
+  if (opts?.storefrontOnly !== false) {
+    merged = merged.filter((p) => isStorefrontListedProduct(p));
+  }
   const base = filterByOpts(merged, opts);
   await ensureInventoryForProducts(base);
   const inventory = await fetchInventoryMap(base.map((p) => p.slug));
@@ -171,13 +231,47 @@ export async function fetchProductBySlug(slug: string) {
 
   if (isSupabaseConfigured()) {
     try {
-      const { data, error } = await supabase.from("products").select("*").eq("slug", key).maybeSingle();
+      const { data, error } = await supabase
+        .from("products")
+        .select("*")
+        .eq("slug", key)
+        .maybeSingle();
       if (!error && data) {
         const product = normalizeDbProduct(data as Record<string, unknown>);
         if (!isDemoOrTestProduct(product)) {
-          await ensureInventoryForProducts([product]);
-          const inventory = await fetchInventoryMap([product.slug]);
-          return applyInventoryToProduct(product, inventory);
+          await ensureTuyaCatalogLoaded();
+          initializeMockProductsOnClient();
+          const mock = getMockProductBySlug(key);
+          const merged = mock
+            ? {
+                ...mock,
+                ...product,
+                description: product.description || mock.description,
+                image_url: resolveProductImageUrl(
+                  product.slug,
+                  product.image_url,
+                  product.gallery_urls,
+                  mock.image_url,
+                ),
+                gallery_urls: product.gallery_urls?.length
+                  ? product.gallery_urls
+                  : mock.gallery_urls,
+                specs:
+                  product.specs && Object.keys(product.specs).length ? product.specs : mock.specs,
+                tags: product.tags?.length ? product.tags : mock.tags,
+              }
+            : {
+                ...product,
+                image_url: resolveProductImageUrl(
+                  product.slug,
+                  product.image_url,
+                  product.gallery_urls,
+                ),
+              };
+          if (!isStorefrontListedProduct(merged)) return null;
+          await ensureInventoryForProducts([merged]);
+          const inventory = await fetchInventoryMap([merged.slug]);
+          return withOnDemandWhenEmpty(applyInventoryToProduct(merged, inventory));
         }
       }
     } catch (err) {
@@ -189,6 +283,7 @@ export async function fetchProductBySlug(slug: string) {
   initializeMockProductsOnClient();
   const product = getMockProductBySlug(key);
   if (!product || isDemoOrTestProduct(product)) return null;
+  if (!isStorefrontListedProduct(product)) return null;
   await ensureInventoryForProducts([product]);
   const inventory = await fetchInventoryMap([product.slug]);
   return applyInventoryToProduct(product, inventory);
@@ -201,6 +296,7 @@ export async function fetchRelatedProducts(category: string, excludeId: string, 
       (p) =>
         p.id !== excludeId &&
         !isDemoOrTestProduct(p) &&
+        isStorefrontListedProduct(p) &&
         productMatchesCategory(p.category, category),
     )
     .slice(0, limit);
@@ -257,6 +353,12 @@ export async function upsertProduct(
       slug,
       gallery_urls: rest.gallery_urls ?? undefined,
       specs: rest.specs ?? undefined,
+      storefront_visible: payload.storefront_visible !== false,
+      market_refs: payload.market_refs ?? undefined,
+      // Editorial JSON is only written by the admin editor, never by imports.
+      editorial: undefined,
+      publish_status: undefined,
+      publish_at: undefined,
       ...(availability
         ? { availability: availability as "in_stock" | "on_demand" | "coming_soon" | "obsolete" }
         : {}),
@@ -287,6 +389,48 @@ export async function upsertProduct(
 
 function isUuid(id: string) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
+}
+
+export type CatalogEnrichmentRow = {
+  slug: string;
+  title: string;
+  category: string;
+  manufacturer: string;
+  model: string;
+  price_pkr: number;
+  image_url: string;
+  gallery_urls: string;
+  visible_on_store: "yes" | "no";
+  image_issue: StorefrontImageIssue;
+  competitor_url: string;
+  competitor_price_pkr: string;
+  competitor_name: string;
+};
+
+/** Admin: full merged catalog for CSV enrichment (images, prices, competitor refs). */
+export async function fetchCatalogEnrichmentReport(): Promise<CatalogEnrichmentRow[]> {
+  const merged = await loadMergedCatalog();
+  return merged
+    .filter((p) => !isDemoOrTestProduct(p))
+    .map((p) => ({
+      slug: p.slug,
+      title: p.title,
+      category: p.category,
+      manufacturer: p.manufacturer ?? "",
+      model: String(p.specs?.Model ?? p.specs?.model ?? ""),
+      price_pkr: Number(p.price_pkr) || 0,
+      image_url: p.image_url ?? "",
+      gallery_urls: (p.gallery_urls ?? []).join("; "),
+      visible_on_store: isStorefrontListedProduct(p) ? "yes" : "no",
+      image_issue: hasStorefrontQualityImage(p) ? "ok" : storefrontImageIssue(p),
+      competitor_url: p.market_refs?.competitor_url ?? "",
+      competitor_price_pkr:
+        p.market_refs?.competitor_price_pkr != null
+          ? String(p.market_refs.competitor_price_pkr)
+          : "",
+      competitor_name: p.market_refs?.competitor_name ?? "",
+    }))
+    .sort((a, b) => a.slug.localeCompare(b.slug));
 }
 
 export async function deleteProduct(id: string) {

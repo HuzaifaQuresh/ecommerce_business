@@ -5,8 +5,21 @@
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "./types";
 
-function createSupabaseAdminClient() {
-  const SUPABASE_URL = process.env.SUPABASE_URL;
+function resolveSupabaseUrl(): string | undefined {
+  return (
+    process.env.SUPABASE_URL ||
+    process.env.VITE_SUPABASE_URL ||
+    (typeof import.meta !== "undefined" &&
+    import.meta.env &&
+    typeof (import.meta.env as { VITE_SUPABASE_URL?: string }).VITE_SUPABASE_URL === "string"
+      ? (import.meta.env as { VITE_SUPABASE_URL: string }).VITE_SUPABASE_URL
+      : undefined)
+  );
+}
+
+/** Fresh client — use one per request on Cloudflare Workers (promises cannot cross requests). */
+export function createSupabaseAdminClient() {
+  const SUPABASE_URL = resolveSupabaseUrl();
   const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
   if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
@@ -28,14 +41,18 @@ function createSupabaseAdminClient() {
   });
 }
 
-let _supabaseAdmin: ReturnType<typeof createSupabaseAdminClient> | undefined;
-
 // Server-side Supabase client with service role - bypasses RLS
 // SECURITY: Only use this for trusted server-side operations, never expose to client code
 // Import like: import { supabaseAdmin } from "@/integrations/supabase/client.server";
+//
+// Cloudflare Workers reject promises that outlive the request that created them, so a
+// module-level singleton breaks on the 2nd request ("promise was created by a request that
+// has since ended"). Every top-level access (supabaseAdmin.from / .storage / .auth …) gets a
+// fresh, stateless client — cheap, because sessions are disabled.
 export const supabaseAdmin = new Proxy({} as ReturnType<typeof createSupabaseAdminClient>, {
-  get(_, prop, receiver) {
-    if (!_supabaseAdmin) _supabaseAdmin = createSupabaseAdminClient();
-    return Reflect.get(_supabaseAdmin, prop, receiver);
+  get(_, prop) {
+    const client = createSupabaseAdminClient();
+    const value = Reflect.get(client, prop, client);
+    return typeof value === "function" ? value.bind(client) : value;
   },
 });

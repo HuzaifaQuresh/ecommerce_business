@@ -1,9 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
-import {
-  getMockProductBySlug,
-  MOCK_PRODUCTS,
-  saveLocalProduct,
-} from "@/lib/mock-products";
+import { getMockProductBySlug, MOCK_PRODUCTS, saveLocalProduct } from "@/lib/mock-products";
 import type { ProductRow } from "@/types/commerce";
 
 export type InventoryLine = { slug: string; quantity: number };
@@ -102,10 +98,9 @@ export async function ensureInventoryForProducts(
   );
 }
 
-export function applyInventoryToProduct<T extends { slug: string; stock: number; availability: string }>(
-  product: T,
-  inventory: Map<string, number>,
-): T {
+export function applyInventoryToProduct<
+  T extends { slug: string; stock: number; availability: string },
+>(product: T, inventory: Map<string, number>): T {
   if (product.availability !== "in_stock") return product;
   if (!inventory.has(product.slug)) return product;
   const stock = Math.max(0, inventory.get(product.slug) ?? 0);
@@ -113,9 +108,9 @@ export function applyInventoryToProduct<T extends { slug: string; stock: number;
 }
 
 /** Merge live inventory into a product list (admin + storefront helpers). */
-export async function mergeProductsWithInventory<T extends { slug: string; stock: number; availability: string }>(
-  products: T[],
-): Promise<T[]> {
+export async function mergeProductsWithInventory<
+  T extends { slug: string; stock: number; availability: string },
+>(products: T[]): Promise<T[]> {
   if (!products.length) return products;
   await ensureInventoryForProducts(products);
   const inventory = await fetchInventoryMap(products.map((p) => p.slug));
@@ -154,6 +149,7 @@ export async function decrementInventory(items: InventoryLine[]): Promise<void> 
     for (const line of lines) {
       const product = getMockProductBySlug(line.slug);
       if (!product || product.availability !== "in_stock") continue;
+      if (!(Number(product.stock) > 0)) continue; // 0 stock = ordered on demand
       const next = Math.max(0, Number(product.stock) - line.quantity);
       if (Number(product.stock) < line.quantity) {
         throw new Error(`Insufficient stock for “${product.title}”. Only ${product.stock} left.`);
@@ -175,8 +171,13 @@ export async function decrementInventory(items: InventoryLine[]): Promise<void> 
     }),
   );
 
+  // 0 stock = sold on demand: nothing to reserve for those lines.
+  const live = await fetchInventoryMap(lines.map((l) => l.slug));
+  const reserveLines = lines.filter((l) => (live.get(l.slug) ?? 0) > 0);
+  if (!reserveLines.length) return;
+
   const { error } = await supabase.rpc("decrement_inventory", {
-    p_items: lines,
+    p_items: reserveLines,
   });
   if (error) {
     const msg = error.message || "";
@@ -200,7 +201,9 @@ export async function decrementInventory(items: InventoryLine[]): Promise<void> 
   for (const line of lines) {
     const product = getMockProductBySlug(line.slug);
     if (!product) continue;
-    const stock = map.has(line.slug) ? map.get(line.slug)! : Math.max(0, Number(product.stock) - line.quantity);
+    const stock = map.has(line.slug)
+      ? map.get(line.slug)!
+      : Math.max(0, Number(product.stock) - line.quantity);
     saveLocalProduct({ ...product, stock } as ProductRow);
   }
 }

@@ -1,32 +1,29 @@
 import { TrustFeaturesStrip } from "@/components/site/TrustFeaturesStrip";
 import { createFileRoute } from "@tanstack/react-router";
 import { Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { fetchHomeProducts } from "@/api/products";
 import { ProductCard, type Product } from "@/components/site/ProductCard";
-import { HomeHotSelling, HomeShopByCategories, HomeTopBrands } from "@/components/site/HomeShowcases";
+import {
+  HomeHotSelling,
+  HomeShopByCategories,
+  HomeTopBrands,
+} from "@/components/site/HomeShowcases";
 import { HomeHeroSlider } from "@/components/site/HomeHeroSlider";
 import { HomePromoPair } from "@/components/site/HomePromoPair";
 import { HomeSolutionsStrip } from "@/components/site/HomeSolutionsStrip";
 import { HomeSectionHeader } from "@/components/site/HomeSectionHeader";
+import { fetchProducts } from "@/api/products";
 import { fetchSiteSettings, SITE_SETTINGS_QUERY_KEY, SITE_SETTINGS_STALE_MS } from "@/api/settings";
 import { catalogHomeKey } from "@/lib/catalog-version";
-import {
-  buildPageHead,
-  DEFAULT_META,
-  faqPageJsonLd,
-  ldJsonScript,
-} from "@/lib/seo";
-import {
-  BRAND_ENTITY,
-  HOME_AEO_FAQ,
-  speakableWebPageJsonLd,
-} from "@/lib/geo-aeo";
+import { buildPageHead, DEFAULT_META, faqPageJsonLd, ldJsonScript } from "@/lib/seo";
+import { BRAND_ENTITY, HOME_AEO_FAQ, speakableWebPageJsonLd } from "@/lib/geo-aeo";
 import { ChevronRight } from "lucide-react";
 
 export const Route = createFileRoute("/")({
   loader: async ({ context: { queryClient } }) => {
-    const [, products] = await Promise.all([
+    const [settings, products] = await Promise.all([
       queryClient.ensureQueryData({
         queryKey: SITE_SETTINGS_QUERY_KEY,
         staleTime: SITE_SETTINGS_STALE_MS,
@@ -43,8 +40,15 @@ export const Route = createFileRoute("/")({
           }
         },
       }),
+      queryClient.ensureQueryData({
+        queryKey: ["home-shop-category-thumbs"],
+        staleTime: 5 * 60_000,
+        queryFn: () => fetchProducts({ limit: 200 }),
+      }),
     ]);
-    return Array.isArray(products) ? products : [];
+    // Settings travel with the page so the hero renders identically on server and client
+    // (otherwise React hydration fails and the whole home page re-renders).
+    return { products: Array.isArray(products) ? products : [], settings: settings ?? null };
   },
   head: () =>
     buildPageHead({
@@ -68,7 +72,14 @@ export const Route = createFileRoute("/")({
 });
 
 function Index() {
-  const loaderData = Route.useLoaderData();
+  const { products: loaderProducts, settings: loaderSettings } = Route.useLoaderData();
+  const qc = useQueryClient();
+  useState(() => {
+    if (loaderSettings && !qc.getQueryData(SITE_SETTINGS_QUERY_KEY)) {
+      qc.setQueryData(SITE_SETTINGS_QUERY_KEY, loaderSettings);
+    }
+    return null;
+  });
   const { data: products } = useQuery({
     queryKey: catalogHomeKey(),
     queryFn: async () => {
@@ -78,17 +89,21 @@ function Index() {
         return [] as Product[];
       }
     },
-    initialData: loaderData,
+    initialData: loaderProducts,
     staleTime: 60_000,
     refetchOnMount: false,
-    refetchOnWindowFocus: false,
+    // Pick up stock changes (sold out ↔ restocked) when the shopper returns to the tab.
+    refetchOnWindowFocus: true,
   });
 
-  const list: Product[] = (Array.isArray(products) ? products : Array.isArray(loaderData) ? loaderData : []).filter(
-    (p): p is Product => Boolean(p && typeof p === "object" && typeof p.id === "string" && p.id),
+  const list: Product[] = (
+    Array.isArray(products) ? products : Array.isArray(loaderProducts) ? loaderProducts : []
+  ).filter((p): p is Product =>
+    Boolean(p && typeof p === "object" && typeof p.id === "string" && p.id),
   );
   const featuredProducts = list.slice(0, 8);
-  const justForYouProducts = list.slice(0, 8);
+  // Different products from "Featured" — never repeat the same 8 cards twice on one page.
+  const justForYouProducts = list.slice(8, 16);
 
   return (
     <div className="bg-[#F8FAFC] min-h-screen pb-12">
@@ -132,31 +147,31 @@ function Index() {
       <HomeTopBrands products={list} />
 
       {/* Just For You (Main Catalog Recommendation Section) */}
-      <section className="mx-auto max-w-7xl px-4 sm:px-6 mt-6">
-        <HomeSectionHeader
-          className="px-0 pt-0 pb-4"
-          title="Just For You"
-          subtitle="Based on popular demand in Pakistan."
-          action={
-            <Link
-              to="/products"
-              className="text-xs font-bold text-[#0052B4] hover:underline inline-flex items-center gap-1"
-            >
-              See All Catalog <ChevronRight className="h-4 w-4" />
-            </Link>
-          }
-        />
+      {justForYouProducts.length >= 4 ? (
+        <section className="mx-auto max-w-7xl px-4 sm:px-6 mt-6">
+          <HomeSectionHeader
+            className="px-0 pt-0 pb-4"
+            title="Just For You"
+            subtitle="Based on popular demand in Pakistan."
+            action={
+              <Link
+                to="/products"
+                className="text-xs font-bold text-[#0052B4] hover:underline inline-flex items-center gap-1"
+              >
+                See All Catalog <ChevronRight className="h-4 w-4" />
+              </Link>
+            }
+          />
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-          {justForYouProducts.map((p) => (
-            <ProductCard key={p.id} p={p} />
-          ))}
-        </div>
-      </section>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+            {justForYouProducts.map((p) => (
+              <ProductCard key={p.id} p={p} />
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       <HomeSolutionsStrip />
-
-      
     </div>
   );
 }

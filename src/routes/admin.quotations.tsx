@@ -100,7 +100,7 @@ function AdminQuotations() {
   });
   const catalog = useQuery({
     queryKey: ["quote-catalog"],
-    queryFn: () => fetchProducts(),
+    queryFn: () => fetchProducts({ storefrontOnly: false }),
     staleTime: 60_000,
     refetchOnWindowFocus: false,
   });

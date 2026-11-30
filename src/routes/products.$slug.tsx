@@ -8,6 +8,9 @@ import { Button } from "@/components/ui/button";
 import { ProductGallery } from "@/components/product/ProductGallery";
 import { ProductPurchasePanel } from "@/components/product/ProductPurchasePanel";
 import { ProductSpecTabs } from "@/components/product/ProductSpecTabs";
+import { ProductFaq } from "@/components/product/ProductFaq";
+import { ProductQuoteForm } from "@/components/product/ProductQuoteForm";
+import { normalizeProductEditorial, resolveProductSeo } from "@/lib/product-editorial";
 import { ProductReviews } from "@/components/site/ProductReviews";
 import { RelatedProducts } from "@/components/site/RelatedProducts";
 import { PageContainer, Breadcrumbs } from "@/components/site/PageLayout";
@@ -16,11 +19,10 @@ import {
   absoluteUrl,
   breadcrumbJsonLd,
   buildPageHead,
+  faqPageJsonLd,
   DEFAULT_META,
   ldJsonScript,
   productJsonLd,
-  productPageDescription,
-  productPageTitle,
 } from "@/lib/seo";
 import type { ProductRow } from "@/types/commerce";
 
@@ -39,12 +41,18 @@ export const Route = createFileRoute("/products/$slug")({
   },
   head: ({ loaderData }) => {
     const product = loaderData as ProductRow;
-    const title = productPageTitle(product.title);
-    const description = productPageDescription(product);
-    const image = product.image_url || absoluteUrl("/og-image.svg");
+    const editorial = normalizeProductEditorial(product.editorial);
+    const seo = resolveProductSeo(product, editorial);
+    const image = seo.shareImageUrl || absoluteUrl("/og-image.svg");
+    const faqs = editorial.content.faqs.filter((f) => f.question.trim() && f.answer.trim());
     const head = buildPageHead({
-      title,
-      description,
+      title: seo.title || `${product.title || "Product"} | SmartZone`,
+      description: seo.description,
+      noindex: seo.noindex,
+      nofollow: seo.nofollow,
+      canonicalUrl: seo.canonicalUrl,
+      ogTitle: seo.shareTitle,
+      ogDescription: seo.shareDescription,
       path: `/products/${product.slug}`,
       keywords: [product.title, product.category, product.manufacturer, DEFAULT_META.keywords]
         .filter(Boolean)
@@ -56,13 +64,13 @@ export const Route = createFileRoute("/products/$slug")({
           productJsonLd({
             title: product.title,
             slug: product.slug,
-            description: product.description,
+            description: seo.description,
             image_url: product.image_url,
             price_pkr: product.price_pkr,
             availability: product.availability,
             manufacturer: product.manufacturer,
-            rating: (product as any).rating || 4.8,
-            reviewCount: 34,
+            rating: null,
+            reviewCount: 0,
           }),
         ),
         ldJsonScript(
@@ -80,13 +88,19 @@ export const Route = createFileRoute("/products/$slug")({
             { name: product.title, path: `/products/${product.slug}` },
           ]),
         ),
+        ...(faqs.length
+          ? [ldJsonScript(faqPageJsonLd(faqs.map((f) => ({ q: f.question, a: f.answer }))))]
+          : []),
       ],
     });
     return {
       ...head,
       meta: [
         ...head.meta,
-        { property: "product:price:amount", content: String(Math.round(Number(product.price_pkr) || 0)) },
+        {
+          property: "product:price:amount",
+          content: String(Math.round(Number(product.price_pkr) || 0)),
+        },
         { property: "product:price:currency", content: "PKR" },
       ],
     };
@@ -153,6 +167,8 @@ function ProductDetailPage() {
   const gallery = buildProductGalleryImages(data.image_url, data.gallery_urls);
 
   const promoVoucher = vouchers?.[0] ?? null;
+  const editorial = normalizeProductEditorial(data.editorial);
+  const showQuote = editorial.content.showQuoteForm || !(Number(data.price_pkr) > 0);
 
   return (
     <PageContainer>
@@ -173,15 +189,45 @@ function ProductDetailPage() {
           <ProductGallery title={data.title || "Product"} images={gallery} />
         </div>
         <div className="min-w-0">
-          <ProductPurchasePanel product={data} activeVoucher={promoVoucher} />
+          <ProductPurchasePanel
+            product={data}
+            activeVoucher={promoVoucher}
+            kicker={editorial.card.kicker}
+            badge={editorial.card.badge}
+            quoteButtonText={showQuote ? editorial.card.quoteButtonText : undefined}
+          />
         </div>
       </div>
 
-      <ProductSpecTabs product={data} />
+      <ProductSpecTabs
+        product={data}
+        lead={editorial.card.summary}
+        sku={editorial.card.sku}
+        showTableOfContents={editorial.content.showTableOfContents}
+      />
+
+      <ProductFaq
+        heading={editorial.content.faqHeading}
+        intro={editorial.content.faqIntro}
+        items={editorial.content.faqs}
+      />
+
+      {showQuote ? (
+        <ProductQuoteForm
+          productTitle={data.title}
+          productSlug={data.slug}
+          buttonText={editorial.card.quoteButtonText}
+        />
+      ) : null}
 
       <ProductReviews
         productId={data.id}
-        avgRating={Number(data.rating) || 4.8}
+        avgRating={
+          reviews.data?.length
+            ? reviews.data.reduce((sum, r) => sum + (Number(r.rating) || 0), 0) /
+              reviews.data.length
+            : 0
+        }
         reviews={reviews.data ?? []}
       />
 

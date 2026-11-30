@@ -104,7 +104,9 @@ export function ProductReviews({
       <h2 className="text-2xl font-bold mb-6">Customer Reviews</h2>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8 pb-8 border-b">
         <div className="text-center md:border-r md:pr-8">
-          <div className="text-5xl font-bold text-primary">{computedAvg.toFixed(1)}</div>
+          <div className="text-5xl font-bold text-primary">
+            {total ? computedAvg.toFixed(1) : "—"}
+          </div>
           <div className="flex justify-center gap-0.5 mt-2 text-amber-500">
             {[1, 2, 3, 4, 5].map((i) => (
               <Star
@@ -113,7 +115,11 @@ export function ProductReviews({
               />
             ))}
           </div>
-          <div className="text-xs text-muted-foreground mt-2">Based on {total} reviews</div>
+          <div className="text-xs text-muted-foreground mt-2">
+            {total
+              ? `Based on ${total} review${total === 1 ? "" : "s"}`
+              : "No reviews yet — be the first"}
+          </div>
         </div>
         <div className="md:col-span-2 space-y-2">
           {dist.map(({ star, count }) => {

@@ -17,7 +17,13 @@ export type NavItem = {
   exact?: boolean;
   group?: string;
   badge?: number;
+  /** One-line plain description shown in the page location bar and as a tooltip. */
+  hint?: string;
 };
+
+function isActive(n: NavItem, path: string) {
+  return n.exact ? path === n.to : path === n.to || path.startsWith(`${n.to}/`);
+}
 
 function NavBadge({ count }: { count?: number }) {
   if (!count || count < 1) return null;
@@ -48,11 +54,12 @@ function NavLinks({
     return (
       <nav className="flex gap-1 overflow-x-auto pb-1 scrollbar-none">
         {nav.map((n) => {
-          const active = n.exact ? path === n.to : path.startsWith(n.to);
+          const active = isActive(n, path);
           return (
             <Link
               key={n.to}
               to={n.to}
+              title={n.hint}
               onClick={onNavigate}
               className={cn(
                 "flex items-center gap-2 px-3 py-2.5 rounded-md text-sm font-medium transition-colors min-h-[44px] whitespace-nowrap shrink-0",
@@ -80,11 +87,12 @@ function NavLinks({
             {nav
               .filter((n) => (n.group ?? "Menu") === group)
               .map((n) => {
-                const active = n.exact ? path === n.to : path.startsWith(n.to);
+                const active = isActive(n, path);
                 return (
                   <Link
                     key={n.to}
                     to={n.to}
+                    title={n.hint}
                     onClick={onNavigate}
                     className={cn(
                       "flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium transition-all min-h-[44px]",
@@ -132,6 +140,10 @@ export function DashboardShell({
   const navigate = useNavigate();
   const { signOut } = useAuth();
   const theme = DASHBOARD_THEME[variant];
+  // Most specific match wins (e.g. /admin/orders/123 → Orders, not Dashboard).
+  const current = [...nav]
+    .filter((n) => isActive(n, path))
+    .sort((a, b) => b.to.length - a.to.length)[0];
 
   const onSignOut = async () => {
     await signOut();
@@ -184,10 +196,6 @@ export function DashboardShell({
         className="px-0"
       />
 
-      <div className="mt-4 flex items-center gap-2 text-[10px] text-slate-500">
-        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-        Systems operational
-      </div>
     </>
   );
 
@@ -213,7 +221,7 @@ export function DashboardShell({
             )}
           >
             <SheetHeader className="border-b border-slate-200 px-4 py-4 text-left">
-              <SheetTitle className="text-slate-800 text-base">Command Center</SheetTitle>
+              <SheetTitle className="text-slate-800 text-base">{title}</SheetTitle>
             </SheetHeader>
             <div className="p-4 flex flex-col h-[calc(100%-4rem)] overflow-y-auto">{sidebar}</div>
           </SheetContent>
@@ -243,7 +251,27 @@ export function DashboardShell({
       </div>
 
       <main className="flex-1 p-4 sm:p-6 lg:p-8 min-w-0 overflow-x-hidden">
-        <div className="mx-auto max-w-7xl">{children}</div>
+        <div className="mx-auto max-w-7xl">
+          {current ? (
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 shadow-sm">
+              <div className="min-w-0">
+                <p className="text-[11px] font-medium text-slate-500">
+                  {title}
+                  {current.group ? ` › ${current.group}` : ""} ›{" "}
+                  <span className="font-semibold text-slate-800">{current.label}</span>
+                </p>
+                {current.hint ? <p className="text-xs text-slate-500">{current.hint}</p> : null}
+              </div>
+              <Link
+                to="/"
+                className="shrink-0 rounded-md border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-600 hover:border-slate-300 hover:text-slate-900"
+              >
+                View website ↗
+              </Link>
+            </div>
+          ) : null}
+          {children}
+        </div>
       </main>
     </div>
   );

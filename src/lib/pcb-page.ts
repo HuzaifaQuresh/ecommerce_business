@@ -63,7 +63,7 @@ export const DEFAULT_PCB_PAGE: PcbPageConfig = {
       title: "Complete Project Design",
       desc: "Our core service: we turn your idea into a working design — schematic, component selection, PCB layout, DFM review and production-ready files.",
       image:
-        "https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=1200&q=80",
+        "https://images.unsplash.com/photo-1580584126903-c17d41830450?auto=format&fit=crop&w=1200&q=80",
       tags: [
         "Schematic Capture",
         "Component Selection",
@@ -78,7 +78,7 @@ export const DEFAULT_PCB_PAGE: PcbPageConfig = {
       title: "Fabrication & Assembly",
       desc: "Complete PCB manufacturing and SMT assembly under one roof.",
       image:
-        "https://images.unsplash.com/photo-1581092918056-0c4c3faabfeb?auto=format&fit=crop&w=1200&q=80",
+        "https://images.unsplash.com/photo-1562408590-e32931084e23?auto=format&fit=crop&w=1200&q=80",
       tags: ["1–48 layers", "HDI / Flex", "SMT Assembly", "Turnkey", "AOI & X-Ray", "Functional Test"],
       accent: "blue",
     },
@@ -86,7 +86,7 @@ export const DEFAULT_PCB_PAGE: PcbPageConfig = {
       title: "Component Sourcing",
       desc: "Global component procurement with authentic parts at competitive pricing.",
       image:
-        "https://images.unsplash.com/photo-1555617981-894e8c8f8d4b?auto=format&fit=crop&w=1200&q=80",
+        "https://images.unsplash.com/photo-1517077304055-6e89abbf09b0?auto=format&fit=crop&w=1200&q=80",
       tags: [
         "Authentic Guarantee",
         "Hard-to-Find Parts",
@@ -100,7 +100,7 @@ export const DEFAULT_PCB_PAGE: PcbPageConfig = {
       title: "Equipment Supply",
       desc: "Production & test equipment: reflow ovens, pick-and-place, soldering stations, and inspection systems.",
       image:
-        "https://images.unsplash.com/photo-1581092160562-40aa08e78837?auto=format&fit=crop&w=1200&q=80",
+        "https://images.unsplash.com/photo-1563770660941-20978e870e26?auto=format&fit=crop&w=1200&q=80",
       tags: ["Reflow", "Pick & Place", "Soldering", "Inspection"],
       accent: "navy",
     },

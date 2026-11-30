@@ -1,6 +1,6 @@
-import { type PcbSpecs } from "@/components/pcb/PcbInstantCalculator";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { z } from "zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowRight,
@@ -11,11 +11,9 @@ import {
   CircuitBoard,
   Cpu,
   Factory,
-  FileArchive,
   FlaskConical,
   Mail,
   MapPin,
-  MessageCircle,
   MessageSquarePlus,
   PackageSearch,
   PenTool,
@@ -23,8 +21,6 @@ import {
   Settings2,
   Sparkles,
   Star,
-  Upload,
-  X,
 } from "lucide-react";
 import {
   Dialog,
@@ -40,16 +36,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { PageContainer } from "@/components/site/PageLayout";
 import { SmartZoneLogo } from "@/components/site/SmartZoneLogo";
-import { submitInboxLead } from "@/api/inbox";
 import { toast } from "sonner";
 import { useSiteSettings } from "@/hooks/useSiteSettings";
 import {
@@ -68,9 +56,16 @@ import {
   servicePageJsonLd,
 } from "@/lib/seo";
 import { speakableWebPageJsonLd } from "@/lib/geo-aeo";
-import { toWhatsAppDigits } from "@/lib/whatsapp";
 import { cn } from "@/lib/utils";
 import type { LucideIcon } from "lucide-react";
+import type { ActiveTabType } from "@/components/pcb/PcbInstantCalculator";
+
+const pcbSearchSchema = z.object({
+  service: z
+    .enum(["fabrication", "project_design", "component_sourcing", "equipment_supply"])
+    .catch("fabrication")
+    .optional(),
+});
 
 const PCB_TITLE = "PCB Design & Assembly Pakistan | SmartZone";
 const PCB_DESCRIPTION =
@@ -83,7 +78,7 @@ const PCB_FAQ = [
   },
   {
     q: "Can I upload Gerber or BOM files for a quote?",
-    a: "Yes. On smartzone.pk/pcb upload a ZIP or RAR (max 50MB) with Gerbers, BOM, pick & place, or equipment lists with your quote request.",
+    a: "Yes. On smartzone.pk/pcb use the online quote section: upload Gerber ZIP for automatic preview and size detection, BOM for LCSC matching, and CPL for assembly validation — then submit your order.",
   },
   {
     q: "Where is SmartZone based?",
@@ -92,6 +87,7 @@ const PCB_FAQ = [
 ] as const;
 
 export const Route = createFileRoute("/pcb")({
+  validateSearch: pcbSearchSchema,
   head: () =>
     buildPageHead({
       title: PCB_TITLE,
@@ -161,363 +157,55 @@ const CARD_ACCENT = {
   navy: "border-t-[#0B192C]",
 } as const;
 
-const QUOTE_SERVICES = [
-  "Project Design (Schematic + PCB)",
-  "PCB Fabrication & Assembly",
-  "Component Sourcing",
-  "Equipment Supply",
-  "Full Turnkey (Design + Fab + Assembly + Sourcing)",
-] as const;
+const PCB_SERVICE_IMAGE_FALLBACK = "/pcb-service-fallback.svg";
 
-const EMPTY = {
-  name: "",
-  email: "",
-  phone: "",
-  service: "",
-  quantity: "",
-  message: "",
-};
+function PcbServiceCardImage({ src, alt }: { src: string; alt: string }) {
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
+  const imgRef = useRef<HTMLImageElement>(null);
 
-type UploadedFile = { url: string; fileName: string; size: number };
-
-function formatBytes(n: number) {
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-async function uploadPcbFile(file: File): Promise<UploadedFile> {
-  const fd = new FormData();
-  fd.append("file", file);
-  const res = await fetch("/api/pcb-upload", {
-    method: "POST",
-    body: fd,
-  });
-  const data = await res.json().catch(() => null);
-  if (!res.ok || !data?.ok) {
-    throw new Error(data?.error || "Upload failed. Try again or email Gerbers after submitting.");
-  }
-  return {
-    url: data.url,
-    fileName: data.fileName || file.name,
-    size: data.size || file.size,
-  };
-}
-
-function QuoteForm({ initialSpecs }: { initialSpecs?: PcbSpecs | null }) {
-  const { data: settings } = useSiteSettings();
-
-  const contactEmail = contactEmailFromSettings(settings);
-  const fileRef = useRef<HTMLInputElement>(null);
-  const [form, setForm] = useState(EMPTY);
-  const [attachment, setAttachment] = useState<UploadedFile | null>(null);
-  const [uploading, setUploading] = useState(false);
-  const [confirmed, setConfirmed] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
-
+  // SSR: the image can finish loading before hydration, so onLoad never fires — check on mount.
   useEffect(() => {
-    if (initialSpecs) {
-      let specSummary = `PCB Manufacturing & Assembly Specs:
-` +
-        `- Dimensions: ${initialSpecs.length} x ${initialSpecs.width} mm
-` +
-        `- Layers: ${initialSpecs.layers} Layer(s) (${initialSpecs.baseMaterial || "FR-4"})
-` +
-        `- Quantity: ${initialSpecs.quantity} pcs
-` +
-        `- Solder Mask: ${initialSpecs.solderMask}
-` +
-        `- Surface Finish: ${initialSpecs.surfaceFinish}
-` +
-        `- Copper: ${initialSpecs.copperWeight || "1 oz"} | Thickness: ${initialSpecs.thickness || "1.6mm"}
-`;
-
-      if (initialSpecs.assemblyEnabled) {
-        specSummary += `- PCBA: YES (${initialSpecs.pcbaType}, ${initialSpecs.assemblySide}, ${initialSpecs.pcbaQty} boards)
-`;
-        if (initialSpecs.bomFile) specSummary += `- BOM File: ${initialSpecs.bomFile.name}
-`;
-        if (initialSpecs.cplFile) specSummary += `- CPL File: ${initialSpecs.cplFile.name}
-`;
-      }
-      if (initialSpecs.stencilEnabled) {
-        specSummary += `- Stencil: YES (${initialSpecs.stencilType}, ${initialSpecs.stencilSide})
-`;
-      }
-      specSummary += `- Estimated Total: Rs. ${(initialSpecs.totalPkr || 0).toLocaleString()} PKR
-
-`;
-
-      setForm((prev) => ({
-        ...prev,
-        service: initialSpecs.assemblyEnabled ? "PCB Fabrication & Assembly" : "PCB Fabrication",
-        quantity: `${initialSpecs.quantity} pcs (${initialSpecs.length}x${initialSpecs.width}mm, ${initialSpecs.layers}L)`,
-        message:
-          specSummary +
-          (prev.message && !prev.message.startsWith("PCB Manufacturing") ? prev.message : "Gerber/BOM/CPL files attached for pre-production DFM check."),
-      }));
-
-      if (initialSpecs.gerberFile) {
-        setAttachment({
-          url: initialSpecs.gerberFile.url,
-          fileName: initialSpecs.gerberFile.name,
-          size: initialSpecs.gerberFile.size,
-        });
-      }
-    }
-  }, [initialSpecs]);
-
-  const onPickFile = async (file: File | null) => {
-    if (!file) return;
-    if (!/\.(zip|rar)$/i.test(file.name)) {
-      toast.error("Only .ZIP or .RAR files are accepted");
-      return;
-    }
-    if (file.size > 50 * 1024 * 1024) {
-      toast.error("File must be 50MB or smaller");
-      return;
-    }
-    setUploading(true);
-    try {
-      const uploaded = await uploadPcbFile(file);
-      setAttachment(uploaded);
-      toast.success("File uploaded");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Upload failed");
-      setAttachment(null);
-    } finally {
-      setUploading(false);
-      if (fileRef.current) fileRef.current.value = "";
-    }
-  };
-
-  const handleSubmit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!form.name.trim() || !form.email.trim() || !form.email.includes("@") || !form.service) {
-      toast.error("Name, email, and service are required");
-      return;
-    }
-    if (!form.phone.trim()) {
-      toast.error("Phone / WhatsApp is required");
-      return;
-    }
-    if (!form.message.trim()) {
-      toast.error("Add project details, BOM notes, or file summary");
-      return;
-    }
-    if (!confirmed) {
-      toast.error("Confirm that the information and files are accurate");
-      return;
-    }
-    setBusy(true);
-    try {
-      const qty = form.quantity.trim();
-      await submitInboxLead({
-        data: {
-          source: "pcb_quote",
-          name: form.name.trim(),
-          email: form.email.trim(),
-          subject: `PCB quote — ${form.service}`,
-          message: [
-            qty ? `Quantity / volume: ${qty}` : "",
-            form.message.trim(),
-            attachment
-              ? `Attachment: ${attachment.fileName} (${formatBytes(attachment.size)})\n${attachment.url}`
-              : "Attachment: none (will follow by email if needed)",
-          ]
-            .filter(Boolean)
-            .join("\n\n"),
-          phone: form.phone.trim(),
-          solution: form.service,
-        },
-      });
-      setDone(true);
-    } catch (err) {
-      toast.error(
-        err instanceof Error && err.message
-          ? err.message
-          : `Could not submit. Email ${contactEmail} or use WhatsApp.`,
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  if (done) {
-    return (
-      <div className="flex flex-col items-center justify-center py-10 text-center">
-        <CheckCircle2 className="mb-4 h-14 w-14 text-emerald-600" />
-        <h3 className="text-xl font-bold text-[#0B192C]">Quote request received</h3>
-        <p className="mt-2 max-w-sm text-sm text-muted-foreground">
-          We will contact <strong className="text-foreground">{form.email}</strong>
-          {form.phone ? ` / ${form.phone}` : ""} within one business day.
-        </p>
-        <Button
-          className="mt-6 min-h-[44px] bg-[#FF7A00] hover:bg-[#E56E00]"
-          onClick={() => {
-            setDone(false);
-            setForm(EMPTY);
-            setAttachment(null);
-            setConfirmed(false);
-          }}
-        >
-          Send another request
-        </Button>
-      </div>
-    );
-  }
+    const img = imgRef.current;
+    if (img?.complete && img.naturalWidth > 0) setLoadedSrc(src);
+  }, [src]);
 
   return (
-    <form className="space-y-3.5" onSubmit={(e) => void handleSubmit(e)}>
-      <h3 className="mb-2 text-xl font-semibold text-[#0B192C] sm:text-2xl">Request a Quote</h3>
-      <Input
-        id="pcb-name"
-        className="min-h-[48px] rounded-xl border-[#D5E2EF] bg-white"
-        placeholder="Full Name *"
-        value={form.name}
-        onChange={(e) => setForm({ ...form, name: e.target.value })}
-        required
+    <div
+      className="h-full w-full bg-cover bg-center"
+      style={{ backgroundImage: `url(${PCB_SERVICE_IMAGE_FALLBACK})` }}
+    >
+      <img
+        ref={imgRef}
+        src={src}
+        alt={alt}
+        className={`h-full w-full object-cover object-center transition duration-500 group-hover:scale-105 ${
+          loadedSrc === src ? "opacity-100" : "opacity-0"
+        }`}
+        loading="lazy"
+        onLoad={() => setLoadedSrc(src)}
       />
-      <Input
-        id="pcb-email"
-        type="email"
-        className="min-h-[48px] rounded-xl border-[#D5E2EF] bg-white"
-        placeholder="Email Address *"
-        value={form.email}
-        onChange={(e) => setForm({ ...form, email: e.target.value })}
-        required
-      />
-      <Input
-        id="pcb-phone"
-        type="tel"
-        className="min-h-[48px] rounded-xl border-[#D5E2EF] bg-white"
-        placeholder="Phone / WhatsApp *"
-        value={form.phone}
-        onChange={(e) => setForm({ ...form, phone: e.target.value })}
-        required
-      />
-      <Select value={form.service} onValueChange={(v) => setForm({ ...form, service: v })}>
-        <SelectTrigger className="min-h-[48px] w-full rounded-xl border-[#D5E2EF] bg-white">
-          <SelectValue placeholder="Select Service Needed *" />
-        </SelectTrigger>
-        <SelectContent>
-          {QUOTE_SERVICES.map((s) => (
-            <SelectItem key={s} value={s}>
-              {s}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <Input
-        id="pcb-qty"
-        className="min-h-[48px] rounded-xl border-[#D5E2EF] bg-white"
-        placeholder="Quantity / Volume (if applicable)"
-        value={form.quantity}
-        onChange={(e) => setForm({ ...form, quantity: e.target.value })}
-      />
-      <Textarea
-        id="pcb-msg"
-        className="min-h-24 rounded-xl border-[#D5E2EF] bg-white"
-        placeholder="Project Details / BOM requirements / Equipment specs *"
-        value={form.message}
-        onChange={(e) => setForm({ ...form, message: e.target.value })}
-        required
-      />
-
-      <div
-        className={cn(
-          "file-upload-box rounded-[24px_12px] border-2 border-dashed px-4 py-6 text-center transition",
-          attachment
-            ? "border-emerald-300 bg-emerald-50/70"
-            : "border-[#C5D6E8] bg-white hover:border-[#FF7A00]/50",
-        )}
-      >
-        <input
-          ref={fileRef}
-          type="file"
-          accept=".zip,.rar,application/zip,application/x-rar-compressed,application/vnd.rar"
-          className="sr-only"
-          onChange={(e) => void onPickFile(e.target.files?.[0] ?? null)}
-        />
-        <button
-          type="button"
-          disabled={uploading}
-          onClick={() => fileRef.current?.click()}
-          className="w-full"
-        >
-          {uploading ? (
-            <p className="text-sm font-medium text-slate-600">Uploading…</p>
-          ) : attachment ? (
-            <div className="flex flex-col items-center gap-1">
-              <FileArchive className="h-8 w-8 text-emerald-600" />
-              <p className="text-sm font-semibold text-[#0B192C]">{attachment.fileName}</p>
-              <p className="text-xs text-[#666]">{formatBytes(attachment.size)}</p>
-              <span
-                role="button"
-                tabIndex={0}
-                className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-red-600 hover:underline"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setAttachment(null);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    setAttachment(null);
-                  }
-                }}
-              >
-                <X className="h-3 w-3" /> Remove
-              </span>
-            </div>
-          ) : (
-            <div className="flex flex-col items-center gap-1">
-              <FileArchive className="mb-1 h-8 w-8 text-[#0052B4]" />
-              <p className="text-sm font-semibold text-[#0B192C]">Upload Files (.ZIP or .RAR)</p>
-              <p className="max-w-xs text-[0.9rem] leading-relaxed text-[#666]">
-                Gerber files, BOM, pick &amp; place, or equipment requirement list. Max 50MB.
-              </p>
-            </div>
-          )}
-        </button>
-      </div>
-
-      <label className="flex items-center gap-2 text-sm text-[#2D3F5E]">
-        <input
-          type="checkbox"
-          className="h-4 w-4 rounded border-slate-300"
-          checked={confirmed}
-          onChange={(e) => setConfirmed(e.target.checked)}
-        />
-        <span>I confirm the information and files are accurate for quotation</span>
-      </label>
-
-      <Button
-        type="submit"
-        disabled={busy || uploading}
-        className="min-h-[50px] w-full rounded-xl bg-[#FF7A00] text-base font-semibold text-white hover:bg-[#E56E00]"
-      >
-        <Upload className="mr-2 h-4 w-4" />
-        {busy ? "Submitting…" : "Submit for Quotation"}
-      </Button>
-      <p className="flex items-center justify-center gap-1.5 pt-1 text-center text-[0.9rem] text-[#666]">
-        <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-        Confidential files — accessible only by our engineering team
-      </p>
-    </form>
+    </div>
   );
 }
 
+type PcbServiceTab = ActiveTabType;
+
 function PcbPage() {
+  const search = Route.useSearch();
   const qc = useQueryClient();
   const { user } = useAuth();
   const { data: settings } = useSiteSettings();
   const navigate = useNavigate();
-  const [selectedSpecs, setSelectedSpecs] = useState<PcbSpecs | null>(null);
 
-  const getServiceTab = (title: string): "fabrication" | "project_design" | "component_sourcing" | "equipment_supply" => {
+  const [quoteTab, setQuoteTab] = useState<PcbServiceTab>(search.service ?? "fabrication");
+
+  useEffect(() => {
+    if (search.service && search.service !== quoteTab) {
+      setQuoteTab(search.service);
+    }
+  }, [search.service, quoteTab]);
+
+  const getServiceTab = (title: string): PcbServiceTab => {
     const t = title.toLowerCase();
     if (t.includes("project") || t.includes("design")) return "project_design";
     if (t.includes("sourcing") || t.includes("component")) return "component_sourcing";
@@ -525,36 +213,21 @@ function PcbPage() {
     return "fabrication";
   };
 
-  const handleServiceCardClick = (cardTitle: string) => {
-    const targetTab = getServiceTab(cardTitle);
-    navigate({
-      to: "/quote",
-      search: { service: targetTab },
-    });
+  const scrollToOnlineQuote = (service: PcbServiceTab = quoteTab) => {
+    navigate({ to: "/quote", search: { service } });
   };
 
-  const handleApplySpecs = (specs: PcbSpecs) => {
-    setSelectedSpecs(specs);
-    toast.success("Specifications applied to quote form below!");
-    setTimeout(() => {
-      document.getElementById("contact")?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 100);
+  // Every service card opens the PCB Fabrication & Assembly quote page.
+  const handleServiceCardClick = (_cardTitle: string) => {
+    scrollToOnlineQuote("fabrication");
   };
 
-  const scrollCalculator = () => {
-    navigate({
-      to: "/quote",
-      search: { service: "fabrication" },
-    });
-  };
-  const scrollOnlineQuote = scrollCalculator;
+  const scrollCalculator = () => scrollToOnlineQuote("fabrication");
   const page = resolvePcbPage(settings);
   const contactEmail = contactEmailFromSettings(settings);
-  const contactPhone =
-    contactPhoneFromSettings(settings) || DEFAULT_RECEIPT_DETAILS.phone;
+  const contactPhone = contactPhoneFromSettings(settings) || DEFAULT_RECEIPT_DETAILS.phone;
   const officeAddress = officeAddressFromSettings(settings);
   const mapsUrl = officeMapsUrlFromSettings(settings);
-  const waDigits = contactPhone ? toWhatsAppDigits(contactPhone) : "";
 
   // Dynamic user submitted reviews
   const { data: dbReviews } = useQuery({
@@ -573,12 +246,26 @@ function PcbPage() {
   const [reviewSubmitting, setReviewSubmitting] = useState(false);
 
   const allReviews = useMemo(() => {
-    const list = [...page.reviews];
+    // One card per person: "Dr. Usman Tariq (NUST)" and "Dr. Usman Tariq" are the same reviewer.
+    const personKey = (name: string) =>
+      name
+        .toLowerCase()
+        .replace(/\(.*?\)/g, " ")
+        .replace(/\b(dr|engr|eng|mr|mrs|ms|prof)\.?\s+/g, " ")
+        .replace(/[^a-z]+/g, " ")
+        .trim();
+    const seen = new Set<string>();
+    const list = page.reviews.filter((item) => {
+      const key = personKey(item.name);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
     if (dbReviews && Array.isArray(dbReviews)) {
       for (const r of dbReviews) {
-        const already = list.some(
-          (item) => item.name.toLowerCase() === r.customer_name.toLowerCase() && item.comment === r.body,
-        );
+        const key = personKey(r.customer_name);
+        const already = seen.has(key);
+        seen.add(key);
         if (!already) {
           let role = "Verified Client · Pakistan";
           let project = "Custom PCB / SMT Order";
@@ -640,12 +327,8 @@ function PcbPage() {
     }
   };
 
-  const scrollQuote = () => {
-    navigate({
-      to: "/quote",
-      search: { service: "fabrication" },
-    });
-  };
+  const scrollQuote = () => navigate({ to: "/quote", search: { service: "fabrication" } });
+
   const scrollServices = () => {
     document.getElementById("services")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
@@ -654,11 +337,8 @@ function PcbPage() {
   };
 
   return (
-    <div id="page-pcb" className="bg-white">
-      <section
-        id="home"
-        className="hero relative overflow-hidden bg-[#0B192C] text-white"
-      >
+    <div id="page-home" className="page active page-pcb bg-white">
+      <section id="home" className="hero relative overflow-hidden bg-[#0B192C] text-white">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(900px_420px_at_85%_-10%,rgba(255,122,0,0.14),transparent_55%),radial-gradient(700px_360px_at_0%_100%,rgba(0,163,224,0.12),transparent_50%)]" />
 
         <div className="relative z-10 mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14 lg:py-16">
@@ -725,11 +405,22 @@ function PcbPage() {
           <div className="mt-8 flex flex-wrap gap-2 sm:mt-10">
             {page.hero_chips.map((title, index) => {
               const Icon = CHIP_ICONS[index % CHIP_ICONS.length];
+              const chipTab =
+                page.services[index] != null
+                  ? getServiceTab(page.services[index].title)
+                  : (
+                      [
+                        "project_design",
+                        "fabrication",
+                        "component_sourcing",
+                        "equipment_supply",
+                      ] as const
+                    )[index % 4];
               return (
                 <button
                   key={`${title}-${index}`}
                   type="button"
-                  onClick={scrollQuote}
+                  onClick={() => scrollToOnlineQuote(chipTab)}
                   className="inline-flex max-w-full items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-2 text-left text-[11px] font-semibold text-slate-200 transition hover:border-[#FF7A00]/40 hover:bg-[#FF7A00]/10 sm:px-3.5 sm:text-xs"
                 >
                   <Icon className="h-3.5 w-3.5 shrink-0 text-[#FF7A00]" />
@@ -752,6 +443,33 @@ function PcbPage() {
             {page.services.map((card, index) => {
               const Icon = SERVICE_ICONS[index % SERVICE_ICONS.length];
               const cardTab = getServiceTab(card.title);
+
+              const ctaByTab: Record<
+                PcbServiceTab,
+                { corner: string; note: string; button: string }
+              > = {
+                fabrication: {
+                  corner: "Online Calculator",
+                  note: "Instant Online Pricing",
+                  button: "Configure & Quote",
+                },
+                project_design: {
+                  corner: "Engineer review",
+                  note: "Custom quote in 24h",
+                  button: "Request design quote",
+                },
+                component_sourcing: {
+                  corner: "Upload BOM",
+                  note: "Quote within 24h",
+                  button: "Request BOM quote",
+                },
+                equipment_supply: {
+                  corner: "Quote request",
+                  note: "Supplied & installed",
+                  button: "Request equipment quote",
+                },
+              };
+              const cta = ctaByTab[cardTab] ?? ctaByTab.fabrication;
 
               const serviceBadges: Record<string, string> = {
                 project_design: "Hardware R&D",
@@ -783,18 +501,16 @@ function PcbPage() {
                       {serviceBadges[cardTab] || "Electronic Engineering"}
                     </span>
                     <span className="text-[11px] font-semibold text-slate-400 group-hover:text-[#0052B4] transition flex items-center gap-1">
-                      Online Calculator
+                      {cta.corner}
                       <ArrowRight className="h-3 w-3 transition-transform duration-200 group-hover:translate-x-1" />
                     </span>
                   </div>
 
                   <div className="img-placeholder relative mb-5 h-44 w-full overflow-hidden rounded-2xl border border-slate-100 bg-slate-900 sm:h-[210px]">
                     {card.image ? (
-                      <img
+                      <PcbServiceCardImage
                         src={card.image}
                         alt={`${card.title} – SmartZone PCB services Pakistan`}
-                        className="h-full w-full object-cover object-center transition duration-500 group-hover:scale-105"
-                        loading="lazy"
                       />
                     ) : null}
                     <div className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-transparent opacity-60 group-hover:opacity-40 transition-opacity" />
@@ -823,10 +539,10 @@ function PcbPage() {
 
                   <div className="mt-auto flex items-center justify-between border-t border-slate-100 pt-4">
                     <span className="text-xs font-bold text-slate-500 uppercase tracking-wider group-hover:text-[#0052B4] transition">
-                      Instant Online Pricing
+                      {cta.note}
                     </span>
                     <span className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#0052B4] to-[#00A3E0] px-4 py-2 text-xs sm:text-sm font-bold text-white shadow-sm transition-all group-hover:shadow-md group-hover:scale-[1.02]">
-                      Configure & Quote
+                      {cta.button}
                       <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-1" />
                     </span>
                   </div>
@@ -835,7 +551,13 @@ function PcbPage() {
             })}
           </div>
 
-          <div className="design-flow mt-10 rounded-[40px_16px] bg-[#0B2545] px-5 py-10 text-white sm:mt-12 sm:rounded-[64px_24px] sm:px-10 sm:py-12 lg:px-12">
+        </PageContainer>
+      </section>
+
+
+      <section className="bg-[#F5F8FC] pb-10 sm:pb-14 lg:pb-16">
+        <PageContainer className="py-0 sm:py-0">
+          <div className="design-flow rounded-[40px_16px] bg-[#0B2545] px-5 py-10 text-white sm:rounded-[64px_24px] sm:px-10 sm:py-12 lg:px-12">
             <h2 className="section-title relative mb-10 inline-block text-2xl font-semibold sm:mb-12 sm:text-3xl lg:text-[2.4rem]">
               {page.flow_title}
               <span className="absolute -bottom-2.5 left-0 h-1 w-[70%] rounded bg-[#FFCD7E]" />
@@ -858,7 +580,11 @@ function PcbPage() {
         </PageContainer>
       </section>
 
-      <section id="reviews" className="scroll-mt-24 relative overflow-hidden bg-[#071322] py-14 text-white sm:py-20">
+
+      <section
+        id="reviews"
+        className="scroll-mt-24 relative overflow-hidden bg-[#071322] py-14 text-white sm:py-20"
+      >
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_75%_55%_at_50%_0%,rgba(0,163,224,0.15),transparent_70%),radial-gradient(ellipse_55%_45%_at_80%_100%,rgba(255,122,0,0.08),transparent_60%)]" />
 
         <PageContainer className="relative z-10 py-0 sm:py-0">
@@ -873,7 +599,8 @@ function PcbPage() {
                 <span className="absolute -bottom-2.5 left-0 h-1 w-24 rounded bg-gradient-to-r from-[#FF7A00] to-[#00A3E0]" />
               </h2>
               <p className="mt-4 max-w-2xl text-sm leading-relaxed text-slate-300 sm:text-base">
-                Trusted by hardware developers, IoT startups, university robotics labs, and OEM manufacturers across Islamabad, Lahore, Karachi, and nationwide.
+                Trusted by hardware developers, IoT startups, university robotics labs, and OEM
+                manufacturers across Islamabad, Lahore, Karachi, and nationwide.
               </p>
             </div>
 
@@ -894,7 +621,8 @@ function PcbPage() {
                       Review SmartZone PCB Services
                     </DialogTitle>
                     <DialogDescription className="text-slate-300">
-                      Share your experience with our schematic design, PCB fabrication, or turnkey SMT assembly.
+                      Share your experience with our schematic design, PCB fabrication, or turnkey
+                      SMT assembly.
                     </DialogDescription>
                   </DialogHeader>
 
@@ -912,7 +640,9 @@ function PcbPage() {
 
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div>
-                        <Label className="text-xs font-medium text-slate-300">Organization / City</Label>
+                        <Label className="text-xs font-medium text-slate-300">
+                          Organization / City
+                        </Label>
                         <Input
                           value={reviewRole}
                           onChange={(e) => setReviewRole(e.target.value)}
@@ -921,7 +651,9 @@ function PcbPage() {
                         />
                       </div>
                       <div>
-                        <Label className="text-xs font-medium text-slate-300">Project / Board Type</Label>
+                        <Label className="text-xs font-medium text-slate-300">
+                          Project / Board Type
+                        </Label>
                         <Input
                           value={reviewProject}
                           onChange={(e) => setReviewProject(e.target.value)}
@@ -1078,70 +810,52 @@ function PcbPage() {
         </PageContainer>
       </section>
 
-      <section id="contact" className="scroll-mt-24 bg-[#F5F8FC] pb-12 pt-8 sm:pb-16 sm:pt-12">
+      <section id="contact" className="scroll-mt-24 bg-[#F5F8FC] py-10 sm:py-14">
         <PageContainer className="py-0 sm:py-0">
-          <div className="contact-section rounded-[32px_16px] bg-white px-5 py-8 shadow-[0_20px_30px_rgba(205,221,236,0.5)] sm:rounded-[48px_24px] sm:px-8 sm:py-12 lg:px-10 lg:py-14">
-            <div className="contact-flex flex flex-col gap-8 lg:flex-row lg:items-start lg:gap-12">
-              <div className="contact-info flex-1 space-y-4 lg:min-w-[280px]">
-                <div className="company-name-lg text-xl font-bold leading-snug text-[#0B192C] sm:text-2xl">
-                  SmartZone
-                  <small className="mt-1 block text-sm font-medium text-[#0052B4] sm:text-base">
-                    smartzone.pk · Best Tech, Best Future
-                  </small>
-                </div>
-                <p className="text-base leading-relaxed text-[#2D3F5E] sm:text-lg">
-                  {page.contact_blurb}
-                </p>
-                <div className="contact-details space-y-3 pt-2 text-base text-[#0B192C] sm:text-lg">
-                  <p className="flex flex-wrap items-center gap-3">
-                    <Mail className="h-5 w-5 shrink-0 text-[#0052B4] sm:h-6 sm:w-6" />
-                    <a href={`mailto:${contactEmail}`} className="hover:text-[#00A3E0]">
-                      {contactEmail}
-                    </a>
-                  </p>
-                  {contactPhone ? (
-                    <p className="flex flex-wrap items-center gap-3">
-                      <Phone className="h-5 w-5 shrink-0 text-[#0052B4] sm:h-6 sm:w-6" />
-                      <a href={`tel:${contactPhone.replace(/\s/g, "")}`} className="hover:text-[#00A3E0]">
-                        {contactPhone}
-                      </a>
-                    </p>
-                  ) : null}
-                  {officeAddress ? (
-                    <p className="flex flex-wrap items-start gap-3">
-                      <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-[#0052B4] sm:h-6 sm:w-6" />
-                      {mapsUrl ? (
-                        <a
-                          href={mapsUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="hover:text-[#00A3E0]"
-                        >
-                          {officeAddress}
-                        </a>
-                      ) : (
-                        <span>{officeAddress}</span>
-                      )}
-                    </p>
-                  ) : null}
-                </div>
-                {waDigits ? (
-                  <div className="social-channels flex flex-wrap gap-2 pt-1">
-                    <a
-                      href={`https://wa.me/${waDigits}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="social-badge inline-flex items-center gap-2 rounded-full bg-[#25D366]/15 px-4 py-2 text-sm font-semibold text-[#128C7E] transition hover:bg-[#25D366]/25"
-                    >
-                      <MessageCircle className="h-4 w-4" />
-                      WhatsApp {contactPhone}
-                    </a>
-                  </div>
-                ) : null}
-              </div>
-              <div className="quote-form w-full flex-1 rounded-[28px_14px] bg-[#F5FAFF] p-5 sm:rounded-[36px_16px] sm:p-7 lg:min-w-[300px]">
-                <QuoteForm initialSpecs={selectedSpecs} />
-              </div>
+          <div className="flex flex-col gap-6 rounded-[32px_16px] bg-gradient-to-r from-[#0B2545] to-[#0052B4] px-6 py-8 text-white shadow-[0_20px_30px_rgba(11,37,69,0.25)] sm:rounded-[48px_24px] sm:px-10 sm:py-10 lg:flex-row lg:items-center lg:justify-between">
+            <div className="max-w-2xl">
+              <h2 className="text-2xl font-bold sm:text-3xl">Have a board to build?</h2>
+              <p className="mt-2 text-sm leading-relaxed text-blue-100 sm:text-base">
+                {page.contact_blurb}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <Button
+                type="button"
+                size="lg"
+                onClick={scrollCalculator}
+                className="min-h-[46px] bg-[#FF7A00] font-semibold text-white hover:bg-[#E56E00]"
+              >
+                Get instant quote
+              </Button>
+              {contactPhone ? (
+                <Button
+                  asChild
+                  size="lg"
+                  variant="outline"
+                  className="min-h-[46px] border-white/40 bg-white/10 font-semibold text-white hover:bg-white/20 hover:text-white"
+                >
+                  <a
+                    href={`https://wa.me/${contactPhone.replace(/[^0-9]/g, "").replace(/^0/, "92")}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <Phone className="mr-2 h-4 w-4" /> WhatsApp an engineer
+                  </a>
+                </Button>
+              ) : null}
+              <Button
+                asChild
+                size="lg"
+                variant="outline"
+                className="min-h-[46px] border-white/40 bg-white/10 font-semibold text-white hover:bg-white/20 hover:text-white"
+              >
+                <a
+                  href={`mailto:${contactEmail}?subject=${encodeURIComponent("PCB project enquiry")}`}
+                >
+                  <Mail className="mr-2 h-4 w-4" /> Email files
+                </a>
+              </Button>
             </div>
           </div>
         </PageContainer>

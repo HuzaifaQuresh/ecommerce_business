@@ -19,23 +19,40 @@ export type ParsedProductRow = {
   gallery_urls: string[];
   tags: string[];
   availability: ImportAvailability;
+  competitor_url: string;
+  competitor_price_pkr: number;
+  competitor_name: string;
+  storefront_visible: boolean;
   isValid: boolean;
   errors: string[];
   warnings: string[];
 };
 
-const HEADER_ALIASES: Record<keyof Pick<
-  ParsedProductRow,
-  | "title"
-  | "sku"
-  | "category"
-  | "manufacturer"
-  | "description"
-  | "price_pkr"
-  | "stock"
-  | "image_url"
-  | "availability"
-> | "subcategory" | "sale_price" | "tags" | "status", string[]> = {
+type ImportHeaderKey =
+  | keyof Pick<
+      ParsedProductRow,
+      | "title"
+      | "sku"
+      | "category"
+      | "manufacturer"
+      | "description"
+      | "price_pkr"
+      | "stock"
+      | "image_url"
+      | "availability"
+      | "competitor_url"
+      | "competitor_price_pkr"
+      | "competitor_name"
+      | "storefront_visible"
+    >
+  | "subcategory"
+  | "sale_price"
+  | "tags"
+  | "status"
+  | "slug"
+  | "gallery_urls";
+
+const HEADER_ALIASES: Record<ImportHeaderKey, string[]> = {
   title: ["productname", "producttitle", "title", "name", "product", "itemname"],
   sku: ["sku", "productcode", "itemcode", "itemno", "code", "skucode"],
   category: ["category", "department", "maincategory"],
@@ -49,11 +66,18 @@ const HEADER_ALIASES: Record<keyof Pick<
   tags: ["tagskeywords", "keywords", "tags"],
   status: ["status", "availability", "stockstatus"],
   availability: ["availability"],
+  slug: ["slug", "productslug", "urlslug", "permalink"],
+  gallery_urls: ["galleryurls", "gallery", "additionalimages", "extraimages"],
+  competitor_url: ["competitorurl", "referenceurl", "marketurl", "sourceurl"],
+  competitor_price_pkr: ["competitorpricepkr", "competitorprice", "marketprice", "referenceprice"],
+  competitor_name: ["competitorname", "competitor", "marketplace"],
+  storefront_visible: ["storefrontvisible", "visibleonshop", "published", "liveonshop"],
 };
 
 export const IMPORT_TEMPLATE_HEADERS = [
   "Product Name",
   "SKU",
+  "Slug",
   "Category",
   "Sub-category",
   "Brand",
@@ -62,6 +86,11 @@ export const IMPORT_TEMPLATE_HEADERS = [
   "Sale Price (PKR)",
   "Stock",
   "Image URL",
+  "Gallery URLs",
+  "Competitor URL",
+  "Competitor Price (PKR)",
+  "Competitor Name",
+  "Storefront Visible",
   "Status",
   "Tags",
 ] as const;
@@ -70,6 +99,7 @@ export const IMPORT_SAMPLE_ROWS: string[][] = [
   [
     "Tuya Zigbee Smart Thermostat",
     "TZ-TH-01",
+    "tysh-st22",
     "IoT Solutions",
     "Smart Thermostats",
     "Tuya",
@@ -77,23 +107,14 @@ export const IMPORT_SAMPLE_ROWS: string[][] = [
     "4500",
     "3999",
     "75",
-    "https://images.unsplash.com/photo-1558002038-1055907df827?w=600",
+    "https://example.com/images/thermostat.jpg",
+    "https://example.com/images/thermostat-side.jpg",
+    "https://example.com/competitor/product",
+    "4200",
+    "Example Shop",
+    "yes",
     "Active",
     "thermostat, zigbee, climate",
-  ],
-  [
-    "Smart RGB LED Strip 5m",
-    "LED-RGB-5M",
-    "IoT Solutions",
-    "Smart Home Automation",
-    "Sonoff",
-    "WiFi RGB LED strip with music sync and voice control.",
-    "2800",
-    "",
-    "150",
-    "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=600",
-    "Active",
-    "lighting, led, wifi",
   ],
 ];
 
@@ -231,9 +252,17 @@ function parseAvailability(status: string, stock: number): ImportAvailability {
 
 function splitList(raw: string): string[] {
   return raw
-    .split(/[|,]/)
+    .split(/[|,;]/)
     .map((part) => part.trim())
     .filter(Boolean);
+}
+
+function parseYesNo(raw: string, defaultValue = true): boolean {
+  const v = raw.trim().toLowerCase();
+  if (!v) return defaultValue;
+  if (["yes", "y", "true", "1", "active", "published", "live"].includes(v)) return true;
+  if (["no", "n", "false", "0", "hidden", "draft"].includes(v)) return false;
+  return defaultValue;
 }
 
 export function mapSpreadsheetRows(matrix: string[][]): ParsedProductRow[] {
@@ -256,13 +285,20 @@ export function mapSpreadsheetRows(matrix: string[][]): ParsedProductRow[] {
     const salePrice = parseMoney(cell(cols, headers, HEADER_ALIASES.sale_price));
     const stock = parseIntSafe(cell(cols, headers, HEADER_ALIASES.stock), 0);
     const imageRaw = cell(cols, headers, HEADER_ALIASES.image_url);
+    const galleryRaw = cell(cols, headers, HEADER_ALIASES.gallery_urls);
+    const slugCell = cell(cols, headers, HEADER_ALIASES.slug);
+    const competitorUrl = cell(cols, headers, HEADER_ALIASES.competitor_url);
+    const competitorPrice = parseMoney(cell(cols, headers, HEADER_ALIASES.competitor_price_pkr));
+    const competitorName = cell(cols, headers, HEADER_ALIASES.competitor_name);
+    const visibleRaw = cell(cols, headers, HEADER_ALIASES.storefront_visible);
     const tagsRaw = cell(cols, headers, HEADER_ALIASES.tags);
     const status = cell(cols, headers, HEADER_ALIASES.status);
 
     const categoryMatch = matchCategory(subCategory || categoryRaw);
     const images = splitList(imageRaw);
+    const galleryExtra = splitList(galleryRaw);
     const sku = skuRaw || (title ? `SZ-${slugify(title).slice(0, 24).toUpperCase()}` : "");
-    const slug = slugify(sku || title);
+    const slug = slugify(slugCell || sku || title);
     const errors: string[] = [];
     const warnings: string[] = [];
 
@@ -298,9 +334,13 @@ export function mapSpreadsheetRows(matrix: string[][]): ParsedProductRow[] {
       discount_pct,
       stock,
       image_url: images[0] || "",
-      gallery_urls: images.slice(1),
+      gallery_urls: [...images.slice(1), ...galleryExtra],
       tags: splitList(tagsRaw),
       availability: parseAvailability(status, stock),
+      competitor_url: competitorUrl,
+      competitor_price_pkr: competitorPrice,
+      competitor_name: competitorName,
+      storefront_visible: parseYesNo(visibleRaw, true),
       isValid: errors.length === 0,
       errors,
       warnings,
@@ -360,6 +400,18 @@ export function toProductRow(row: ParsedProductRow, existing?: ProductRow | null
     specs,
     vendor_id: existing?.vendor_id ?? null,
     created_at: existing?.created_at,
+    storefront_visible: row.storefront_visible,
+    market_refs: {
+      competitor_url: row.competitor_url || existing?.market_refs?.competitor_url || null,
+      competitor_price_pkr:
+        row.competitor_price_pkr > 0
+          ? row.competitor_price_pkr
+          : (existing?.market_refs?.competitor_price_pkr ?? null),
+      competitor_name: row.competitor_name || existing?.market_refs?.competitor_name || null,
+      last_checked_at: row.competitor_url
+        ? new Date().toISOString()
+        : (existing?.market_refs?.last_checked_at ?? null),
+    },
   };
 }
 

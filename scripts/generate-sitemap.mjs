@@ -44,13 +44,31 @@ function urlEntry(loc, priority, changefreq = "weekly") {
   </url>`;
 }
 
+const productMeta = new Map();
+
+function rememberProduct(slug, image_url) {
+  if (!slug) return;
+  const prev = productMeta.get(slug);
+  if (!prev?.image_url && image_url) productMeta.set(slug, { slug, image_url });
+  else if (!prev) productMeta.set(slug, { slug, image_url: image_url || "" });
+}
+
+function slugAllowedOnStorefront(slug) {
+  if (!slug || slug.startsWith("demo-") || slug.startsWith("test-") || slug.startsWith("mock-")) {
+    return false;
+  }
+  return true;
+}
+
 function extractSlugs(filePath) {
   const text = readFileSync(filePath, "utf8");
   const slugs = new Set();
-  const re = /slug\s*:\s*["'`]([^"'`]+)["'`]/g;
+  const blockRe =
+    /slug\s*:\s*["'`]([^"'`]+)["'`][\s\S]*?image_url:\s*["'`]([^"'`]*)["'`]/g;
   let match;
-  while ((match = re.exec(text))) {
+  while ((match = blockRe.exec(text))) {
     const slug = match[1].trim();
+    const image_url = match[2].trim();
     if (
       slug &&
       !slug.startsWith("mock-") &&
@@ -58,6 +76,15 @@ function extractSlugs(filePath) {
       !slug.startsWith("demo-")
     ) {
       slugs.add(slug);
+      rememberProduct(slug, image_url);
+    }
+  }
+  const slugOnly = /slug\s*:\s*["'`]([^"'`]+)["'`]/g;
+  while ((match = slugOnly.exec(text))) {
+    const slug = match[1].trim();
+    if (slug && !slug.startsWith("mock-") && !slug.startsWith("test-")) {
+      slugs.add(slug);
+      rememberProduct(slug, productMeta.get(slug)?.image_url || "");
     }
   }
   return slugs;
@@ -93,6 +120,7 @@ for (const file of slugFiles) {
   try {
     for (const slug of extractSlugs(file)) {
       if (seen.has(slug)) continue;
+      if (!slugAllowedOnStorefront(slug)) continue;
       seen.add(slug);
       entries.push(urlEntry(`${SITE}/products/${encodeURIComponent(slug)}`, "0.6"));
     }

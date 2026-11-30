@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ImageOff } from "lucide-react";
 import {
   optimizeProductImageUrl,
@@ -31,6 +31,19 @@ export function ProductImage({
 }: Props) {
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
+  const imgRef = useRef<HTMLImageElement>(null);
+
+  // SSR: the browser may finish (or fail) loading before React hydrates, so onLoad/onError
+  // never fire and the image would stay invisible. Check the element once mounted.
+  useEffect(() => {
+    const img = imgRef.current;
+    if (!img || !img.complete) return;
+    if (img.naturalWidth > 0) setLoaded(true);
+    else {
+      setFailed(true);
+      setLoaded(true);
+    }
+  }, [src]);
 
   const optimized = optimizeProductImageUrl(src, size);
   const displaySrc = failed ? PRODUCT_IMAGE_PLACEHOLDER : optimized;
@@ -50,6 +63,7 @@ export function ProductImage({
         </div>
       )}
       <img
+        ref={imgRef}
         src={displaySrc}
         srcSet={set}
         sizes={srcSet ? "(max-width: 1024px) 100vw, 560px" : undefined}

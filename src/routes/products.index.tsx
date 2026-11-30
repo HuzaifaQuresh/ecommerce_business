@@ -53,7 +53,7 @@ export const Route = createFileRoute("/products/")({
       queryKey: catalogListKey(category),
       staleTime: 60_000,
       queryFn: async () => {
-        const data = await fetchProducts({ category, limit: PAGE_SIZE });
+        const data = await fetchProducts({ category });
         return data as (Product & { color?: string | null })[];
       },
     }),

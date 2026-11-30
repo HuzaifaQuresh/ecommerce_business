@@ -6,6 +6,7 @@ import { RequireAuth } from "@/components/auth/RequireAuth";
 import { useAuth } from "@/hooks/useAuth";
 import { useSeenCount } from "@/hooks/useSeenCount";
 import { fetchInboxMessages } from "@/api/inbox";
+import { isPcbQuoteMessage } from "@/lib/inbox";
 import { fetchPendingOrderCreatedAt } from "@/api/orders";
 import {
   LayoutDashboard,
@@ -46,46 +47,113 @@ function AdminLayout() {
   });
   const pendingTimes = useMemo(() => pendingOrders.data ?? [], [pendingOrders.data]);
   const unreadTimes = useMemo(
-    () => (inbox.data ?? []).filter((row) => row.status === "unread").map((row) => row.created_at),
+    () =>
+      (inbox.data ?? [])
+        .filter((row) => row.status === "unread" && !isPcbQuoteMessage(row))
+        .map((row) => row.created_at),
     [inbox.data],
   );
   const orderBadge = useSeenCount(onOrders, "sz-nav-seen:orders", pendingTimes);
   const inboxBadge = useSeenCount(onInbox, "sz-nav-seen:inbox", unreadTimes);
 
+  // Grouped by what the admin is trying to do, in plain words.
   const nav: NavItem[] = [
-    { to: "/admin", label: "Overview", icon: LayoutDashboard, exact: true, group: "Overview" },
-    { to: "/admin/products", label: "Products", icon: Package, group: "Commerce" },
+    {
+      to: "/admin",
+      label: "Dashboard",
+      icon: LayoutDashboard,
+      exact: true,
+      group: "Home",
+      hint: "Today's sales, new orders and requests at a glance",
+    },
     {
       to: "/admin/orders",
       label: "Orders",
       icon: ShoppingBag,
-      group: "Commerce",
+      group: "Sales",
       badge: orderBadge,
+      hint: "Confirm, pack and deliver customer orders",
+    },
+    {
+      to: "/admin/vouchers",
+      label: "Discount vouchers",
+      icon: Ticket,
+      group: "Sales",
+      hint: "Create discount codes for customers",
+    },
+    {
+      to: "/admin/products",
+      label: "Products",
+      icon: Package,
+      group: "Catalog",
+      hint: "Add, edit, price and publish products",
     },
     {
       to: "/admin/inbox",
-      label: "Inbox",
+      label: "Messages",
       icon: Inbox,
-      group: "Commerce",
+      group: "Customer requests",
       badge: inboxBadge,
+      hint: "Contact-form messages and product enquiries",
     },
-    { to: "/admin/quotations", label: "Quotations", icon: FileText, group: "Commerce" },
-    { to: "/admin/site-survey", label: "Site Survey", icon: ClipboardList, group: "Commerce" },
-    { to: "/admin/pcb", label: "PCB page", icon: CircuitBoard, group: "Commerce" },
-    { to: "/admin/vouchers", label: "Vouchers", icon: Ticket, group: "Commerce" },
-    { to: "/admin/analytics", label: "Analytics", icon: BarChart3, group: "Insights" },
-    { to: "/admin/audit", label: "Audit trail", icon: ScrollText, group: "Insights" },
-    { to: "/admin/settings", label: "Settings", icon: Settings, group: "Platform" },
+    {
+      to: "/admin/pcb",
+      label: "PCB quotes",
+      icon: CircuitBoard,
+      group: "Customer requests",
+      hint: "Gerber uploads and PCB / PCBA quote requests",
+    },
+    {
+      to: "/admin/quotations",
+      label: "Quotations",
+      icon: FileText,
+      group: "Customer requests",
+      hint: "Prepare and send price quotations",
+    },
+    {
+      to: "/admin/site-survey",
+      label: "Site surveys",
+      icon: ClipboardList,
+      group: "Customer requests",
+      hint: "On-site survey bookings",
+    },
+    {
+      to: "/admin/analytics",
+      label: "Sales reports",
+      icon: BarChart3,
+      group: "Reports",
+      hint: "Revenue, best sellers and traffic",
+    },
+    {
+      to: "/admin/audit",
+      label: "Activity log",
+      icon: ScrollText,
+      group: "Reports",
+      hint: "Who changed what, and when",
+    },
+    {
+      to: "/admin/settings",
+      label: "Website settings",
+      icon: Settings,
+      group: "Settings",
+      hint: "Home page, PCB page, contact details, tax & shipping",
+    },
   ];
   if (isSuper) {
-    nav.push({ to: "/admin/users", label: "Users & Roles", icon: Users, group: "Platform" });
+    nav.push({
+      to: "/admin/users",
+      label: "Users & roles",
+      icon: Users,
+      group: "Settings",
+      hint: "Staff accounts and their access",
+    });
   }
 
   return (
     <RequireAuth roles={["admin", "super_admin"]}>
       <DashboardShell
-        title={isSuper ? "Command Center" : "Admin Console"}
-        subtitle={isSuper ? "Super admin · full platform access" : "Catalog, orders & storefront ops"}
+        title="SmartZone Admin"
+        subtitle={isSuper ? "Super admin · full access" : "Admin"}
         variant={isSuper ? "super_admin" : "admin"}
         nav={nav}
         userEmail={email}

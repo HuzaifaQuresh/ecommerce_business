@@ -175,10 +175,10 @@ export function pcbAttachmentFromBody(body: string): {
     /\.(zip|rar|tar|gz|bin)($|\?)/i.test(url) ||
     url.includes("/pcb-quotes/") ||
     url.includes("/pcb-files/");
-  const hasAttachmentTag = /Attachment:/i.test(body);
+  const hasAttachmentTag = /(?:Attachment|Gerber File|BOM File|CPL File):/i.test(body);
   if (!isArchiveUrl && !hasAttachmentTag) return null;
 
-  const nameMatch = body.match(/Attachment:\s*(.+?)\s*(?:\(|\n|$)/i);
+  const nameMatch = body.match(/(?:Attachment|Gerber File|BOM File|CPL File):\s*(.+?)\s*(?:\(|\n|$)/i);
   let fileName = nameMatch?.[1]?.trim();
   if (!fileName) {
     const segments = url.split("/");

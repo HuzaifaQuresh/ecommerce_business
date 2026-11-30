@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { buildCDNImageUrl } from "@/lib/image-optimizer";
 import { cn } from "@/lib/utils";
 import { ImageOff } from "lucide-react";
@@ -49,6 +49,15 @@ export const OptimizedImage: React.FC<OptimizedImageProps> = ({
 }) => {
   const [isLoaded, setIsLoaded] = useState(false);
   const [isError, setIsError] = useState(false);
+  const imgRef = useRef<HTMLImageElement>(null);
+
+  // SSR: image may settle before hydration — onLoad/onError would never fire.
+  useEffect(() => {
+    const img = imgRef.current;
+    if (!img || !img.complete) return;
+    if (img.naturalWidth > 0) setIsLoaded(true);
+    else setIsError(true);
+  }, [src]);
   const intrinsicH = heightPx ?? Math.round(widthPx * 0.75);
   const raw = (src || "").trim();
   const optimizedSrc = isError ? fallbackSrc : buildCDNImageUrl(raw || null, widthPx, quality);
@@ -72,6 +81,7 @@ export const OptimizedImage: React.FC<OptimizedImageProps> = ({
         </div>
       ) : (
         <img
+          ref={imgRef}
           src={optimizedSrc}
           srcSet={srcSet}
           sizes={sizes ?? `(max-width: 640px) 50vw, ${widthPx}px`}

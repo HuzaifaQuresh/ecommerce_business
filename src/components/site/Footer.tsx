@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { getRouteApi, Link } from "@tanstack/react-router";
 import { Mail, MapPin, Phone, Facebook, Instagram, Linkedin, Youtube, Twitter } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { SmartZoneLogo } from "@/components/site/SmartZoneLogo";
@@ -48,14 +48,18 @@ const SOCIAL_ICONS: Record<SocialNetwork, LucideIcon> = {
   twitter: Twitter,
 };
 
+const rootRoute = getRouteApi("__root__");
+
 export function Footer() {
+  const loaderSettings = rootRoute.useLoaderData();
   const { data: settings } = useSiteSettings();
-  const email = contactEmailFromSettings(settings);
-  const phone = contactPhoneFromSettings(settings);
+  const siteSettings = settings ?? loaderSettings;
+  const email = contactEmailFromSettings(siteSettings);
+  const phone = contactPhoneFromSettings(siteSettings);
   const tel = phone ? `+${toWhatsAppDigits(phone)}` : "";
-  const address = officeAddressFromSettings(settings);
-  const mapsUrl = officeMapsUrlFromSettings(settings);
-  const socials = visibleSocials(socialLinksFromSettings(settings));
+  const address = officeAddressFromSettings(siteSettings);
+  const mapsUrl = officeMapsUrlFromSettings(siteSettings);
+  const socials = visibleSocials(socialLinksFromSettings(siteSettings));
 
   return (
     <footer className="mt-12 sm:mt-20 bg-[#0B192C] text-slate-300 relative">

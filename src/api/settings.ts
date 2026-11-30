@@ -1,6 +1,8 @@
-import { supabase } from "@/integrations/supabase/client";
+import { createServerFn } from "@tanstack/react-start";
+import { isSupabaseConfigured, supabase } from "@/integrations/supabase/client";
 import { MOCK_DELIVERY_METHODS, MOCK_PAYMENT_METHODS, MOCK_SITE_SETTINGS } from "@/lib/mock-data";
 import { DEFAULT_CHECKOUT_CONFIG, parseJsonSetting } from "@/lib/checkout-totals";
+import { hydrateSupabaseServerEnv } from "@/lib/hydrate-server-env";
 import { sanitizeSiteSettings } from "@/lib/sanitize-settings";
 import { materializeDataUrisInValue } from "@/lib/upload-image";
 import type { CheckoutConfig, DeliveryMethod, PaymentMethod } from "@/types/commerce";
@@ -26,21 +28,66 @@ function withTimeout<T>(promise: PromiseLike<T>, ms = 12000): Promise<T> {
 export const SITE_SETTINGS_QUERY_KEY = ["site-settings"] as const;
 export const SITE_SETTINGS_STALE_MS = 60_000;
 
-export async function fetchSiteSettings() {
+function siteSettingsMap(rows: { key: string; value: unknown }[]): Record<string, unknown> {
+  const map: Record<string, unknown> = {};
+  for (const row of rows) map[row.key] = row.value;
+  return map;
+}
+
+async function loadSiteSettingsRows(): Promise<{ key: string; value: unknown }[]> {
+  hydrateSupabaseServerEnv();
   try {
-    const { data, error } = await withTimeout(
-      supabase.from("site_settings").select("key,value"),
-      2500,
-    );
-    if (error) throw error;
-    if (data?.length) {
-      const map: Record<string, unknown> = {};
-      for (const row of data) map[row.key] = row.value;
-      return sanitizeSiteSettings(map);
-    }
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin.from("site_settings").select("key,value");
+    if (!error && data?.length) return data;
+    if (error) console.warn("[site_settings] service role:", error.message);
   } catch {
-    /* demo */
+    // Local dev without SUPABASE_SERVICE_ROLE_KEY — fall through to anon client.
   }
+  const { data, error } = await supabase.from("site_settings").select("key,value");
+  if (error) throw error;
+  return data ?? [];
+}
+
+/** Worker/SSR: reliable Supabase read (service role when configured). */
+export const fetchSiteSettingsFn = createServerFn({ method: "GET" }).handler(async () => {
+  const rows = await loadSiteSettingsRows();
+  if (!rows.length) throw new Error("site_settings returned no rows");
+  return sanitizeSiteSettings(siteSettingsMap(rows));
+});
+
+export async function fetchSiteSettings() {
+  const timeoutMs = isSupabaseConfigured() ? 15_000 : 4000;
+
+  if (isSupabaseConfigured()) {
+    try {
+      return await withTimeout(fetchSiteSettingsFn(), timeoutMs);
+    } catch (serverErr) {
+      console.warn("fetchSiteSettings (server):", serverErr);
+      try {
+        const { data, error } = await withTimeout(
+          supabase.from("site_settings").select("key,value"),
+          timeoutMs,
+        );
+        if (error) throw error;
+        if (data?.length) return sanitizeSiteSettings(siteSettingsMap(data));
+      } catch (clientErr) {
+        console.warn("fetchSiteSettings (client):", clientErr);
+      }
+    }
+  } else {
+    try {
+      const { data, error } = await withTimeout(
+        supabase.from("site_settings").select("key,value"),
+        timeoutMs,
+      );
+      if (error) throw error;
+      if (data?.length) return sanitizeSiteSettings(siteSettingsMap(data));
+    } catch {
+      /* demo */
+    }
+  }
+
   return sanitizeSiteSettings({ ...MOCK_SITE_SETTINGS });
 }
 

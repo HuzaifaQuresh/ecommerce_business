@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
 import { fmtPKR, CATEGORY_CATALOG } from "@/lib/format";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,22 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  ProductSeoPanel,
+  getProductSeoAnalysis,
+  scoreTone,
+} from "@/components/admin/ProductSeoPanel";
+import { ProductDetailsFaqPanel } from "@/components/admin/ProductDetailsFaqPanel";
+import {
+  DEFAULT_PRODUCT_EDITORIAL,
+  normalizeProductEditorial,
+  normalizePublishStatus,
+  readStoredEditorial,
+  EDITORIAL_FALLBACK_KEY,
+  type ProductEditorial,
+  type ProductPublishStatus,
+} from "@/lib/product-editorial";
 import {
   Dialog,
   DialogContent,
@@ -45,6 +61,8 @@ import {
   Flame,
   Star,
   Eye,
+  FileDown,
+  Info,
 } from "lucide-react";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { optimizeProductImageUrl } from "@/lib/product-image";
@@ -69,6 +87,9 @@ import {
   readEditedProducts,
 } from "@/lib/mock-products";
 import { MultiImageOptimizerUploader } from "@/components/ui/ImageOptimizerUploader";
+import { fetchCatalogEnrichmentReport } from "@/api/products";
+import { hasStorefrontQualityImage, isStorefrontListedProduct } from "@/lib/storefront-visibility";
+import type { ProductRow } from "@/types/commerce";
 import { TechnicalSpecsEditor, TechSpecItem } from "@/components/product/TechnicalSpecsEditor";
 import { ProductImportModal } from "@/components/admin/ProductImportModal";
 import {
@@ -98,7 +119,53 @@ type Form = {
   ecosystem: string;
   tags: string;
   customSpecs: TechSpecItem[];
+  editorial: ProductEditorial;
+  publish_status: ProductPublishStatus;
+  /** datetime-local value (site time), empty = now */
+  publish_at: string;
+  created_at?: string;
+  updated_at?: string;
 };
+
+function fmtDateTime(iso?: string): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime())
+    ? "—"
+    : d.toLocaleString("en-PK", { dateStyle: "medium", timeStyle: "short" });
+}
+
+function autoSlug(title: string): string {
+  return title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+const DESCRIPTION_SNIPPETS = [
+  { label: "H2", title: "Section heading", text: "## $SEL\n" },
+  { label: "H3", title: "Sub-heading", text: "### $SEL\n" },
+  { label: "• List", title: "Bullet point", text: "- $SEL\n" },
+  { label: "Bold", title: "Bold text", text: "**$SEL**" },
+  { label: "Link", title: "Internal link", text: "[$SEL](/products)" },
+  { label: "Image", title: "Image with alt text", text: "![$SEL](https://)\n" },
+];
+
+const PUBLISH_COLUMNS = ["editorial", "publish_status", "publish_at"] as const;
+
+function toLocalInput(iso?: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/** Supabase error when the editorial migration has not been applied yet. */
+function isMissingEditorialColumn(err: unknown): boolean {
+  const msg = String((err as { message?: string })?.message ?? err ?? "");
+  return PUBLISH_COLUMNS.some((c) => msg.includes(c)) || /PGRST204|schema cache/i.test(msg);
+}
 
 const EMPTY: Form = {
   title: "",
@@ -121,6 +188,9 @@ const EMPTY: Form = {
     { key: "Operating Voltage", value: "12V DC / 3V Battery" },
     { key: "Warranty", value: "12 months manufacturer" },
   ],
+  editorial: DEFAULT_PRODUCT_EDITORIAL,
+  publish_status: "published",
+  publish_at: "",
 };
 
 const AVAIL_LABELS: Record<string, { label: string; className: string }> = {
@@ -192,7 +262,12 @@ function readProductDraft(): { open: boolean; form: Form } | null {
         ...EMPTY,
         ...parsed.form,
         gallery_urls: Array.isArray(parsed.form.gallery_urls) ? parsed.form.gallery_urls : [],
-        customSpecs: Array.isArray(parsed.form.customSpecs) ? parsed.form.customSpecs : EMPTY.customSpecs,
+        customSpecs: Array.isArray(parsed.form.customSpecs)
+          ? parsed.form.customSpecs
+          : EMPTY.customSpecs,
+        editorial: normalizeProductEditorial(parsed.form.editorial),
+        publish_status: normalizePublishStatus(parsed.form.publish_status),
+        publish_at: typeof parsed.form.publish_at === "string" ? parsed.form.publish_at : "",
       },
     };
   } catch {
@@ -243,7 +318,11 @@ function ProductViewDialog({
   onEdit: () => void;
 }) {
   const images = [
-    ...new Set([product?.image_url, ...(product?.gallery_urls ?? [])].filter((url): url is string => Boolean(url))),
+    ...new Set(
+      [product?.image_url, ...(product?.gallery_urls ?? [])].filter((url): url is string =>
+        Boolean(url),
+      ),
+    ),
   ];
   const [active, setActive] = useState(0);
   useEffect(() => {
@@ -252,17 +331,26 @@ function ProductViewDialog({
   const specs =
     product?.specs && typeof product.specs === "object" ? Object.entries(product.specs) : [];
   const avail = AVAIL_LABELS[product?.availability || "in_stock"] ?? AVAIL_LABELS.in_stock;
-  const original = product ? listPrice(Number(product.price_pkr), Number(product.discount_pct)) : null;
+  const original = product
+    ? listPrice(Number(product.price_pkr), Number(product.discount_pct))
+    : null;
   const current = images[active] || images[0];
 
   return (
-    <Dialog open={Boolean(product)} onOpenChange={(v) => { if (!v) onClose(); }}>
+    <Dialog
+      open={Boolean(product)}
+      onOpenChange={(v) => {
+        if (!v) onClose();
+      }}
+    >
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
         {product ? (
           <>
             <DialogHeader>
               <DialogTitle className="text-xl pr-8">{product.title}</DialogTitle>
-              <p className="text-sm text-muted-foreground font-mono">{product.slug || product.id}</p>
+              <p className="text-sm text-muted-foreground font-mono">
+                {product.slug || product.id}
+              </p>
             </DialogHeader>
             <div className="grid gap-4 md:grid-cols-[minmax(0,280px)_1fr] md:items-start">
               <div className="space-y-2">
@@ -285,7 +373,11 @@ function ProductViewDialog({
                           i === active && "ring-2 ring-[#FF7A00]",
                         )}
                       >
-                        <img src={optimizeProductImageUrl(url, "thumb")} alt="" className="h-full w-full object-contain" />
+                        <img
+                          src={optimizeProductImageUrl(url, "thumb")}
+                          alt=""
+                          className="h-full w-full object-contain"
+                        />
                       </button>
                     ))}
                   </div>
@@ -293,12 +385,23 @@ function ProductViewDialog({
               </div>
               <div className="space-y-3 min-w-0">
                 <div className="flex flex-wrap items-center gap-2 text-sm">
-                  <span className="font-black tabular-nums text-[#0B192C]">{fmtPKR(Number(product.price_pkr))}</span>
-                  {original ? <span className="text-slate-400 line-through">{fmtPKR(original)}</span> : null}
-                  <span className={cn("text-[11px] rounded-full px-2.5 py-0.5 border font-semibold", avail.className)}>
+                  <span className="font-black tabular-nums text-[#0B192C]">
+                    {fmtPKR(Number(product.price_pkr))}
+                  </span>
+                  {original ? (
+                    <span className="text-slate-400 line-through">{fmtPKR(original)}</span>
+                  ) : null}
+                  <span
+                    className={cn(
+                      "text-[11px] rounded-full px-2.5 py-0.5 border font-semibold",
+                      avail.className,
+                    )}
+                  >
                     {avail.label}
                   </span>
-                  <span className="tabular-nums text-muted-foreground">Stock {product.stock ?? "—"}</span>
+                  <span className="tabular-nums text-muted-foreground">
+                    Stock {product.stock ?? "—"}
+                  </span>
                 </div>
                 <p className="text-sm text-muted-foreground">
                   {product.manufacturer || "SmartZone"} · {product.category}
@@ -306,7 +409,10 @@ function ProductViewDialog({
                 {specs.length > 0 ? (
                   <dl className="grid grid-cols-1 gap-y-1.5 text-sm">
                     {specs.map(([key, value]) => (
-                      <div key={key} className="flex justify-between gap-3 border-b border-slate-100 py-1">
+                      <div
+                        key={key}
+                        className="flex justify-between gap-3 border-b border-slate-100 py-1"
+                      >
                         <dt className="text-muted-foreground">{key}</dt>
                         <dd className="font-medium text-right text-[#0B192C]">{String(value)}</dd>
                       </div>
@@ -336,11 +442,43 @@ function AdminProducts() {
   const [filterCat, setFilterCat] = useState("all");
   const [filterAvail, setFilterAvail] = useState("all");
   const [filterStock, setFilterStock] = useState<"all" | "low">("all");
+  const [filterShop, setFilterShop] = useState<"all" | "live" | "hidden">("all");
+  const [exporting, setExporting] = useState(false);
   const [page, setPage] = useState(1);
   const [saving, setSaving] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [viewing, setViewing] = useState<CatalogRow | null>(null);
   const [draftHydrated, setDraftHydrated] = useState(false);
+  const [editorTab, setEditorTab] = useState("content");
+  const descriptionRef = useRef<HTMLTextAreaElement>(null);
+
+  const seoProduct = {
+    title: form.title,
+    slug: form.slug || autoSlug(form.title),
+    description: form.description,
+    image_url: form.image_url,
+    price_pkr: form.price_pkr,
+  };
+  const seoInfo = getProductSeoAnalysis(seoProduct, form.editorial);
+  const oldPriceValue = (() => {
+    const price = Number(form.price_pkr) || 0;
+    const pct = Number(form.discount_pct) || 0;
+    return price > 0 && pct > 0 && pct < 100 ? Math.round(price / (1 - pct / 100)) : "";
+  })();
+
+  const insertSnippet = (snippet: string) => {
+    const el = descriptionRef.current;
+    const value = form.description || "";
+    const startAt = el?.selectionStart ?? value.length;
+    const endAt = el?.selectionEnd ?? value.length;
+    const selected = value.slice(startAt, endAt);
+    const text = snippet.replace("$SEL", selected || "text");
+    const before = value.slice(0, startAt);
+    const needsBreak = /^(#|-|!)/.test(snippet) && before && !before.endsWith("\n");
+    const next = `${before}${needsBreak ? "\n" : ""}${text}${value.slice(endAt)}`;
+    setForm((prev) => ({ ...prev, description: next }));
+    requestAnimationFrame(() => el?.focus());
+  };
 
   const toggleMerch = async (product: any, tag: string) => {
     const enabled = !hasProductTag(product.tags, tag);
@@ -351,9 +489,8 @@ function AdminProducts() {
       try {
         const targetId = isDbProductId(product.id)
           ? product.id
-          : (
-              await supabase.from("products").select("id").eq("slug", product.slug).maybeSingle()
-            ).data?.id;
+          : (await supabase.from("products").select("id").eq("slug", product.slug).maybeSingle())
+              .data?.id;
         if (!targetId) throw new Error("Product not in database yet — open and Save once first");
         const { data, error } = await withTimeout<any>(
           supabase
@@ -417,7 +554,23 @@ function AdminProducts() {
       const finalList = activeList.map((p) => {
         const key = (p.slug || p.id || "").toLowerCase();
         const override = editedMap[key] || (p.id ? editedMap[p.id.toLowerCase()] : undefined);
-        return override ? { ...p, ...override } : p;
+        if (!override) return p;
+        const dbTime = Date.parse(String((p as ProductRow).updated_at ?? ""));
+        const localTime = Date.parse(String((override as ProductRow).updated_at ?? ""));
+        const inDb = isDbProductId(p.id);
+        // A DB row that was saved after (or without a timestamp on) the local copy wins.
+        if (
+          inDb &&
+          (!Number.isFinite(localTime) || (Number.isFinite(dbTime) && dbTime >= localTime))
+        ) {
+          return p;
+        }
+        const merged: Record<string, unknown> = { ...p };
+        for (const [k, v] of Object.entries(override)) {
+          const blank = v === null || v === undefined || (typeof v === "string" && !v.trim());
+          if (!blank) merged[k] = v;
+        }
+        return merged as typeof p;
       });
 
       // Live first-come stock overlay (product_inventory by slug)
@@ -439,9 +592,12 @@ function AdminProducts() {
       if (filterCat !== "all" && p.category !== filterCat) return false;
       if (filterAvail !== "all" && p.availability !== filterAvail) return false;
       if (filterStock === "low" && !(Number(p.stock) < LOW_STOCK_QTY)) return false;
+      const row = p as ProductRow;
+      if (filterShop === "live" && !hasStorefrontQualityImage(row)) return false;
+      if (filterShop === "hidden" && hasStorefrontQualityImage(row)) return false;
       return true;
     });
-  }, [data, search, filterCat, filterAvail, filterStock]);
+  }, [data, search, filterCat, filterAvail, filterStock, filterShop]);
 
   useEffect(() => {
     setPage(1);
@@ -468,13 +624,61 @@ function AdminProducts() {
       inStock: list.filter((p) => p.availability === "in_stock").length,
       lowStock: list.filter((p) => Number(p.stock) < LOW_STOCK_QTY).length,
       onSale: list.filter((p) => Number(p.discount_pct) > 0).length,
+      needsBetterImage: list.filter((p) => !hasStorefrontQualityImage(p as ProductRow)).length,
     };
   }, [data]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, pageCount);
   const paged = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
-  const filtersOn = filterCat !== "all" || filterAvail !== "all" || filterStock !== "all" || search.trim();
+  const filtersOn =
+    filterCat !== "all" ||
+    filterAvail !== "all" ||
+    filterStock !== "all" ||
+    filterShop !== "all" ||
+    search.trim();
+
+  const exportEnrichmentCsv = async () => {
+    setExporting(true);
+    try {
+      const rows = await fetchCatalogEnrichmentReport();
+      const headers = [
+        "slug",
+        "title",
+        "category",
+        "manufacturer",
+        "model",
+        "price_pkr",
+        "image_url",
+        "gallery_urls",
+        "visible_on_store",
+        "image_issue",
+        "competitor_url",
+        "competitor_price_pkr",
+        "competitor_name",
+      ] as const;
+      const lines = [
+        headers.join(","),
+        ...rows.map((r) =>
+          headers.map((h) => `"${String(r[h] ?? "").replace(/"/g, '""')}"`).join(","),
+        ),
+      ];
+      const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `smartzone-catalog-enrichment-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      toast.success(`Exported ${rows.length} SKUs for image/price enrichment`);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Export failed");
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const allCategories = useMemo(
     () => [...new Set((data ?? []).map((p) => p.category))].sort(),
@@ -482,18 +686,21 @@ function AdminProducts() {
   );
 
   const fillForm = (p: (typeof filtered)[number]) => {
-    const draft = readProductDraft();
-    if (draft?.form.id && draft.form.id === p.id) {
-      setForm(draft.form);
-      setOpen(true);
-      return;
-    }
+    // Always open the latest saved data — never a stale unsaved draft of this product.
+    writeProductDraft(false, EMPTY);
     const specs = (p.specs && typeof p.specs === "object" ? p.specs : {}) as Record<string, string>;
+    // Local edits carry `editorial` directly; DB rows use the column or the market_refs fallback.
+    const stored =
+      (p as ProductRow).editorial && typeof (p as ProductRow).editorial === "object"
+        ? {
+            editorial: normalizeProductEditorial((p as ProductRow).editorial),
+            publish_status: normalizePublishStatus((p as ProductRow).publish_status),
+            publish_at: (p as ProductRow).publish_at ?? null,
+          }
+        : readStoredEditorial(p as unknown as Record<string, unknown>);
     const tags = Array.isArray(p.tags) ? p.tags : [];
     const protocol =
-      specs.protocol ||
-      tags.find((t) => /zigbee|wifi|matter|bluetooth|lora|z-wave/i.test(t)) ||
-      "";
+      specs.protocol || tags.find((t) => /zigbee|wifi|matter|bluetooth|lora|z-wave/i.test(t)) || "";
     setForm({
       id: p.id,
       title: p.title || "",
@@ -514,141 +721,247 @@ function AdminProducts() {
       customSpecs: Object.entries(specs)
         .filter(isCustomSpec)
         .map(([key, value]) => ({ key, value: String(value) })),
+      editorial: stored.editorial,
+      publish_status:
+        (p as ProductRow).storefront_visible === false ? "draft" : stored.publish_status,
+      publish_at: toLocalInput(stored.publish_at),
+      created_at: (p as ProductRow).created_at,
+      updated_at: (p as ProductRow).updated_at,
     });
+    setEditorTab("content");
     setOpen(true);
   };
 
-  const save = async () => {
+  const save = async (opts?: { view?: boolean }) => {
     if (!form.title.trim()) return toast.error("Title is required");
     setSaving(true);
     try {
-
-    const parsedPrice =
-      typeof form.price_pkr === "number" ? form.price_pkr : Number(form.price_pkr);
-    if (!parsedPrice || isNaN(parsedPrice) || parsedPrice <= 0) {
-      toast.error("Please enter a valid price (PKR) greater than 0");
-      return;
-    }
-
-    const parsedStock =
-      typeof form.stock === "number"
-        ? form.stock
-        : form.stock === ""
-          ? 50
-          : Number(form.stock) || 0;
-
-    const parsedDiscount =
-      typeof form.discount_pct === "number" ? form.discount_pct : Number(form.discount_pct) || 0;
-
-    const slug =
-      form.slug.trim() ||
-      form.title
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-|-$/g, "");
-
-    const specsObj: Record<string, string> = {};
-    if (form.protocol.trim()) specsObj.protocol = form.protocol.trim();
-    if (form.power.trim()) specsObj.power = form.power.trim();
-    if (form.ecosystem.trim()) specsObj.ecosystem = form.ecosystem.trim();
-    (form.customSpecs || []).forEach((item) => {
-      if (item.key.trim() && item.value.trim()) {
-        specsObj[item.key.trim()] = item.value.trim();
+      // Empty price = quote-only product ("Get a quote" instead of "Add to cart").
+      const parsedPrice = form.price_pkr === "" ? 0 : Number(form.price_pkr);
+      if (isNaN(parsedPrice) || parsedPrice < 0) {
+        toast.error("Price must be a positive number, or empty for quote-only products");
+        return;
       }
-    });
 
-    const tagsArr = form.tags
-      ? form.tags
-          .split(",")
-          .map((t) => t.trim())
-          .filter(Boolean)
-      : [];
+      const parsedStock =
+        typeof form.stock === "number"
+          ? form.stock
+          : form.stock === ""
+            ? 50
+            : Number(form.stock) || 0;
 
-    const payload = {
-      title: form.title.trim(),
-      slug,
-      description: form.description.trim() || null,
-      category: form.category || "Components",
-      price_pkr: parsedPrice,
-      stock: parsedStock,
-      manufacturer: form.manufacturer.trim() || null,
-      discount_pct: parsedDiscount,
-      image_url: form.image_url.trim() || null,
-      gallery_urls: form.gallery_urls || [],
-      availability: (form.availability || "in_stock") as
-        "in_stock" | "on_demand" | "coming_soon" | "obsolete",
-      specs: specsObj,
-      tags: tagsArr,
-    };
+      const parsedDiscount =
+        typeof form.discount_pct === "number" ? form.discount_pct : Number(form.discount_pct) || 0;
 
-    let savedId = form.id || `user-${Date.now()}`;
-    let dbSynced = !isSupabaseConfigured();
+      const slug =
+        form.slug.trim() ||
+        form.title
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-|-$/g, "");
 
-    // 1. Live inventory (first-come source of truth by slug)
-    try {
-      await upsertInventoryStock(slug, parsedStock);
-    } catch (err) {
-      console.warn("Inventory upsert failed:", err);
-    }
-
-    // 2. Persist to Supabase products (source of truth for storefront)
-    if (isSupabaseConfigured()) {
-      try {
-        if (isDbProductId(form.id)) {
-          // Existing database SKU: update by primary key ID so slug or title edits don't conflict
-          const { data: updated, error } = await withTimeout<any>(
-            supabase
-              .from("products")
-              .update(payload)
-              .eq("id", form.id as string)
-              .select("id, slug, updated_at")
-              .maybeSingle(),
-            15000,
-          );
-          if (error) throw error;
-          if (updated?.id) {
-            savedId = updated.id;
-            dbSynced = true;
-          }
-        } else {
-          // New SKU or built-in item being pushed to database
-          const { data: saved, error } = await withTimeout<any>(
-            supabase
-              .from("products")
-              .upsert(payload, { onConflict: "slug" })
-              .select("id, slug, updated_at")
-              .maybeSingle(),
-            15000,
-          );
-          if (error) throw error;
-          if (saved?.id) {
-            savedId = saved.id;
-            dbSynced = true;
-          }
+      const specsObj: Record<string, string> = {};
+      if (form.protocol.trim()) specsObj.protocol = form.protocol.trim();
+      if (form.power.trim()) specsObj.power = form.power.trim();
+      if (form.ecosystem.trim()) specsObj.ecosystem = form.ecosystem.trim();
+      (form.customSpecs || []).forEach((item) => {
+        if (item.key.trim() && item.value.trim()) {
+          specsObj[item.key.trim()] = item.value.trim();
         }
-      } catch (err: any) {
-        console.warn("Supabase product save warning:", err);
-        // Do NOT abort! Allow local storage to save changes so user never loses their edits
-        toast.warning(err?.message || "Database sync failed, saving locally");
+      });
+
+      const tagsArr = form.tags
+        ? form.tags
+            .split(",")
+            .map((t) => t.trim())
+            .filter(Boolean)
+        : [];
+
+      const payload = {
+        title: form.title.trim(),
+        slug,
+        description: form.description.trim() || null,
+        category: form.category || "Components",
+        price_pkr: parsedPrice,
+        stock: parsedStock,
+        manufacturer: form.manufacturer.trim() || null,
+        discount_pct: parsedDiscount,
+        image_url: form.image_url.trim() || null,
+        gallery_urls: form.gallery_urls || [],
+        availability: (form.availability || "in_stock") as
+          "in_stock" | "on_demand" | "coming_soon" | "obsolete",
+        specs: specsObj,
+        tags: tagsArr,
+      };
+
+      const publishAtIso = form.publish_at ? new Date(form.publish_at).toISOString() : null;
+      const publishStatus: ProductPublishStatus =
+        form.publish_status === "published" && publishAtIso && Date.parse(publishAtIso) > Date.now()
+          ? "scheduled"
+          : form.publish_status;
+      if (publishStatus === "scheduled" && !publishAtIso) {
+        toast.error("Pick a publish date for a scheduled product");
+        return;
       }
-    }
+      const editorial = normalizeProductEditorial(form.editorial);
+      const fullPayload = {
+        ...payload,
+        storefront_visible: publishStatus !== "draft",
+        editorial,
+        publish_status: publishStatus,
+        publish_at: publishAtIso,
+      };
+      let editorialSaved = true;
 
-    const localProduct = {
-      ...payload,
-      id: savedId,
-      rating: (form as any).rating || 4.5,
-      gallery_urls: form.gallery_urls || [],
-    };
-    saveLocalProduct(localProduct as any);
+      /** Before the editorial migration: keep SEO/FAQ/publish data inside market_refs (JSONB). */
+      const legacyPayload = async (match: { id?: string; slug: string }) => {
+        const { editorial: _e, publish_status: _s, publish_at: _a, ...legacy } = fullPayload;
+        let refs: Record<string, unknown> = {};
+        try {
+          const base = supabase.from("products").select("market_refs");
+          const { data: current } = await (
+            match.id ? base.eq("id", match.id) : base.eq("slug", match.slug)
+          ).maybeSingle();
+          const raw = (current as { market_refs?: unknown } | null)?.market_refs;
+          if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+            refs = raw as Record<string, unknown>;
+          }
+        } catch {
+          /* keep empty refs */
+        }
+        return {
+          ...legacy,
+          market_refs: {
+            ...refs,
+            [EDITORIAL_FALLBACK_KEY]: {
+              editorial,
+              publish_status: publishStatus,
+              publish_at: publishAtIso,
+            },
+          },
+        };
+      };
 
-    if (dbSynced) {
-      toast.success(form.id ? "Product updated on smartzone.pk" : "Product created on smartzone.pk");
-    } else {
-      toast.success(form.id ? "Product updated locally" : "Product created locally");
-    }
-    setOpen(false);
-    setForm(EMPTY);
-    invalidateStorefrontCatalog(qc);
+      let savedId = form.id || `user-${Date.now()}`;
+      let savedAt = new Date().toISOString();
+      let dbFailReason = "";
+      let dbSynced = !isSupabaseConfigured();
+
+      // 1. Live inventory (first-come source of truth by slug)
+      try {
+        await upsertInventoryStock(slug, parsedStock);
+      } catch (err) {
+        console.warn("Inventory upsert failed:", err);
+      }
+
+      // 2. Persist to Supabase products (source of truth for storefront)
+      if (isSupabaseConfigured()) {
+        try {
+          if (isDbProductId(form.id)) {
+            // Existing database SKU: update by primary key ID so slug or title edits don't conflict
+            const first = await withTimeout<any>(
+              supabase
+                .from("products")
+                .update(fullPayload)
+                .eq("id", form.id as string)
+                .select("id, slug, updated_at")
+                .maybeSingle(),
+              15000,
+            );
+            let { data: updated, error } = first;
+            if (error && isMissingEditorialColumn(error)) {
+              editorialSaved = false;
+              const legacy = await legacyPayload({ id: form.id, slug });
+              ({ data: updated, error } = await withTimeout<any>(
+                supabase
+                  .from("products")
+                  .update(legacy)
+                  .eq("id", form.id as string)
+                  .select("id, slug, updated_at")
+                  .maybeSingle(),
+                15000,
+              ));
+            }
+            if (error) throw error;
+            if (updated?.id) {
+              savedId = updated.id;
+              if (updated.updated_at) savedAt = String(updated.updated_at);
+              dbSynced = true;
+            } else {
+              dbFailReason =
+                "The database refused the change (no row updated). Sign in with an admin account and try again.";
+            }
+          } else {
+            // New SKU or built-in item being pushed to database
+            const first = await withTimeout<any>(
+              supabase
+                .from("products")
+                .upsert(fullPayload, { onConflict: "slug" })
+                .select("id, slug, updated_at")
+                .maybeSingle(),
+              15000,
+            );
+            let { data: saved, error } = first;
+            if (error && isMissingEditorialColumn(error)) {
+              editorialSaved = false;
+              const legacy = await legacyPayload({ slug });
+              ({ data: saved, error } = await withTimeout<any>(
+                supabase
+                  .from("products")
+                  .upsert(legacy, { onConflict: "slug" })
+                  .select("id, slug, updated_at")
+                  .maybeSingle(),
+                15000,
+              ));
+            }
+            if (error) throw error;
+            if (saved?.id) {
+              savedId = saved.id;
+              if (saved.updated_at) savedAt = String(saved.updated_at);
+              dbSynced = true;
+            } else {
+              dbFailReason =
+                "The database refused the new product. Sign in with an admin account and try again.";
+            }
+          }
+        } catch (err: any) {
+          console.warn("Supabase product save warning:", err);
+          dbFailReason = err?.message || "Could not reach the database.";
+        }
+      }
+
+      if (!editorialSaved && dbSynced) {
+        console.info(
+          "Editorial columns missing — SEO/FAQ/publish settings stored in products.market_refs.__editorial",
+        );
+      }
+
+      const localProduct = {
+        ...fullPayload,
+        id: savedId,
+        updated_at: savedAt,
+        rating: (form as any).rating ?? null,
+        gallery_urls: form.gallery_urls || [],
+      };
+      // Only mirror locally once the database accepted it — otherwise the admin list
+      // would show edits that are not live.
+      if (dbSynced || !isSupabaseConfigured()) saveLocalProduct(localProduct as any);
+
+      if (!dbSynced && isSupabaseConfigured()) {
+        // Keep the editor open — the change is NOT live on smartzone.pk yet.
+        toast.error(`Not saved to smartzone.pk: ${dbFailReason || "unknown database error"}`, {
+          duration: 12000,
+        });
+        return;
+      }
+      toast.success(form.id ? "Saved — live on smartzone.pk" : "Product created on smartzone.pk");
+      setOpen(false);
+      setForm(EMPTY);
+      setEditorTab("content");
+      invalidateStorefrontCatalog(qc);
+      if (opts?.view && publishStatus !== "draft") {
+        window.open(`/products/${slug}`, "_blank", "noopener");
+      }
     } finally {
       setSaving(false);
     }
@@ -700,6 +1013,16 @@ function AdminProducts() {
         description="Manage SmartZone SKUs, pricing, stock, and storefront visibility."
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-[44px]"
+              disabled={exporting}
+              onClick={() => void exportEnrichmentCsv()}
+            >
+              <FileDown className="h-4 w-4 mr-1.5" />
+              {exporting ? "Exporting…" : "Export enrichment CSV"}
+            </Button>
             <ProductImportModal
               onImportComplete={() => {
                 qc.invalidateQueries({ queryKey: ["admin-products"] });
@@ -713,7 +1036,10 @@ function AdminProducts() {
               onOpenChange={(v) => {
                 if (!v && typeof document !== "undefined" && document.hidden) return;
                 setOpen(v);
-                if (!v) setForm(EMPTY);
+                if (!v) {
+                  setForm(EMPTY);
+                  setEditorTab("content");
+                }
               }}
             >
               <DialogTrigger asChild>
@@ -721,195 +1047,476 @@ function AdminProducts() {
                   <Plus className="h-4 w-4 mr-1.5" /> Add product
                 </Button>
               </DialogTrigger>
-              <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
-                <DialogHeader>
-                  <DialogTitle className="text-xl">
-                    {form.id ? "Edit SKU" : "New SKU"}
+              <DialogContent className="flex h-[94vh] max-w-6xl flex-col gap-0 overflow-hidden p-0">
+                <DialogHeader className="shrink-0 border-b px-5 py-3 pr-12">
+                  <DialogTitle className="flex flex-wrap items-center gap-2 text-lg">
+                    {form.id ? "Edit product" : "New product"}
+                    <span
+                      className={cn(
+                        "rounded-full px-2 py-0.5 text-[11px] font-semibold",
+                        form.publish_status === "draft"
+                          ? "bg-slate-100 text-slate-600"
+                          : form.publish_status === "scheduled"
+                            ? "bg-amber-100 text-amber-800"
+                            : "bg-emerald-100 text-emerald-800",
+                      )}
+                    >
+                      {form.publish_status === "draft"
+                        ? "Draft"
+                        : form.publish_status === "scheduled"
+                          ? "Scheduled"
+                          : "Published"}
+                    </span>
+                    <span className="flex items-center gap-1.5 rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold">
+                      <span
+                        className={cn("h-2 w-2 rounded-full", scoreTone(seoInfo.analysis.score))}
+                      />
+                      SEO {seoInfo.analysis.score}/100
+                    </span>
                   </DialogTitle>
-                  <p className="text-sm text-muted-foreground">
-                    {form.id
-                      ? "Update listing, media, and technical specs."
-                      : "Create a catalog item for the SmartZone storefront."}
-                  </p>
                 </DialogHeader>
 
-                {/* Image preview */}
-                {form.image_url && (
-                  <div className="rounded-lg border overflow-hidden h-32 bg-muted flex items-center justify-center">
-                    <img
-                      src={form.image_url}
-                      alt=""
-                      className="h-full w-full object-contain"
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).style.display = "none";
-                      }}
-                    />
-                  </div>
-                )}
-
-                <div className="grid sm:grid-cols-2 gap-3">
-                  <div className="sm:col-span-2">
-                    <Label>Title *</Label>
+                <div className="grid min-h-0 flex-1 gap-5 overflow-y-auto px-5 py-4 lg:grid-cols-[minmax(0,1fr)_260px]">
+                  <div className="min-w-0">
                     <Input
+                      aria-label="Product title"
                       value={form.title || ""}
                       onChange={(e) => setForm({ ...form, title: e.target.value })}
-                      placeholder="Tuya Zigbee PIR Motion Sensor"
+                      placeholder="Product title, e.g. Tuya Zigbee PIR Motion Sensor"
+                      aria-invalid={!form.title.trim()}
+                      className={cn(
+                        "h-12 text-lg font-semibold",
+                        !form.title.trim() && "border-red-400 focus-visible:ring-red-400",
+                      )}
                     />
-                  </div>
-                  <div>
-                    <Label>Slug (auto-generated)</Label>
-                    <Input
-                      value={form.slug || ""}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"),
-                        })
-                      }
-                      placeholder="leave blank to auto-generate"
-                    />
-                  </div>
-                  <div>
-                    <Label>Manufacturer</Label>
-                    <Input
-                      value={form.manufacturer || ""}
-                      onChange={(e) => setForm({ ...form, manufacturer: e.target.value })}
-                      placeholder="Tuya, Hikvision…"
-                    />
-                  </div>
-                  <div>
-                    <Label>Category</Label>
-                    <Select
-                      value={form.category || "Components"}
-                      onValueChange={(v) => setForm({ ...form, category: v })}
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent className="max-h-[300px]">
-                        {CATEGORY_CATALOG.map((dept) => (
-                          <SelectGroup key={dept.name}>
-                            <SelectLabel>{dept.name}</SelectLabel>
-                            <SelectItem value={dept.name}>{dept.name} (all)</SelectItem>
-                            {(dept.children ?? []).map((sub) => (
-                              <SelectItem key={sub} value={sub}>
-                                {sub}
-                              </SelectItem>
+                    {!form.title.trim() ? (
+                      <p className="mt-1 text-xs font-medium text-red-600">
+                        Product title is required — the SEO score, Google preview and product page
+                        all use it.
+                      </p>
+                    ) : form.title.trim().length < 10 ? (
+                      <p className="mt-1 text-xs font-medium text-amber-600">
+                        This title is very short. Use the full product name buyers search for.
+                      </p>
+                    ) : null}
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                      <span className="font-semibold uppercase tracking-wide">Permalink</span>
+                      <span className="font-mono">smartzone.pk/products/</span>
+                      <Input
+                        aria-label="Slug"
+                        value={form.slug || ""}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"),
+                          })
+                        }
+                        placeholder={autoSlug(form.title) || "auto-from-title"}
+                        className="h-7 w-auto min-w-[180px] flex-1 font-mono text-xs"
+                      />
+                      {form.id && (form.slug || autoSlug(form.title)) ? (
+                        <a
+                          href={`/products/${form.slug || autoSlug(form.title)}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 text-primary hover:underline"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" /> Open
+                        </a>
+                      ) : null}
+                    </div>
+
+                    <Tabs value={editorTab} onValueChange={setEditorTab} className="mt-4">
+                      <TabsList className="w-full justify-start overflow-x-auto">
+                        <TabsTrigger value="content">Content</TabsTrigger>
+                        <TabsTrigger value="product">Product</TabsTrigger>
+                        <TabsTrigger value="details">Details &amp; FAQ</TabsTrigger>
+                        <TabsTrigger value="seo" className="gap-1.5">
+                          SEO
+                          <span
+                            className={cn(
+                              "h-2 w-2 rounded-full",
+                              scoreTone(seoInfo.analysis.score),
+                            )}
+                            aria-label={`SEO score ${seoInfo.analysis.score}`}
+                          />
+                        </TabsTrigger>
+                      </TabsList>
+
+                      <TabsContent value="content" className="mt-4 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <Label htmlFor="prod-desc">Description</Label>
+                          <div className="flex flex-wrap gap-1">
+                            {DESCRIPTION_SNIPPETS.map((snip) => (
+                              <Button
+                                key={snip.label}
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="h-7 px-2 text-xs"
+                                title={snip.title}
+                                onClick={() => insertSnippet(snip.text)}
+                              >
+                                {snip.label}
+                              </Button>
                             ))}
-                          </SelectGroup>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                          </div>
+                        </div>
+                        <Textarea
+                          id="prod-desc"
+                          ref={descriptionRef}
+                          value={form.description || ""}
+                          onChange={(e) => setForm({ ...form, description: e.target.value })}
+                          rows={14}
+                          className="font-mono text-sm"
+                          placeholder={
+                            "Opening paragraph that mentions the product name...\n\n## Key features\n- Feature one\n- Feature two\n\n## How it works\nExplain setup. Link to [related sensors](/zigbee-sensors)."
+                          }
+                        />
+                        <p className="text-xs text-muted-foreground">
+                          {seoInfo.analysis.wordCount} words · use the buttons above for headings,
+                          lists, links and images
+                        </p>
+                      </TabsContent>
+
+                      <TabsContent value="product" className="mt-4">
+                        <div className="mb-4 flex gap-2 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-100">
+                          <Info className="mt-0.5 h-4 w-4 shrink-0" />
+                          <p>
+                            Empty price = <strong>Get a quote</strong> instead of Add to cart.
+                          </p>
+                        </div>
+                        <div className="grid sm:grid-cols-2 gap-3">
+                          <div>
+                            <Label>Brand / manufacturer</Label>
+                            <Input
+                              value={form.manufacturer || ""}
+                              onChange={(e) => setForm({ ...form, manufacturer: e.target.value })}
+                              placeholder="Tuya, Hikvision…"
+                            />
+                          </div>
+                          <div>
+                            <Label>Category</Label>
+                            <Select
+                              value={form.category || "Components"}
+                              onValueChange={(v) => setForm({ ...form, category: v })}
+                            >
+                              <SelectTrigger>
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent className="max-h-[300px]">
+                                {CATEGORY_CATALOG.map((dept) => (
+                                  <SelectGroup key={dept.name}>
+                                    <SelectLabel>{dept.name}</SelectLabel>
+                                    <SelectItem value={dept.name}>{dept.name} (all)</SelectItem>
+                                    {(dept.children ?? []).map((sub) => (
+                                      <SelectItem key={sub} value={sub}>
+                                        {sub}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectGroup>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div>
+                            <Label>Availability</Label>
+                            <Select
+                              value={form.availability || "in_stock"}
+                              onValueChange={(v) => setForm({ ...form, availability: v })}
+                            >
+                              <SelectTrigger>
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="in_stock">In Stock</SelectItem>
+                                <SelectItem value="on_demand">On Demand</SelectItem>
+                                <SelectItem value="coming_soon">Coming Soon</SelectItem>
+                                <SelectItem value="obsolete">Obsolete</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div>
+                            <Label>Price (PKR)</Label>
+                            <Input
+                              type="number"
+                              min="0"
+                              placeholder="Empty = Get a quote"
+                              value={form.price_pkr}
+                              onChange={(e) => {
+                                const v = e.target.value;
+                                setForm({ ...form, price_pkr: v === "" ? "" : Number(v) });
+                              }}
+                            />
+                          </div>
+                          <div>
+                            <Label>Stock qty</Label>
+                            <Input
+                              type="number"
+                              min="0"
+                              placeholder="e.g. 50"
+                              value={form.stock}
+                              onChange={(e) => {
+                                const v = e.target.value;
+                                setForm({ ...form, stock: v === "" ? "" : Number(v) });
+                              }}
+                            />
+                          </div>
+                          <div>
+                            <Label>Old price (optional)</Label>
+                            <Input
+                              type="number"
+                              min="0"
+                              placeholder="Shown struck through"
+                              value={oldPriceValue}
+                              onChange={(e) => {
+                                const old = Number(e.target.value);
+                                const price = Number(form.price_pkr) || 0;
+                                const pct =
+                                  e.target.value === "" || !(old > price) || !price
+                                    ? ""
+                                    : Math.round((1 - price / old) * 100);
+                                setForm({ ...form, discount_pct: pct });
+                              }}
+                            />
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              Must be higher than the price. Discount:{" "}
+                              {Number(form.discount_pct) > 0 ? `${form.discount_pct}%` : "none"}
+                            </p>
+                          </div>
+                          <div>
+                            <Label>Badge (optional)</Label>
+                            <Input
+                              value={form.editorial.card.badge}
+                              onChange={(e) =>
+                                setForm({
+                                  ...form,
+                                  editorial: {
+                                    ...form.editorial,
+                                    card: { ...form.editorial.card, badge: e.target.value },
+                                  },
+                                })
+                              }
+                              placeholder="e.g. New, Best seller"
+                            />
+                          </div>
+                          <div>
+                            <Label>SKU / model number</Label>
+                            <Input
+                              value={form.editorial.card.sku}
+                              onChange={(e) =>
+                                setForm({
+                                  ...form,
+                                  editorial: {
+                                    ...form.editorial,
+                                    card: { ...form.editorial.card, sku: e.target.value },
+                                  },
+                                })
+                              }
+                              placeholder="e.g. TS0202-ZB"
+                            />
+                          </div>
+                          <div className="sm:col-span-2">
+                            <MultiImageOptimizerUploader
+                              primaryImage={form.image_url || ""}
+                              onPrimaryImageChange={(url) =>
+                                setForm((prev) => ({ ...prev, image_url: url }))
+                              }
+                              galleryImages={form.gallery_urls || []}
+                              onGalleryImagesChange={(urls) =>
+                                setForm((prev) => ({ ...prev, gallery_urls: urls }))
+                              }
+                              label="Product Images & Multi-Angle Gallery"
+                              description="Upload & compress multiple product photos to WebP format or provide CDN URLs."
+                            />
+                          </div>
+                          <div className="sm:col-span-2">
+                            <TechnicalSpecsEditor
+                              value={{
+                                protocol: form.protocol,
+                                power: form.power,
+                                ecosystem: form.ecosystem,
+                                tags: form.tags,
+                                customSpecs: form.customSpecs,
+                              }}
+                              onChange={(ts) =>
+                                setForm((prev) => ({
+                                  ...prev,
+                                  protocol: ts.protocol,
+                                  power: ts.power,
+                                  ecosystem: ts.ecosystem,
+                                  tags: ts.tags,
+                                  customSpecs: ts.customSpecs,
+                                }))
+                              }
+                            />
+                          </div>
+                        </div>
+                      </TabsContent>
+
+                      <TabsContent value="details" className="mt-4">
+                        <ProductDetailsFaqPanel
+                          editorial={form.editorial}
+                          productTitle={form.title}
+                          onChange={(editorial) => setForm((prev) => ({ ...prev, editorial }))}
+                        />
+                      </TabsContent>
+
+                      <TabsContent value="seo" className="mt-4">
+                        <ProductSeoPanel
+                          product={seoProduct}
+                          editorial={form.editorial}
+                          onChange={(seo) =>
+                            setForm((prev) => ({ ...prev, editorial: { ...prev.editorial, seo } }))
+                          }
+                        />
+                      </TabsContent>
+                    </Tabs>
                   </div>
-                  <div>
-                    <Label>Availability</Label>
-                    <Select
-                      value={form.availability || "in_stock"}
-                      onValueChange={(v) => setForm({ ...form, availability: v })}
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="in_stock">In Stock</SelectItem>
-                        <SelectItem value="on_demand">On Demand</SelectItem>
-                        <SelectItem value="coming_soon">Coming Soon</SelectItem>
-                        <SelectItem value="obsolete">Obsolete</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div>
-                    <Label>Price (PKR) *</Label>
-                    <Input
-                      type="number"
-                      min="1"
-                      placeholder="e.g. 2500"
-                      value={form.price_pkr}
-                      onChange={(e) => {
-                        const v = e.target.value;
-                        setForm({ ...form, price_pkr: v === "" ? "" : Number(v) });
-                      }}
-                    />
-                  </div>
-                  <div>
-                    <Label>Stock qty</Label>
-                    <Input
-                      type="number"
-                      min="0"
-                      placeholder="e.g. 50"
-                      value={form.stock}
-                      onChange={(e) => {
-                        const v = e.target.value;
-                        setForm({ ...form, stock: v === "" ? "" : Number(v) });
-                      }}
-                    />
-                  </div>
-                  <div>
-                    <Label>Discount %</Label>
-                    <Input
-                      type="number"
-                      min="0"
-                      max="100"
-                      placeholder="e.g. 10"
-                      value={form.discount_pct}
-                      onChange={(e) => {
-                        const v = e.target.value;
-                        setForm({ ...form, discount_pct: v === "" ? "" : Number(v) });
-                      }}
-                    />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <MultiImageOptimizerUploader
-                      primaryImage={form.image_url || ""}
-                      onPrimaryImageChange={(url) =>
-                        setForm((prev) => ({ ...prev, image_url: url }))
-                      }
-                      galleryImages={form.gallery_urls || []}
-                      onGalleryImagesChange={(urls) =>
-                        setForm((prev) => ({ ...prev, gallery_urls: urls }))
-                      }
-                      label="Product Images & Multi-Angle Gallery"
-                      description="Upload & compress multiple product photos to WebP format or provide CDN URLs."
-                    />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <Label>Description</Label>
-                    <Textarea
-                      value={form.description || ""}
-                      onChange={(e) => setForm({ ...form, description: e.target.value })}
-                      rows={3}
-                      placeholder="Product description…"
-                    />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <TechnicalSpecsEditor
-                      value={{
-                        protocol: form.protocol,
-                        power: form.power,
-                        ecosystem: form.ecosystem,
-                        tags: form.tags,
-                        customSpecs: form.customSpecs,
-                      }}
-                      onChange={(ts) =>
-                        setForm((prev) => ({
-                          ...prev,
-                          protocol: ts.protocol,
-                          power: ts.power,
-                          ecosystem: ts.ecosystem,
-                          tags: ts.tags,
-                          customSpecs: ts.customSpecs,
-                        }))
-                      }
-                    />
-                  </div>
+
+                  <aside className="space-y-4 lg:sticky lg:top-0 lg:self-start">
+                    <div className="space-y-3 rounded-lg border p-4">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        Publish
+                      </p>
+                      <div>
+                        <Label>Status</Label>
+                        <Select
+                          value={form.publish_status}
+                          onValueChange={(v) =>
+                            setForm({ ...form, publish_status: v as ProductPublishStatus })
+                          }
+                        >
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="published">Published</SelectItem>
+                            <SelectItem value="scheduled">Scheduled</SelectItem>
+                            <SelectItem value="draft">Draft (hidden)</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div>
+                        <Label htmlFor="prod-publish-at">Publish date</Label>
+                        <Input
+                          id="prod-publish-at"
+                          type="datetime-local"
+                          value={form.publish_at}
+                          onChange={(e) => setForm({ ...form, publish_at: e.target.value })}
+                        />
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          Empty = now. A future date schedules it.
+                        </p>
+                      </div>
+                      <div className="flex items-center justify-between rounded-md bg-muted/50 px-3 py-2 text-sm">
+                        <span>SEO score</span>
+                        <span className="flex items-center gap-2 font-bold">
+                          <span
+                            className={cn(
+                              "h-2.5 w-2.5 rounded-full",
+                              scoreTone(seoInfo.analysis.score),
+                            )}
+                          />
+                          {seoInfo.analysis.score}/100
+                        </span>
+                      </div>
+                      {form.id ? (
+                        <dl className="space-y-1 border-t pt-3 text-xs">
+                          <div className="flex justify-between gap-2">
+                            <dt className="text-muted-foreground">Last saved</dt>
+                            <dd className="font-semibold">{fmtDateTime(form.updated_at)}</dd>
+                          </div>
+                          <div className="flex justify-between gap-2">
+                            <dt className="text-muted-foreground">Created</dt>
+                            <dd className="font-semibold">{fmtDateTime(form.created_at)}</dd>
+                          </div>
+                        </dl>
+                      ) : null}
+                      <Button
+                        onClick={() => void save()}
+                        disabled={saving}
+                        className="w-full min-h-[44px] bg-[#FF7A00] hover:bg-[#E56E00] text-white font-semibold"
+                      >
+                        {saving
+                          ? "Saving…"
+                          : form.id
+                            ? "Update"
+                            : form.publish_status === "draft"
+                              ? "Save draft"
+                              : "Publish"}
+                      </Button>
+                      <div className="grid grid-cols-2 gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={saving}
+                          onClick={() => void save({ view: true })}
+                        >
+                          Save &amp; view
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={!form.id}
+                          title={
+                            form.id
+                              ? "Open the live page (unsaved edits are not shown)"
+                              : "Save first"
+                          }
+                          onClick={() =>
+                            window.open(
+                              `/products/${form.slug || autoSlug(form.title)}`,
+                              "_blank",
+                              "noopener",
+                            )
+                          }
+                        >
+                          Preview
+                        </Button>
+                      </div>
+                      {form.id ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="w-full bg-red-50 text-red-700 hover:bg-red-100 dark:bg-red-950 dark:text-red-300"
+                          onClick={() => setDeleteId(form.id as string)}
+                        >
+                          <Trash2 className="mr-1.5 h-4 w-4" /> Delete product
+                        </Button>
+                      ) : null}
+                    </div>
+                    <div className="space-y-2 rounded-lg border p-4">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        Featured image
+                      </p>
+                      {form.image_url ? (
+                        <img
+                          src={form.image_url}
+                          alt=""
+                          className="h-40 w-full rounded-md border bg-white object-contain"
+                          onError={(e) => {
+                            (e.target as HTMLImageElement).style.display = "none";
+                          }}
+                        />
+                      ) : (
+                        <p className="text-xs text-muted-foreground">No image yet.</p>
+                      )}
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="w-full"
+                        onClick={() => setEditorTab("product")}
+                      >
+                        {form.image_url ? "Change images" : "Add images"}
+                      </Button>
+                    </div>
+                  </aside>
                 </div>
-                <Button
-                  onClick={() => void save()}
-                  disabled={saving}
-                  className="w-full min-h-[44px] bg-[#FF7A00] hover:bg-[#E56E00] text-white font-semibold"
-                >
-                  {saving ? "Saving…" : form.id ? "Save changes" : "Create product"}
-                </Button>
               </DialogContent>
             </Dialog>
           </div>
@@ -928,10 +1535,24 @@ function AdminProducts() {
       />
 
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
-        <button type="button" className="text-left" onClick={() => { setFilterAvail("all"); setFilterStock("all"); }}>
+        <button
+          type="button"
+          className="text-left"
+          onClick={() => {
+            setFilterAvail("all");
+            setFilterStock("all");
+          }}
+        >
           <StatCard label="Total SKUs" value={stats.total} icon={Package} hint="Live catalog" />
         </button>
-        <button type="button" className="text-left" onClick={() => { setFilterAvail("in_stock"); setFilterStock("all"); }}>
+        <button
+          type="button"
+          className="text-left"
+          onClick={() => {
+            setFilterAvail("in_stock");
+            setFilterStock("all");
+          }}
+        >
           <StatCard
             label="In stock"
             value={stats.inStock}
@@ -940,7 +1561,14 @@ function AdminProducts() {
             accentClass="bg-emerald-500/10 text-emerald-600"
           />
         </button>
-        <button type="button" className="text-left" onClick={() => { setFilterStock("low"); setFilterAvail("all"); }}>
+        <button
+          type="button"
+          className="text-left"
+          onClick={() => {
+            setFilterStock("low");
+            setFilterAvail("all");
+          }}
+        >
           <StatCard
             label="Low stock"
             value={stats.lowStock}
@@ -949,13 +1577,23 @@ function AdminProducts() {
             accentClass="bg-amber-500/10 text-amber-600"
           />
         </button>
-        <StatCard
-          label="On sale"
-          value={stats.onSale}
-          icon={Tag}
-          hint="Discounted listings"
-          accentClass="bg-orange-500/10 text-[#FF7A00]"
-        />
+        <button
+          type="button"
+          className="text-left"
+          onClick={() => {
+            setFilterShop("hidden");
+            setFilterAvail("all");
+            setFilterStock("all");
+          }}
+        >
+          <StatCard
+            label="Needs better image"
+            value={stats.needsBetterImage}
+            icon={ImageOff}
+            hint="Listed on shop; import a real photo"
+            accentClass="bg-rose-500/10 text-rose-600"
+          />
+        </button>
       </div>
 
       <div className="rounded-xl border bg-card p-3 sm:p-4 shadow-xs space-y-3">
@@ -994,6 +1632,16 @@ function AdminProducts() {
               <SelectItem value="obsolete">Obsolete</SelectItem>
             </SelectContent>
           </Select>
+          <Select value={filterShop} onValueChange={(v) => setFilterShop(v as typeof filterShop)}>
+            <SelectTrigger className="w-full lg:w-48 h-10">
+              <SelectValue placeholder="Storefront" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All storefront</SelectItem>
+              <SelectItem value="live">Good product photo</SelectItem>
+              <SelectItem value="hidden">Needs better image</SelectItem>
+            </SelectContent>
+          </Select>
           {filtersOn ? (
             <Button
               type="button"
@@ -1004,6 +1652,7 @@ function AdminProducts() {
                 setFilterCat("all");
                 setFilterAvail("all");
                 setFilterStock("all");
+                setFilterShop("all");
               }}
             >
               <X className="h-4 w-4 mr-1.5" /> Clear
@@ -1013,7 +1662,8 @@ function AdminProducts() {
         <p className="text-xs text-muted-foreground">
           Showing {start}–{end} of {filtered.length}
           {filtered.length !== stats.total ? ` (filtered from ${stats.total})` : ""} SKUs
-          {filterStock === "low" ? " · low stock only" : ""}.
+          {filterStock === "low" ? " · low stock only" : ""}
+          {filterShop === "hidden" ? " · hidden on shop only" : ""}.
         </p>
       </div>
 
@@ -1021,7 +1671,9 @@ function AdminProducts() {
         <div className="rounded-xl border bg-card py-16 text-center">
           <Package className="h-8 w-8 mx-auto text-muted-foreground/50 mb-3" />
           <p className="font-semibold text-[#0B192C]">No SKUs match these filters</p>
-          <p className="text-sm text-muted-foreground mt-1">Adjust search or clear filters to see the catalog.</p>
+          <p className="text-sm text-muted-foreground mt-1">
+            Adjust search or clear filters to see the catalog.
+          </p>
         </div>
       )}
 
@@ -1058,19 +1710,33 @@ function AdminProducts() {
                         {p.manufacturer || "SmartZone"} · {p.category}
                       </p>
                       <div className="flex items-center gap-2 mt-1.5">
-                        <span className="text-sm font-black tabular-nums">{fmtPKR(Number(p.price_pkr))}</span>
+                        <span className="text-sm font-black tabular-nums">
+                          {fmtPKR(Number(p.price_pkr))}
+                        </span>
                         {original ? (
-                          <span className="text-[11px] text-slate-400 line-through">{fmtPKR(original)}</span>
+                          <span className="text-[11px] text-slate-400 line-through">
+                            {fmtPKR(original)}
+                          </span>
                         ) : null}
                       </div>
                     </div>
                   </div>
                   <div className="flex items-center justify-between mt-3 pt-3 border-t">
                     <div className="flex items-center gap-2">
-                      <span className={cn("text-[10px] rounded-full px-2 py-0.5 border font-semibold", avail.className)}>
+                      <span
+                        className={cn(
+                          "text-[10px] rounded-full px-2 py-0.5 border font-semibold",
+                          avail.className,
+                        )}
+                      >
                         {avail.label}
                       </span>
-                      <span className={cn("text-xs tabular-nums", Number(p.stock) < LOW_STOCK_QTY && "text-amber-600 font-semibold")}>
+                      <span
+                        className={cn(
+                          "text-xs tabular-nums",
+                          Number(p.stock) < LOW_STOCK_QTY && "text-amber-600 font-semibold",
+                        )}
+                      >
                         Qty {p.stock}
                       </span>
                       {p.availability === "in_stock" ? (
@@ -1086,20 +1752,36 @@ function AdminProducts() {
                       <Button
                         size="icon"
                         variant="ghost"
-                        className={cn("h-8 w-8", hasProductTag(p.tags, FEATURED_TAG) && "text-amber-500")}
+                        className={cn(
+                          "h-8 w-8",
+                          hasProductTag(p.tags, FEATURED_TAG) && "text-amber-500",
+                        )}
                         title="Featured on homepage"
                         onClick={() => void toggleMerch(p, FEATURED_TAG)}
                       >
-                        <Star className={cn("h-3.5 w-3.5", hasProductTag(p.tags, FEATURED_TAG) && "fill-current")} />
+                        <Star
+                          className={cn(
+                            "h-3.5 w-3.5",
+                            hasProductTag(p.tags, FEATURED_TAG) && "fill-current",
+                          )}
+                        />
                       </Button>
                       <Button
                         size="icon"
                         variant="ghost"
-                        className={cn("h-8 w-8", hasProductTag(p.tags, HOT_SELLING_TAG) && "text-orange-600")}
+                        className={cn(
+                          "h-8 w-8",
+                          hasProductTag(p.tags, HOT_SELLING_TAG) && "text-orange-600",
+                        )}
                         title="Hot selling"
                         onClick={() => void toggleMerch(p, HOT_SELLING_TAG)}
                       >
-                        <Flame className={cn("h-3.5 w-3.5", hasProductTag(p.tags, HOT_SELLING_TAG) && "fill-current")} />
+                        <Flame
+                          className={cn(
+                            "h-3.5 w-3.5",
+                            hasProductTag(p.tags, HOT_SELLING_TAG) && "fill-current",
+                          )}
+                        />
                       </Button>
                       <Button
                         size="icon"
@@ -1110,7 +1792,13 @@ function AdminProducts() {
                       >
                         <Eye className="h-3.5 w-3.5" />
                       </Button>
-                      <Button size="icon" variant="ghost" className="h-8 w-8" title="Edit SKU" onClick={() => fillForm(p)}>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="h-8 w-8"
+                        title="Edit SKU"
+                        onClick={() => fillForm(p)}
+                      >
                         <Pencil className="h-3.5 w-3.5" />
                       </Button>
                       <Button asChild size="icon" variant="ghost" className="h-8 w-8">
@@ -1118,7 +1806,12 @@ function AdminProducts() {
                           <ExternalLink className="h-3.5 w-3.5" />
                         </Link>
                       </Button>
-                      <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => setDeleteId(p.id)}>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="h-8 w-8"
+                        onClick={() => setDeleteId(p.id)}
+                      >
                         <Trash2 className="h-3.5 w-3.5 text-destructive" />
                       </Button>
                     </div>
@@ -1139,7 +1832,9 @@ function AdminProducts() {
                     <th className="p-3 text-[11px] font-bold uppercase tracking-wider">Price</th>
                     <th className="p-3 text-[11px] font-bold uppercase tracking-wider">Stock</th>
                     <th className="p-3 text-[11px] font-bold uppercase tracking-wider">Status</th>
-                    <th className="p-3 text-[11px] font-bold uppercase tracking-wider text-right">Actions</th>
+                    <th className="p-3 text-[11px] font-bold uppercase tracking-wider text-right">
+                      Actions
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1170,7 +1865,9 @@ function AdminProducts() {
                               )}
                             </button>
                             <div className="min-w-0">
-                              <div className="font-semibold text-[#0B192C] line-clamp-1">{p.title}</div>
+                              <div className="font-semibold text-[#0B192C] line-clamp-1">
+                                {p.title}
+                              </div>
                               <div className="text-[11px] text-muted-foreground font-mono truncate">
                                 {p.slug || p.id}
                               </div>
@@ -1201,10 +1898,14 @@ function AdminProducts() {
                             )}
                           </div>
                         </td>
-                        <td className={cn("p-3 tabular-nums font-semibold", low && "text-amber-600")}>
+                        <td
+                          className={cn("p-3 tabular-nums font-semibold", low && "text-amber-600")}
+                        >
                           {p.stock}
                           {low ? (
-                            <span className="block text-[10px] font-bold uppercase tracking-wide">Low</span>
+                            <span className="block text-[10px] font-bold uppercase tracking-wide">
+                              Low
+                            </span>
                           ) : null}
                         </td>
                         <td className="p-3">
@@ -1222,20 +1923,36 @@ function AdminProducts() {
                             <Button
                               size="icon"
                               variant="ghost"
-                              className={cn("h-8 w-8", hasProductTag(p.tags, FEATURED_TAG) && "text-amber-500")}
+                              className={cn(
+                                "h-8 w-8",
+                                hasProductTag(p.tags, FEATURED_TAG) && "text-amber-500",
+                              )}
                               title="Featured on homepage"
                               onClick={() => void toggleMerch(p, FEATURED_TAG)}
                             >
-                              <Star className={cn("h-3.5 w-3.5", hasProductTag(p.tags, FEATURED_TAG) && "fill-current")} />
+                              <Star
+                                className={cn(
+                                  "h-3.5 w-3.5",
+                                  hasProductTag(p.tags, FEATURED_TAG) && "fill-current",
+                                )}
+                              />
                             </Button>
                             <Button
                               size="icon"
                               variant="ghost"
-                              className={cn("h-8 w-8", hasProductTag(p.tags, HOT_SELLING_TAG) && "text-orange-600")}
+                              className={cn(
+                                "h-8 w-8",
+                                hasProductTag(p.tags, HOT_SELLING_TAG) && "text-orange-600",
+                              )}
                               title="Hot selling"
                               onClick={() => void toggleMerch(p, HOT_SELLING_TAG)}
                             >
-                              <Flame className={cn("h-3.5 w-3.5", hasProductTag(p.tags, HOT_SELLING_TAG) && "fill-current")} />
+                              <Flame
+                                className={cn(
+                                  "h-3.5 w-3.5",
+                                  hasProductTag(p.tags, HOT_SELLING_TAG) && "fill-current",
+                                )}
+                              />
                             </Button>
                             <Button
                               size="icon"
@@ -1318,7 +2035,8 @@ function AdminProducts() {
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this SKU?</AlertDialogTitle>
             <AlertDialogDescription>
-              This removes the product from the catalog. Storefront listings that use this SKU will no longer show it.
+              This removes the product from the catalog. Storefront listings that use this SKU will
+              no longer show it.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -1326,7 +2044,13 @@ function AdminProducts() {
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={() => {
-                if (deleteId) void del(deleteId);
+                if (deleteId) {
+                  void del(deleteId);
+                  if (form.id === deleteId) {
+                    setOpen(false);
+                    setForm(EMPTY);
+                  }
+                }
                 setDeleteId(null);
               }}
             >

@@ -61,9 +61,7 @@ export function ProductMobileStickyBar({
           ) : null}
           <div className="min-w-0">
             <div className="truncate text-xs font-semibold text-slate-800">{product.title}</div>
-            <div className="text-sm font-extrabold text-[#0B192C]">
-              {fmtPKR(pricePkr * qty)}
-            </div>
+            <div className="text-sm font-extrabold text-[#0B192C]">{fmtPKR(pricePkr * qty)}</div>
           </div>
         </div>
 

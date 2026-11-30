@@ -375,6 +375,32 @@ export async function notifyAdminInbox(input: {
   return { delivered, detail: detail || undefined };
 }
 
+/** One-off outbound (e.g. LCSC API application to support@lcsc.com). */
+export async function sendOutboundBusinessEmail(input: {
+  toEmail: string;
+  subject: string;
+  body: string;
+  replyTo?: string;
+}): Promise<{ delivered: boolean; detail?: string; composeUrl?: string }> {
+  const env = await workerEnv();
+  const from = fromAddress(env);
+  const result = await deliverAdminNotice(
+    env,
+    input.toEmail,
+    input.subject,
+    input.body,
+    input.replyTo ?? from,
+  );
+  if (result.delivered) return { delivered: true };
+
+  const composeUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(input.toEmail)}&su=${encodeURIComponent(input.subject)}&body=${encodeURIComponent(input.body)}`;
+  return {
+    delivered: false,
+    detail: result.detail,
+    composeUrl,
+  };
+}
+
 function customerMime(input: {
   from: string;
   toEmail: string;

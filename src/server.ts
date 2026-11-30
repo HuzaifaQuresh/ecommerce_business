@@ -14,6 +14,10 @@ import { canonicalRedirect } from "./lib/canonical";
 import { legacySeoRedirect } from "./lib/legacy-seo";
 import { serveSitemap, tryServeSeoDocument } from "./lib/seo-documents";
 import { handleInboxNotify } from "./lib/inbox-notify-api";
+import { handleInboxSubmit } from "./lib/inbox-submit-api";
+import { handleGerberAnalyze } from "./lib/gerber-analyze-api";
+import { handleLcscMatch } from "./lib/lcsc-analyze-api";
+import { handlePcbUpload } from "./lib/pcb-upload-api";
 
 type ServerEntry = { fetch: RequestHandler<Register> };
 
@@ -87,6 +91,10 @@ export default createServerEntry({
 
       const pathname = new URL(request.url).pathname;
       if (pathname === "/api/inbox-notify") return handleInboxNotify(request);
+      if (pathname === "/api/inbox") return handleInboxSubmit(request);
+      if (pathname === "/api/pcb-upload") return handlePcbUpload(request);
+      if (pathname === "/api/gerber-analyze") return handleGerberAnalyze(request);
+      if (pathname === "/api/lcsc-match") return handleLcscMatch(request);
       if (pathname === "/sitemap.xml" || pathname === "/sitemap.xml/") {
         return applyHttpCachePolicy(request, await serveSitemap());
       }

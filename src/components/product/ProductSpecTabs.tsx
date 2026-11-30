@@ -1,5 +1,6 @@
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import type { ProductRow } from "@/types/commerce";
+import { ProductRichText } from "./ProductRichText";
 
 const DEFAULT_SPECS: [string, string][] = [
   ["Working Temperature", "-10°C to 55°C"],
@@ -11,7 +12,17 @@ const DEFAULT_SPECS: [string, string][] = [
   ["Warranty", "12 months manufacturer"],
 ];
 
-export function ProductSpecTabs({ product }: { product: ProductRow }) {
+export function ProductSpecTabs({
+  product,
+  lead,
+  sku,
+  showTableOfContents = false,
+}: {
+  product: ProductRow;
+  lead?: string;
+  sku?: string;
+  showTableOfContents?: boolean;
+}) {
   const custom =
     product.specs && typeof product.specs === "object"
       ? Object.entries(product.specs as Record<string, string>)
@@ -35,7 +46,7 @@ export function ProductSpecTabs({ product }: { product: ProductRow }) {
     specs.push(...DEFAULT_SPECS);
   }
 
-  specs.push(["SKU", (product.id || "PROD").slice(0, 8).toUpperCase()]);
+  specs.push(["SKU / Model", sku?.trim() || (product.id || "PROD").slice(0, 8).toUpperCase()]);
 
   return (
     <section className="mt-12 rounded-xl border bg-card p-4 sm:p-6">
@@ -44,16 +55,21 @@ export function ProductSpecTabs({ product }: { product: ProductRow }) {
           <TabsTrigger value="overview">Product Overview</TabsTrigger>
           <TabsTrigger value="specs">Technical Specifications</TabsTrigger>
         </TabsList>
-        <TabsContent
-          value="overview"
-          className="mt-6 prose prose-sm max-w-none text-muted-foreground leading-relaxed"
-        >
-          <p>{product.description}</p>
-          <p className="mt-3">
-            Engineered for seamless integration with the Tuya Smart / Smart Life ecosystem, this
-            device delivers low-latency cloud response, robust mesh connectivity, and
-            enterprise-grade reliability.
-          </p>
+        <TabsContent value="overview" className="mt-6 max-w-none">
+          {lead ? (
+            <p className="text-base font-medium leading-relaxed text-foreground">{lead}</p>
+          ) : null}
+          {product.description?.trim() ? (
+            <ProductRichText
+              content={product.description}
+              showTableOfContents={showTableOfContents}
+            />
+          ) : (
+            <p className="mt-3 text-muted-foreground leading-relaxed">
+              {product.title} is available from SmartZone with pan-Pakistan delivery and engineer
+              support. See the technical specifications tab for full details.
+            </p>
+          )}
         </TabsContent>
         <TabsContent value="specs" className="mt-6 overflow-x-auto">
           <table className="w-full text-sm min-w-[320px]">

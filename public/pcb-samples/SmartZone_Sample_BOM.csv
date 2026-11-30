@@ -1,0 +1,5 @@
+Designator,Qty,Manufacturer Part Number,Footprint,Description
+R1,1,RC0805JR-0710KL,0805,10k Resistor 5%
+C1,1,CL21B104KBCNNNC,0805,100nF Ceramic Cap 50V
+U1,1,ESP32-WROOM-32E,SMD-38,Wi-Fi & Bluetooth MCU
+D1,1,1N4148W,SOD-123,Fast Switching Diode

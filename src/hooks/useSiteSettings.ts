@@ -21,6 +21,9 @@ export function useSiteSettings() {
     queryKey: SITE_SETTINGS_QUERY_KEY,
     queryFn: fetchSiteSettings,
     staleTime: SITE_SETTINGS_STALE_MS,
+    retry: 2,
+    retryDelay: (attempt) => Math.min(1500 * 2 ** attempt, 8000),
+    refetchOnWindowFocus: true,
   });
 }
 

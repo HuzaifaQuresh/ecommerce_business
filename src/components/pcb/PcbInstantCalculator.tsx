@@ -1,4 +1,5 @@
 import { useState, useRef, useMemo, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
   Upload,
   FileArchive,
@@ -31,6 +32,23 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { analyzeGerberZip, type GerberAnalysis } from "@/lib/gerber-analyze";
+import { isZipArchive } from "@/lib/zip-archive";
+import { BomLcscTable, type BomLcscLine } from "@/components/pcb/BomLcscTable";
+import { GerberInteractiveViewer } from "@/components/pcb/GerberInteractiveViewer";
+import { GerberPreviewStrip } from "@/components/pcb/GerberPreviewStrip";
+import { Gerber3dPreview } from "@/components/pcb/Gerber3dPreview";
+import { calculatePcbQuote, DEFAULT_PCB_PRICING } from "@/lib/pcb-pricing";
+import { getPcbPricingRates } from "@/lib/pcb-pricing-store";
+import { parseBomBytes } from "@/lib/bom-parse";
+import type { BomRow } from "@/lib/bom-parse";
+import { parseCplBytes, type CplRow } from "@/lib/cpl-parse";
+import { validateBomAgainstCpl } from "@/lib/bom-cpl-validate";
+import { GerberAnalysisCard } from "@/components/pcb/GerberAnalysisCard";
+import { PCB_SAMPLE_PATHS, SAMPLE_BOM_CSV, SAMPLE_CPL_CSV } from "@/lib/pcb-sample-files";
+import { PcbOrderWizard, computePcbWizardStep } from "@/components/pcb/PcbOrderWizard";
+import { CplValidationReport } from "@/components/pcb/CplValidationReport";
+import { PcbQuoteBreakdown } from "@/components/pcb/PcbQuoteBreakdown";
 
 export type PcbSpecs = {
   // Base
@@ -80,7 +98,8 @@ export type PcbSpecs = {
   cplFile?: { name: string; url: string; size: number } | null;
 };
 
-export type ActiveTabType = "fabrication" | "project_design" | "component_sourcing" | "equipment_supply";
+export type ActiveTabType =
+  "fabrication" | "project_design" | "component_sourcing" | "equipment_supply";
 
 type Props = {
   onApplySpecs?: (specs: PcbSpecs) => void;
@@ -88,6 +107,8 @@ type Props = {
   activeTab?: ActiveTabType;
   onTabChange?: (tab: ActiveTabType) => void;
   hideTopCards?: boolean;
+  /** Flatter quote layout (used on /quote — matches prototype wrap.pj) */
+  compactForm?: boolean;
 };
 
 // Selection Button Component with Triangle Check Badge in Corner
@@ -153,7 +174,12 @@ export function PcbInstantCalculator({
   activeTab: controlledTab,
   onTabChange,
   hideTopCards = false,
+  compactForm = false,
 }: Props) {
+  const shellClass = compactForm
+    ? "rounded-2xl border border-slate-200 bg-white p-5 sm:p-7 shadow-xs mb-0"
+    : "rounded-3xl border-2 bg-white p-6 sm:p-8 shadow-md mb-6 animate-in fade-in-50 duration-300";
+  const showInnerHeader = !hideTopCards && !compactForm;
   // Internal tab state if not controlled from parent
   const [internalTab, setInternalTab] = useState<ActiveTabType>("fabrication");
   const activeTab = controlledTab ?? internalTab;
@@ -205,19 +231,68 @@ export function PcbInstantCalculator({
   const [electropolishing, setElectropolishing] = useState("No");
   const [fiducials, setFiducials] = useState("None");
   const [purpose, setPurpose] = useState("Solder paste");
+  const [expressDelivery, setExpressDelivery] = useState(false);
+  const [layersMismatchAck, setLayersMismatchAck] = useState(false);
 
   // Files State
-  const [gerberFile, setGerberFile] = useState<{ name: string; url: string; size: number } | null>(null);
+  const [gerberFile, setGerberFile] = useState<{ name: string; url: string; size: number } | null>(
+    null,
+  );
   const [bomFile, setBomFile] = useState<{ name: string; url: string; size: number } | null>(null);
   const [cplFile, setCplFile] = useState<{ name: string; url: string; size: number } | null>(null);
-  const [projectDocsFile, setProjectDocsFile] = useState<{ name: string; url: string; size: number } | null>(null);
+  const [projectDocsFile, setProjectDocsFile] = useState<{
+    name: string;
+    url: string;
+    size: number;
+  } | null>(null);
 
+  const [gerberAnalysis, setGerberAnalysis] = useState<GerberAnalysis | null>(null);
+  const [gerberAnalyzing, setGerberAnalyzing] = useState(false);
   const [uploadingGerber, setUploadingGerber] = useState(false);
+  /** Keeps upload UI visible while parse/upload run (avoids flashing back to empty dropzone). */
+  const [pendingGerber, setPendingGerber] = useState<{ name: string; size: number } | null>(null);
   const [uploadingBom, setUploadingBom] = useState(false);
+  const [bomMatching, setBomMatching] = useState(false);
+  const [bomLcscLines, setBomLcscLines] = useState<BomLcscLine[]>([]);
+  const [bomLcscHint, setBomLcscHint] = useState<string>("");
+  const [bomLcscWarnings, setBomLcscWarnings] = useState<string[]>([]);
+  const [lcscConfigured, setLcscConfigured] = useState(false);
   const [uploadingCpl, setUploadingCpl] = useState(false);
   const [uploadingProjectDocs, setUploadingProjectDocs] = useState(false);
+  const [bomRows, setBomRows] = useState<BomRow[]>([]);
+  const [cplRows, setCplRows] = useState<CplRow[]>([]);
+  const [cplParseWarnings, setCplParseWarnings] = useState<string[]>([]);
+  const [showCplOnViewer, setShowCplOnViewer] = useState(true);
+
+  const pricingQuery = useQuery({
+    queryKey: ["pcb-pricing-rates"],
+    queryFn: () => getPcbPricingRates(),
+    staleTime: 60_000,
+  });
+  const pricingRates = pricingQuery.data?.rates ?? DEFAULT_PCB_PRICING;
 
   const gerberInputRef = useRef<HTMLInputElement>(null);
+  const gerberFromAuto = Boolean(gerberAnalysis);
+
+  const layerOptions = useMemo(() => {
+    const opts = [1, 2, 4, 6];
+    if (gerberAnalysis?.layerCount === 8 && !opts.includes(8)) return [...opts, 8];
+    return opts;
+  }, [gerberAnalysis?.layerCount]);
+
+  const gerberHasContent = Boolean(gerberFile || gerberAnalysis || pendingGerber);
+
+  function normalizeGerberAnalysis(input: GerberAnalysis): GerberAnalysis {
+    return {
+      ...input,
+      layerPreviews: input.layerPreviews ?? [],
+      drillHoleCount: input.drillHoleCount ?? 0,
+      drillToolCount: input.drillToolCount ?? 0,
+      boardShape: input.boardShape ?? "unknown",
+      warnings: input.warnings ?? [],
+      outlineConfidence: input.outlineConfidence ?? "missing",
+    };
+  }
   const bomInputRef = useRef<HTMLInputElement>(null);
   const cplInputRef = useRef<HTMLInputElement>(null);
   const projectDocsInputRef = useRef<HTMLInputElement>(null);
@@ -235,6 +310,7 @@ export function PcbInstantCalculator({
   // Dedicated Form State for Equipment Supply
   const [equipmentType, setEquipmentType] = useState("SMT Soldering & Rework Station");
   const [equipmentBrand, setEquipmentBrand] = useState("UNI-T / Quick / Siglent");
+  const [equipmentQuantity, setEquipmentQuantity] = useState("");
   const [equipmentNotes, setEquipmentNotes] = useState("");
 
   // Quick Quote Submit Modal
@@ -248,110 +324,250 @@ export function PcbInstantCalculator({
   const [orderDone, setOrderDone] = useState(false);
 
   // ------------------ DYNAMIC PRICING ENGINE ------------------
-  const { pcbCostPkr, assemblyCostPkr, stencilCostPkr, totalPkr, weightKg } = useMemo(() => {
-    // 1. PCB Base Fabrication
-    const areaSqM = ((length || 100) * (width || 100)) / 1_000_000;
-    const totalArea = areaSqM * quantity;
+  const { pcbCostPkr, assemblyCostPkr, stencilCostPkr, shippingPkr, totalPkr, weightKg } =
+    useMemo(() => {
+      const quote = calculatePcbQuote(
+        {
+          lengthMm: length,
+          widthMm: width,
+          quantity,
+          layers,
+          thickness,
+          solderMask,
+          baseMaterial,
+          materialType,
+          surfaceFinish,
+          copperWeight,
+          castellatedHoles,
+          goldFingers,
+          electricalTest,
+          expressDelivery,
+          assemblyEnabled,
+          assemblySide,
+          pcbaType,
+          pcbaQty,
+          stencilEnabled,
+          stencilType,
+          stencilSide,
+          stencilQty,
+        },
+        pricingRates,
+      );
+      const componentTotalPkr =
+        lcscConfigured && bomLcscLines.length
+          ? Math.round(
+              bomLcscLines.reduce(
+                (s, l) =>
+                  s +
+                  l.totalUsd *
+                    (1 + pricingRates.componentProcurementMargin) *
+                    pricingRates.usdToPkr,
+                0,
+              ),
+            )
+          : 0;
+      return {
+        ...quote,
+        totalPkr: quote.totalPkr + componentTotalPkr,
+      };
+    }, [
+      length,
+      width,
+      layers,
+      quantity,
+      thickness,
+      solderMask,
+      baseMaterial,
+      materialType,
+      surfaceFinish,
+      copperWeight,
+      castellatedHoles,
+      goldFingers,
+      electricalTest,
+      expressDelivery,
+      assemblyEnabled,
+      pcbaType,
+      assemblySide,
+      pcbaQty,
+      stencilEnabled,
+      stencilType,
+      stencilSide,
+      stencilQty,
+      pricingRates,
+      lcscConfigured,
+      bomLcscLines,
+    ]);
 
-    let baseTooling = 1800;
-    if (layers === 1) baseTooling = 1400;
-    else if (layers === 2) baseTooling = 1900;
-    else if (layers === 4) baseTooling = 4600;
-    else if (layers >= 6) baseTooling = 9800;
+  const bomCplValidation = useMemo(() => {
+    if (!assemblyEnabled || !bomRows.length || !cplRows.length) return null;
+    return validateBomAgainstCpl(bomRows, cplRows, { lengthMm: length, widthMm: width });
+  }, [assemblyEnabled, bomRows, cplRows, length, width]);
 
-    let layerRatePerSqM = 12000;
-    if (layers === 1) layerRatePerSqM = 9000;
-    else if (layers === 2) layerRatePerSqM = 12500;
-    else if (layers === 4) layerRatePerSqM = 26000;
-    else if (layers >= 6) layerRatePerSqM = 48000;
+  const cplPlacementMarkers = useMemo(
+    () =>
+      cplRows.map((r) => ({
+        designator: r.designator,
+        xMm: r.xMm,
+        yMm: r.yMm,
+        rotation: r.rotation,
+        side: r.side,
+      })),
+    [cplRows],
+  );
 
-    let pcbFab = baseTooling + totalArea * layerRatePerSqM;
+  const wizardMode = assemblyEnabled ? "pcba" : ("fab" as const);
+  const wizardStep = computePcbWizardStep({
+    mode: wizardMode,
+    hasGerber: gerberHasContent,
+    hasAnalysis: Boolean(gerberAnalysis),
+    hasBom: Boolean(bomFile) && bomRows.length > 0,
+    hasCpl: Boolean(cplFile) && cplRows.length > 0,
+    submitted: orderDone,
+  });
 
-    // Finish adder
-    if (surfaceFinish.includes("LeadFree")) pcbFab += 450;
-    if (surfaceFinish.includes("ENIG")) pcbFab += Math.max(1200, totalArea * 4000);
+  useEffect(() => {
+    if (!gerberAnalysis || wizardStep < 1) return;
+    const id = requestAnimationFrame(() => {
+      document
+        .getElementById("pcb-gerber-preview")
+        ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [gerberAnalysis, wizardStep]);
 
-    // Copper weight
-    if (copperWeight === "2 oz") pcbFab *= 1.25;
-    if (copperWeight === "2.5 oz" || copperWeight === "3.5 oz") pcbFab *= 1.5;
-
-    // Castellated holes
-    if (castellatedHoles === "Yes") pcbFab += 1200;
-
-    // Minimum charge threshold
-    const finalPcbCost = Math.round(Math.max(2400, pcbFab));
-
-    // 2. PCB Assembly Cost
-    let assemblyCost = 0;
-    if (assemblyEnabled) {
-      const pcbaSetup = pcbaType === "Economic" ? 3500 : 5500;
-      const sideMultiplier = assemblySide === "Both sides" ? 1.7 : 1.0;
-      const componentEstimateCost = pcbaQty * 400; // estimated placement & basic SMD passives
-      assemblyCost = Math.round(pcbaSetup * sideMultiplier + componentEstimateCost);
+  const matchBomAgainstLcsc = async (file: File) => {
+    setBomMatching(true);
+    setBomLcscLines([]);
+    setBomLcscWarnings([]);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/lcsc-match", { method: "POST", body: fd });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        lines?: BomLcscLine[];
+        hint?: string;
+        warnings?: string[];
+        lcscConfigured?: boolean;
+        error?: string;
+      };
+      if (!res.ok || !data.ok) throw new Error(data.error || "BOM match failed");
+      setBomLcscLines(data.lines ?? []);
+      setBomLcscHint(data.hint ?? "");
+      setBomLcscWarnings(data.warnings ?? []);
+      setLcscConfigured(Boolean(data.lcscConfigured));
+      if (!data.lcscConfigured) {
+        toast.info("BOM parsed — LCSC live prices after API approval.");
+      } else {
+        toast.success("BOM matched against LCSC");
+      }
+    } catch (err) {
+      toast.warning(err instanceof Error ? err.message : "Could not match BOM with LCSC");
+    } finally {
+      setBomMatching(false);
     }
-
-    // 3. Stencil Cost
-    let stencilCost = 0;
-    if (stencilEnabled) {
-      stencilCost = stencilType === "Framework" ? 4800 : 2200;
-      if (stencilSide.includes("Both") || stencilSide.includes("Top & Bottom")) stencilCost *= 1.6;
-      stencilCost *= stencilQty || 1;
-    }
-
-    // Board Weight (standard 1.6mm FR4 ~3.8kg per sq meter)
-    const boardWeight = Math.max(0.15, Math.round(totalArea * 3.8 * 10) / 10);
-
-    return {
-      pcbCostPkr: finalPcbCost,
-      assemblyCostPkr: assemblyCost,
-      stencilCostPkr: Math.round(stencilCost),
-      totalPkr: finalPcbCost + assemblyCost + Math.round(stencilCost),
-      weightKg: boardWeight,
-    };
-  }, [
-    length,
-    width,
-    layers,
-    quantity,
-    surfaceFinish,
-    copperWeight,
-    castellatedHoles,
-    assemblyEnabled,
-    pcbaType,
-    assemblySide,
-    pcbaQty,
-    stencilEnabled,
-    stencilType,
-    stencilSide,
-    stencilQty,
-  ]);
+  };
 
   // File Upload Handlers
-  const handleFileUpload = async (
-    file: File,
-    type: "gerber" | "bom" | "cpl" | "project_docs",
-  ) => {
+  const handleFileUpload = async (file: File, type: "gerber" | "bom" | "cpl" | "project_docs") => {
     if (!file) return;
     if (file.size > 50 * 1024 * 1024) {
       toast.error("File must be 50MB or smaller");
       return;
     }
 
-    if (type === "gerber") setUploadingGerber(true);
-    if (type === "bom") setUploadingBom(true);
-    if (type === "cpl") setUploadingCpl(true);
+    if (type === "gerber") {
+      setGerberFile(null);
+      setGerberAnalysis(null);
+      setPendingGerber({ name: file.name, size: file.size });
+      setGerberAnalyzing(true);
+    }
+    if (type === "bom") {
+      setUploadingBom(true);
+      setBomFile(null);
+      setBomLcscLines([]);
+      setBomRows([]);
+    }
+    if (type === "cpl") {
+      setUploadingCpl(true);
+      setCplRows([]);
+      setCplParseWarnings([]);
+    }
     if (type === "project_docs") setUploadingProjectDocs(true);
 
+    let gerberParsed = false;
     try {
+      if (type === "gerber") {
+        const zipOk = await isZipArchive(file);
+        if (!zipOk) {
+          toast.error(
+            "Gerber auto-detect requires a .zip file. Re-export from KiCad/EasyEDA as ZIP (not RAR).",
+          );
+          setGerberAnalyzing(false);
+          setPendingGerber(null);
+          return;
+        }
+        try {
+          let analysis: GerberAnalysis | null = null;
+          const analyzeFd = new FormData();
+          analyzeFd.append("file", file);
+          try {
+            const apiRes = await fetch("/api/gerber-analyze", { method: "POST", body: analyzeFd });
+            const apiData = (await apiRes.json()) as {
+              ok?: boolean;
+              analysis?: GerberAnalysis;
+              error?: string;
+            };
+            if (apiRes.ok && apiData.ok && apiData.analysis) {
+              analysis = normalizeGerberAnalysis(apiData.analysis);
+            }
+          } catch {
+            // fall back to in-browser analyze (offline / API blocked)
+          }
+          if (!analysis) {
+            analysis = normalizeGerberAnalysis(await analyzeGerberZip(file));
+          }
+          setGerberAnalysis(analysis);
+          setLayers(analysis.layerCount);
+          setWidth(analysis.widthMm);
+          setLength(analysis.lengthMm);
+          setLayersMismatchAck(false);
+          gerberParsed = true;
+          toast.success("Gerber analyzed — layers and size filled automatically");
+        } catch (parseErr) {
+          const msg = parseErr instanceof Error ? parseErr.message : "Could not read Gerber ZIP";
+          toast.warning(`${msg} You can still set layers and size manually.`);
+        } finally {
+          setGerberAnalyzing(false);
+        }
+      }
+
+      if (type === "gerber") {
+        setUploadingGerber(true);
+      }
+
       const formData = new FormData();
       formData.append("file", file);
+      formData.append("upload_type", type);
+      formData.append("service", activeTab);
 
       const res = await fetch("/api/pcb-upload", {
         method: "POST",
         body: formData,
       });
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
+      const raw = await res.text();
+      let data: { ok?: boolean; url?: string; error?: string };
+      try {
+        data = JSON.parse(raw);
+      } catch {
+        // Server/edge returned an HTML error page instead of JSON.
+        throw new Error(
+          res.status === 413
+            ? "File is too large for online upload — please email it to us after submitting."
+            : `Upload server is busy (HTTP ${res.status}). Your quote still works — attach the file by email or WhatsApp.`,
+        );
+      }
+      if (!res.ok || !data.ok || !data.url) {
         throw new Error(data.error || "Upload failed");
       }
 
@@ -359,21 +575,63 @@ export function PcbInstantCalculator({
 
       if (type === "gerber") {
         setGerberFile(fileData);
-        toast.success(`Gerber uploaded: ${file.name}`);
+        setPendingGerber(null);
+        if (!gerberParsed) {
+          toast.success(`Gerber uploaded: ${file.name}`);
+        }
       } else if (type === "bom") {
         setBomFile(fileData);
-        toast.success(`BOM uploaded: ${file.name}`);
+        if (/\.(csv|xlsx|xls)$/i.test(file.name)) {
+          try {
+            const parsed = await parseBomBytes(await file.arrayBuffer(), file.name);
+            setBomRows(parsed.rows);
+            if (parsed.warnings.length) toast.warning(parsed.warnings[0]);
+          } catch {
+            setBomRows([]);
+            toast.warning("BOM uploaded, but its contents could not be parsed.");
+          }
+          void matchBomAgainstLcsc(file);
+        } else {
+          toast.success(`BOM uploaded: ${file.name}`);
+        }
       } else if (type === "cpl") {
         setCplFile(fileData);
-        toast.success(`CPL uploaded: ${file.name}`);
+        if (/\.(csv|xlsx|xls|txt)$/i.test(file.name)) {
+          try {
+            const parsed = await parseCplBytes(await file.arrayBuffer(), file.name);
+            setCplRows(parsed.rows);
+            setCplParseWarnings(parsed.warnings);
+            if (parsed.warnings.length) toast.warning(parsed.warnings[0]);
+            else if (parsed.rows.length)
+              toast.success(`CPL parsed — ${parsed.rows.length} placements`);
+          } catch (err) {
+            toast.warning(err instanceof Error ? err.message : "Could not parse CPL");
+          }
+        } else {
+          toast.success(`CPL uploaded: ${file.name}`);
+        }
       } else if (type === "project_docs") {
         setProjectDocsFile(fileData);
         toast.success(`File uploaded: ${file.name}`);
       }
     } catch (err: any) {
-      toast.error(err.message || "Upload failed. Try again.");
+      const message = err?.message || "Upload failed. Try again.";
+      if (type === "gerber") {
+        if (gerberParsed) {
+          toast.warning(`Gerber details loaded, but cloud save failed: ${message}`);
+          setPendingGerber(null);
+        } else {
+          toast.error(message);
+          setPendingGerber(null);
+        }
+      } else {
+        toast.error(message);
+      }
     } finally {
-      if (type === "gerber") setUploadingGerber(false);
+      if (type === "gerber") {
+        setUploadingGerber(false);
+        setGerberAnalyzing(false);
+      }
       if (type === "bom") setUploadingBom(false);
       if (type === "cpl") setUploadingCpl(false);
       if (type === "project_docs") setUploadingProjectDocs(false);
@@ -381,14 +639,19 @@ export function PcbInstantCalculator({
   };
 
   // Sample File Generators
+  const downloadSampleGerber = () => {
+    const link = document.createElement("a");
+    link.href = PCB_SAMPLE_PATHS.gerber2L;
+    link.setAttribute("download", "SmartZone_Demo_2L_50x80mm_Gerber.zip");
+    link.rel = "noopener";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    toast.info("Sample Gerber ZIP downloaded (2L, 50×80 mm)");
+  };
+
   const downloadSampleBom = () => {
-    const csvContent =
-      "Designator,Qty,Manufacturer Part Number,Footprint,Description\n" +
-      "R1,1,RC0805JR-0710KL,0805,10k Resistor 5%\n" +
-      "C1,1,CL21B104KBCNNNC,0805,100nF Ceramic Cap 50V\n" +
-      "U1,1,ESP32-WROOM-32E,SMD-38,Wi-Fi & Bluetooth MCU\n" +
-      "D1,1,1N4148W,SOD-123,Fast Switching Diode\n";
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const blob = new Blob([SAMPLE_BOM_CSV], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -400,13 +663,7 @@ export function PcbInstantCalculator({
   };
 
   const downloadSampleCpl = () => {
-    const csvContent =
-      "Designator,Mid X,Mid Y,Rotation,Layer\n" +
-      "R1,12.50,25.40,0,Top\n" +
-      "C1,15.20,25.40,90,Top\n" +
-      "U1,30.00,45.00,0,Top\n" +
-      "D1,18.00,12.50,180,Top\n";
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const blob = new Blob([SAMPLE_CPL_CSV], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -511,6 +768,7 @@ export function PcbInstantCalculator({
       text = `Hello SmartZone! I need equipment / test lab tool quotation:\n\n`;
       text += `- Equipment: ${equipmentType}\n`;
       text += `- Brand Preference: ${equipmentBrand}\n`;
+      text += `- Quantity / Units: ${equipmentQuantity.trim() || "Not specified"}\n`;
       if (equipmentNotes) text += `- Notes: ${equipmentNotes}\n`;
     }
 
@@ -567,8 +825,21 @@ export function PcbInstantCalculator({
           `Equipment Supply Request:\n` +
           `- Type: ${equipmentType}\n` +
           `- Brand: ${equipmentBrand}\n` +
+          `- Quantity / Units: ${equipmentQuantity.trim() || "Not specified"}\n` +
           `- Notes: ${equipmentNotes || clientNotes}`;
       }
+
+      const serviceFiles =
+        activeTab === "fabrication"
+          ? [gerberFile, ...(assemblyEnabled ? [bomFile, cplFile] : [])]
+          : activeTab === "project_design"
+            ? [projectDocsFile]
+            : activeTab === "component_sourcing"
+              ? [bomFile]
+              : [];
+      const attachments = serviceFiles
+        .filter((f): f is { name: string; url: string; size: number } => Boolean(f?.url))
+        .map((f) => ({ name: f.name, url: f.url, size: f.size }));
 
       const res = await fetch("/api/inbox", {
         method: "POST",
@@ -578,12 +849,19 @@ export function PcbInstantCalculator({
           email: clientEmail,
           phone: clientPhone,
           service: serviceTitle,
-          quantity: activeTab === "fabrication" ? `${quantity} pcs (${length}x${width}mm)` : sourcingQuantity || "Order",
-          budget: activeTab === "fabrication" ? `Rs. ${totalPkr.toLocaleString()}` : "Quotation Required",
+          quantity:
+            activeTab === "fabrication"
+              ? `${quantity} pcs (${length}x${width}mm)`
+              : activeTab === "component_sourcing"
+                ? sourcingQuantity.trim()
+                : activeTab === "equipment_supply"
+                  ? equipmentQuantity.trim()
+                  : undefined,
+          budget:
+            activeTab === "fabrication" ? `Rs. ${totalPkr.toLocaleString()}` : "Quotation Required",
           message: summaryMessage,
           city: clientCity,
-          attachment_url: gerberFile?.url || bomFile?.url || cplFile?.url || projectDocsFile?.url || undefined,
-          attachment_name: gerberFile?.name || bomFile?.name || cplFile?.name || projectDocsFile?.name || undefined,
+          attachments,
         }),
       });
 
@@ -608,24 +886,26 @@ export function PcbInstantCalculator({
       <div id="open-quote-panel" className="scroll-mt-24">
         {/* VIEW 1: COMPLETE PROJECT DESIGN QUOTE */}
         {activeTab === "project_design" && (
-          <div className="rounded-3xl border-2 border-purple-300 bg-white p-6 sm:p-8 shadow-md mb-6 animate-in fade-in-50 duration-300">
-            <div className="border-b border-slate-100 pb-4 mb-6 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="text-xl font-bold text-slate-900 sm:text-2xl flex items-center gap-2">
-                  <CircuitBoard className="h-6 w-6 text-purple-600" />
-                  Complete Project Design Quote
-                </h2>
-                <p className="text-xs text-slate-500 mt-1">
-                  Turnkey engineering from concept to schematic, layout, firmware, and prototypes.
-                </p>
+          <div className={cn(shellClass, !compactForm && "border-purple-300")}>
+            {showInnerHeader ? (
+              <div className="border-b border-slate-100 pb-4 mb-6 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900 sm:text-2xl flex items-center gap-2">
+                    <CircuitBoard className="h-6 w-6 text-purple-600" />
+                    Complete Project Design Quote
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Turnkey engineering from concept to schematic, layout, firmware, and prototypes.
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1 rounded-full bg-purple-100 px-3 py-1 text-xs font-semibold text-purple-700">
+                  <Sparkles className="h-3.5 w-3.5" /> Hardware R&D Consultation
+                </span>
               </div>
-              <span className="inline-flex items-center gap-1 rounded-full bg-purple-100 px-3 py-1 text-xs font-semibold text-purple-700">
-                <Sparkles className="h-3.5 w-3.5" /> Hardware R&D Consultation
-              </span>
-            </div>
+            ) : null}
 
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-              <div className="space-y-4 lg:col-span-8">
+            <div className="grid grid-cols-1 gap-6">
+              <div className="space-y-4">
                 <div>
                   <Label className="text-xs font-medium text-slate-700">Project Scope Needed</Label>
                   <div className="mt-2 flex flex-wrap gap-2">
@@ -649,7 +929,9 @@ export function PcbInstantCalculator({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <Label className="text-xs font-medium text-slate-700">Target MCU / Controller</Label>
+                    <Label className="text-xs font-medium text-slate-700">
+                      Target MCU / Controller
+                    </Label>
                     <Input
                       value={mcuPreference}
                       onChange={(e) => setMcuPreference(e.target.value)}
@@ -658,7 +940,9 @@ export function PcbInstantCalculator({
                     />
                   </div>
                   <div>
-                    <Label className="text-xs font-medium text-slate-700">Enclosure / Board Dimensions</Label>
+                    <Label className="text-xs font-medium text-slate-700">
+                      Enclosure / Board Dimensions
+                    </Label>
                     <Input
                       value={targetDimensions}
                       onChange={(e) => setTargetDimensions(e.target.value)}
@@ -669,7 +953,9 @@ export function PcbInstantCalculator({
                 </div>
 
                 <div>
-                  <Label className="text-xs font-medium text-slate-700">Functional Description & Requirements *</Label>
+                  <Label className="text-xs font-medium text-slate-700">
+                    Functional Description & Requirements *
+                  </Label>
                   <textarea
                     rows={4}
                     value={projectNotes}
@@ -681,7 +967,9 @@ export function PcbInstantCalculator({
 
                 {/* Upload Specs / Sketch */}
                 <div>
-                  <Label className="text-xs font-medium text-slate-700">Upload Block Diagram / Sketch / Requirement PDF</Label>
+                  <Label className="text-xs font-medium text-slate-700">
+                    Upload Block Diagram / Sketch / Requirement PDF
+                  </Label>
                   <div
                     onClick={() => projectDocsInputRef.current?.click()}
                     className="mt-1 cursor-pointer rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/60 p-4 text-center hover:border-purple-600 hover:bg-purple-50/20 transition"
@@ -692,7 +980,8 @@ export function PcbInstantCalculator({
                       accept=".pdf,.zip,.rar,.png,.jpg,.jpeg"
                       className="hidden"
                       onChange={(e) => {
-                        if (e.target.files?.[0]) handleFileUpload(e.target.files[0], "project_docs");
+                        if (e.target.files?.[0])
+                          handleFileUpload(e.target.files[0], "project_docs");
                       }}
                     />
                     {uploadingProjectDocs ? (
@@ -717,49 +1006,18 @@ export function PcbInstantCalculator({
                     ) : (
                       <div className="text-xs text-slate-500">
                         <Upload className="mx-auto h-5 w-5 text-purple-600 mb-1" />
-                        Click to upload specification, block diagram or circuit sketch (PDF, ZIP, PNG max 50MB)
+                        Click to upload specification, block diagram or circuit sketch (PDF, ZIP,
+                        PNG max 50MB)
                       </div>
                     )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Right Summary */}
-              <div className="space-y-4 lg:col-span-4">
-                <div className="rounded-2xl border border-purple-100 bg-purple-50/50 p-5 text-xs text-purple-950 space-y-3">
-                  <div className="font-bold text-sm text-purple-900">Engineering Deliverables:</div>
-                  <div className="flex items-start gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-purple-600 shrink-0 mt-0.5" />
-                    <span>Complete Altium / KiCAD schematic & source files</span>
-                  </div>
-                  <div className="flex items-start gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-purple-600 shrink-0 mt-0.5" />
-                    <span>Manufacturing Gerber, Drill, BOM & CPL files</span>
-                  </div>
-                  <div className="flex items-start gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-purple-600 shrink-0 mt-0.5" />
-                    <span>Pre-compliance DFM & signal integrity review</span>
-                  </div>
-                  <div className="flex items-start gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-purple-600 shrink-0 mt-0.5" />
-                    <span>Physical Prototype Assembly & Testing in Islamabad Lab</span>
                   </div>
                 </div>
 
                 <Button
                   onClick={() => setShowOrderModal(true)}
-                  className="w-full h-11 bg-purple-700 hover:bg-purple-800 text-white font-bold rounded-xl text-sm shadow-md"
+                  className="w-full h-11 bg-[#0052B4] hover:bg-[#004192] text-white font-bold rounded-xl text-sm shadow-sm"
                 >
-                  <Sparkles className="mr-1.5 h-4 w-4" />
-                  Request Project Quote
-                </Button>
-
-                <Button
-                  onClick={handleWhatsAppInquiry}
-                  className="w-full h-10 bg-[#25D366] hover:bg-[#20BD5A] text-white font-bold rounded-xl text-xs"
-                >
-                  <MessageCircle className="h-4 w-4 fill-current mr-1.5" />
-                  Discuss with Lead Hardware Engineer
+                  Submit quote request
                 </Button>
               </div>
             </div>
@@ -768,82 +1026,119 @@ export function PcbInstantCalculator({
 
         {/* VIEW 2: ONLINE PCB QUOTE (Screenshots 2 to 7) */}
         {activeTab === "fabrication" && (
-          <div id="online-quote" className="rounded-3xl border-2 border-[#0052B4]/40 bg-white p-6 sm:p-8 shadow-md mb-6 animate-in fade-in-50 duration-300">
+          <div
+            id="pcb-quote-calculator"
+            className={cn(shellClass, !compactForm && "border-[#0052B4]/40")}
+          >
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-              {/* LEFT 8 COLUMNS: ALL CONFIGURATION OPTIONS */}
-              <div className="space-y-4 lg:col-span-8">
-                {/* 1. GERBER FILE DROP ZONE (Screenshot 2) */}
-                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-                  {!hideTopCards && (
-                    <div className="flex items-center justify-between mb-4">
+              {/* MAIN: GERBER + PREVIEW on top, FAB / PCBA OPTIONS below (one wide column) */}
+              <div className="min-w-0 space-y-4 lg:col-span-8">
+                {/* GERBER + 2D/3D PREVIEW */}
+                <div className="space-y-4">
+                  <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+                    <PcbOrderWizard mode={wizardMode} activeIndex={wizardStep} />
+                    <div className="flex items-center justify-between gap-3 mb-4">
                       <h2 className="text-xl font-bold text-slate-900 sm:text-2xl flex items-center gap-2">
                         <Cpu className="h-6 w-6 text-[#0052B4]" />
                         Online PCB Quote
                       </h2>
-                      <span className="text-[11px] font-semibold text-[#0052B4] bg-blue-50 px-2.5 py-0.5 rounded-full">
-                        Instant Online Pricing
-                      </span>
+                      <div className="flex items-center gap-2">
+                        {!hideTopCards ? (
+                          <span className="text-[11px] font-semibold text-[#0052B4] bg-blue-50 px-2.5 py-0.5 rounded-full">
+                            Instant Online Pricing
+                          </span>
+                        ) : null}
+                        {gerberHasContent ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="h-8 text-xs"
+                            onClick={() => gerberInputRef.current?.click()}
+                          >
+                            Re-Upload
+                          </Button>
+                        ) : null}
+                      </div>
                     </div>
-                  )}
 
-                  <div
-                    onClick={() => gerberInputRef.current?.click()}
-                    onDragOver={(e) => e.preventDefault()}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      if (e.dataTransfer.files?.[0]) {
-                        handleFileUpload(e.dataTransfer.files[0], "gerber");
-                      }
-                    }}
-                    className={cn(
-                      "cursor-pointer rounded-xl border-2 border-dashed p-6 text-center transition-all",
-                      gerberFile
-                        ? "border-emerald-400 bg-emerald-50/40"
-                        : "border-slate-300 bg-slate-50/60 hover:border-[#0052B4] hover:bg-blue-50/20",
-                    )}
-                  >
                     <input
                       ref={gerberInputRef}
                       type="file"
-                      accept=".zip,.rar"
+                      accept=".zip,application/zip,application/x-zip-compressed"
                       className="hidden"
                       onChange={(e) => {
-                        if (e.target.files?.[0]) handleFileUpload(e.target.files[0], "gerber");
+                        const picked = e.target.files?.[0];
+                        if (picked) handleFileUpload(picked, "gerber");
+                        e.target.value = "";
                       }}
                     />
 
-                    {uploadingGerber ? (
-                      <div className="flex flex-col items-center justify-center py-2">
+                    {(gerberAnalyzing || uploadingGerber) && !gerberAnalysis && !gerberFile ? (
+                      <div
+                        id="gerber-upload-result"
+                        className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#0052B4]/40 bg-blue-50/30 p-8"
+                      >
                         <Loader2 className="h-8 w-8 animate-spin text-[#0052B4]" />
-                        <p className="mt-2 text-xs font-semibold text-slate-700">Uploading Gerber .ZIP...</p>
+                        <p className="mt-2 text-xs font-semibold text-slate-700">
+                          {pendingGerber?.name
+                            ? `Reading ${pendingGerber.name}…`
+                            : "Reading your Gerber package…"}
+                        </p>
+                        <p className="mt-1 text-[10px] text-slate-500">
+                          Detecting layers, size &amp; board preview
+                        </p>
                       </div>
-                    ) : gerberFile ? (
-                      <div className="flex items-center justify-between px-2">
-                        <div className="flex items-center gap-3 text-left">
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700">
-                            <FileArchive className="h-5 w-5" />
-                          </div>
-                          <div>
-                            <div className="text-xs font-bold text-slate-800">{gerberFile.name}</div>
-                            <div className="text-[11px] text-slate-500">
-                              {(gerberFile.size / 1024 / 1024).toFixed(2)} MB ? Ready for DFM Check
-                            </div>
-                          </div>
-                        </div>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setGerberFile(null);
-                          }}
-                          className="h-8 text-xs text-rose-600 hover:bg-rose-50 hover:text-rose-700"
-                        >
-                          <X className="h-4 w-4 mr-1" /> Remove
-                        </Button>
+                    ) : gerberHasContent ? (
+                      <div id="gerber-upload-result" className="space-y-3">
+                        {gerberAnalysis &&
+                        (gerberAnalysis.topSvg ||
+                          gerberAnalysis.bottomSvg ||
+                          gerberAnalysis.layerPreviews?.length) ? (
+                          <GerberInteractiveViewer
+                            analysis={gerberAnalysis}
+                            placements={cplPlacementMarkers}
+                            showPlacements={showCplOnViewer && assemblyEnabled}
+                          />
+                        ) : null}
+                        {gerberAnalysis ? (
+                          <GerberAnalysisCard
+                            analysis={gerberAnalysis}
+                            uploading={uploadingGerber}
+                            variant={gerberAnalysis.warnings?.length ? "detailed" : "caption"}
+                          />
+                        ) : (gerberFile ?? pendingGerber) ? (
+                          <p className="text-center text-xs text-slate-600">
+                            {(gerberFile ?? pendingGerber)!.name}
+                            {gerberFile ? " — set size & layers below if needed." : " — analyzing…"}
+                          </p>
+                        ) : null}
+                        {gerberAnalysis && !gerberAnalysis.topSvg && !gerberAnalysis.bottomSvg ? (
+                          <p className="text-center text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                            Preview unavailable — size and layers still applied when detected.
+                            Include .GTL / .GBL / .GKO in your ZIP.
+                          </p>
+                        ) : null}
+                        {gerberAnalysis ? (
+                          <Gerber3dPreview
+                            analysis={gerberAnalysis}
+                            thicknessLabel={thickness}
+                            className="mt-3"
+                          />
+                        ) : null}
                       </div>
                     ) : (
-                      <div>
+                      <div
+                        onClick={() => gerberInputRef.current?.click()}
+                        onDragOver={(e) => e.preventDefault()}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          if (e.dataTransfer.files?.[0]) {
+                            handleFileUpload(e.dataTransfer.files[0], "gerber");
+                          }
+                        }}
+                        className="cursor-pointer rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/60 p-6 text-center transition-all hover:border-[#0052B4] hover:bg-blue-50/20"
+                      >
                         <Button
                           type="button"
                           className="bg-[#0052B4] hover:bg-[#004192] text-white font-semibold rounded-lg text-sm px-5 py-2.5 inline-flex items-center gap-2 shadow-xs"
@@ -852,906 +1147,1125 @@ export function PcbInstantCalculator({
                           Add Gerber file
                         </Button>
                         <p className="mt-3 text-xs text-slate-500">
-                          Drop your Gerber <span className="font-semibold text-slate-700">.zip</span> here · max 30 MB · board size and layers are detected automatically
+                          Drop your Gerber{" "}
+                          <span className="font-semibold text-slate-700">.zip</span> only · max 50
+                          MB · we unzip & detect layers, size & preview automatically
+                        </p>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            downloadSampleGerber();
+                          }}
+                          className="mt-2 inline-flex items-center gap-1 text-[11px] text-[#0052B4] hover:underline underline-offset-2"
+                        >
+                          <Download className="h-3 w-3" />
+                          Download demo Gerber (2L, 50×80 mm)
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* FAB / PCBA OPTIONS */}
+                <div className="space-y-4">
+                  <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+                    {/* BASE PARAMETERS */}
+                    <div className="space-y-4">
+                      {/* Base Material */}
+                      <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
+                        <div className="shrink-0 sm:w-40 text-sm font-medium text-slate-700 flex items-center">
+                          Base Material{" "}
+                          <InfoIcon text="FR-4 is standard glass-reinforced epoxy. Aluminum is ideal for high-power LED/drivers." />
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          <SelectButton
+                            selected={baseMaterial === "FR-4"}
+                            onClick={() => setBaseMaterial("FR-4")}
+                            className="gap-2 px-4"
+                          >
+                            <CircuitBoard className="h-3.5 w-3.5 text-emerald-600" />
+                            FR-4
+                          </SelectButton>
+                          <SelectButton
+                            selected={baseMaterial === "Aluminum"}
+                            onClick={() => setBaseMaterial("Aluminum")}
+                            className="gap-2 px-4"
+                          >
+                            <Grid className="h-3.5 w-3.5 text-slate-500" />
+                            Aluminum
+                          </SelectButton>
+                        </div>
+                      </div>
+
+                      {/* Layers */}
+                      <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
+                        <div className="shrink-0 sm:w-40 text-sm font-medium text-slate-700 flex items-center">
+                          Layers{" "}
+                          {gerberFromAuto ? (
+                            <span className="ml-1 text-[9px] font-bold uppercase text-emerald-600">
+                              from Gerber
+                            </span>
+                          ) : null}{" "}
+                          <InfoIcon text="Number of copper routing layers in your PCB." />
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {layerOptions.map((l) => (
+                            <SelectButton
+                              key={l}
+                              selected={layers === l}
+                              onClick={() => {
+                                setLayers(l);
+                                if (gerberAnalysis && l !== gerberAnalysis.layerCount)
+                                  setLayersMismatchAck(false);
+                              }}
+                              className="w-12 h-8"
+                            >
+                              {l}
+                            </SelectButton>
+                          ))}
+                        </div>
+                      </div>
+
+                      {gerberAnalysis && layers !== gerberAnalysis.layerCount ? (
+                        <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
+                          You changed from auto-detected{" "}
+                          <strong>{gerberAnalysis.layerCount}</strong> layers. Confirm this matches
+                          your Gerber before ordering.
+                          {!layersMismatchAck ? (
+                            <button
+                              type="button"
+                              className="ml-2 font-semibold text-[#0052B4] underline"
+                              onClick={() => setLayersMismatchAck(true)}
+                            >
+                              I confirm
+                            </button>
+                          ) : (
+                            <span className="ml-2 font-semibold text-emerald-700">Confirmed</span>
+                          )}
+                        </div>
+                      ) : null}
+
+                      {/* Dimensions */}
+                      <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
+                        <div className="shrink-0 sm:w-40 text-sm font-medium text-slate-700 flex items-center">
+                          Dimensions{" "}
+                          {gerberFromAuto ? (
+                            <span className="ml-1 text-[9px] font-bold uppercase text-emerald-600">
+                              from Gerber
+                            </span>
+                          ) : null}{" "}
+                          <InfoIcon text="Board outline length and width in millimeters." />
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Input
+                            type="number"
+                            min={5}
+                            max={1200}
+                            value={width}
+                            onChange={(e) => setWidth(Math.max(5, Number(e.target.value) || 5))}
+                            className={cn(
+                              "h-8 w-24 text-center text-xs",
+                              gerberFromAuto && "border-emerald-300 bg-emerald-50/50",
+                            )}
+                            placeholder="Width"
+                          />
+                          <span className="text-slate-400 text-xs">×</span>
+                          <Input
+                            type="number"
+                            min={5}
+                            max={1200}
+                            value={length}
+                            onChange={(e) => setLength(Math.max(5, Number(e.target.value) || 5))}
+                            className={cn(
+                              "h-8 w-24 text-center text-xs",
+                              gerberFromAuto && "border-emerald-300 bg-emerald-50/50",
+                            )}
+                            placeholder="Length"
+                          />
+                          <span className="text-xs text-slate-500 font-medium ml-1">mm</span>
+                        </div>
+                      </div>
+
+                      {/* PCB Qty */}
+                      <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
+                        <div className="shrink-0 sm:w-40 text-sm font-medium text-slate-700 flex items-center">
+                          PCB Qty <InfoIcon text="Total board quantity to manufacture." />
+                        </div>
+                        <div>
+                          <select
+                            value={quantity}
+                            onChange={(e) => setQuantity(Number(e.target.value))}
+                            className="h-8 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 shadow-2xs focus:border-[#0052B4] focus:outline-hidden"
+                          >
+                            {[5, 10, 15, 20, 25, 30, 50, 75, 100, 150, 200, 250, 500, 1000].map(
+                              (q) => (
+                                <option key={q} value={q}>
+                                  {q} pcs
+                                </option>
+                              ),
+                            )}
+                          </select>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6 border-t border-slate-100 pt-4">
+                        <div className="shrink-0 sm:w-40 text-sm font-medium text-slate-700">
+                          Delivery speed
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          <SelectButton
+                            selected={!expressDelivery}
+                            onClick={() => setExpressDelivery(false)}
+                            className="h-8"
+                          >
+                            Standard (7–10 d)
+                          </SelectButton>
+                          <SelectButton
+                            selected={expressDelivery}
+                            onClick={() => setExpressDelivery(true)}
+                            className="h-8"
+                          >
+                            Express (+PKR)
+                          </SelectButton>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 2. PCB SPECIFICATIONS (ACCORDION) */}
+                  <div className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => setSpecOpen(!specOpen)}
+                      className="w-full flex items-center justify-between p-4 bg-slate-50/70 hover:bg-slate-50 text-left transition"
+                    >
+                      <span className="text-sm font-bold text-slate-800">PCB Specifications</span>
+                      {specOpen ? (
+                        <ChevronUp className="h-4 w-4 text-slate-500" />
+                      ) : (
+                        <ChevronDown className="h-4 w-4 text-slate-500" />
+                      )}
+                    </button>
+
+                    {specOpen && (
+                      <div className="p-5 space-y-4 border-t border-slate-100">
+                        {/* Different Design */}
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
+                          <div className="shrink-0 sm:w-40 text-sm font-medium text-slate-700 flex items-center">
+                            Different Design{" "}
+                            <InfoIcon text="How many individual PCB designs are panelized together." />
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            {[1, 2, 3, 4].map((d) => (
+                              <SelectButton
+                                key={d}
+                                selected={differentDesign === d}
+                                onClick={() => setDifferentDesign(d)}
+                                className="w-10 h-8"
+                              >
+                                {d}
+                              </SelectButton>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Delivery Format */}
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
+                          <div className="shrink-0 sm:w-40 text-sm font-medium text-slate-700 flex items-center">
+                            Delivery Format{" "}
+                            <InfoIcon text="Supplied as single individual cut boards or panelized with v-cuts/tabs." />
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            {["Single PCB", "Panel by Customer", "Panel by SA"].map((fmt) => (
+                              <SelectButton
+                                key={fmt}
+                                selected={deliveryFormat === fmt}
+                                onClick={() => setDeliveryFormat(fmt)}
+                                className="h-8"
+                              >
+                                {fmt}
+                              </SelectButton>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* PCB Thickness */}
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
+                          <div className="shrink-0 sm:w-40 text-sm font-medium text-slate-700 flex items-center">
+                            PCB Thickness{" "}
+                            <InfoIcon text="Total board thickness. Standard is 1.6mm." />
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            {["0.4mm", "0.6mm", "0.8mm", "1.0mm", "1.2mm", "1.6mm", "2.0mm"].map(
+                              (th) => (
+                                <SelectButton
+                                  key={th}
+                                  selected={thickness === th}
+                                  onClick={() => setThickness(th)}
+                                  className="h-8"
+                                >
+                                  {th}
+                                </SelectButton>
+                              ),
+                            )}
+                          </div>
+                        </div>
+
+                        {/* PCB Color (Color circles) */}
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
+                          <div className="shrink-0 sm:w-40 text-sm font-medium text-slate-700 flex items-center">
+                            PCB Color <InfoIcon text="Solder mask protective layer color." />
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            {PCB_COLORS.map((col) => (
+                              <SelectButton
+                                key={col.name}
+                                selected={solderMask === col.name}
+                                onClick={() => setSolderMask(col.name)}
+                                className="gap-2 h-8"
+                              >
+                                <span
+                                  className={cn(
+                                    "h-3 w-3 rounded-full shrink-0",
+                                    col.isWhite ? "border border-slate-300" : "",
+                                  )}
+                                  style={{ backgroundColor: col.hex }}
+                                />
+                                {col.name}
+                              </SelectButton>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Silkscreen */}
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
+                          <div className="shrink-0 sm:w-40 text-sm font-medium text-slate-700 flex items-center">
+                            Silkscreen{" "}
+                            <InfoIcon text="Color for text annotations, logos, and component pin indicators." />
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            {["White", "Black"].map((ss) => (
+                              <SelectButton
+                                key={ss}
+                                selected={silkscreen === ss}
+                                onClick={() => setSilkscreen(ss)}
+                                className="gap-1.5 h-8"
+                              >
+                                <span
+                                  className={cn(
+                                    "h-2.5 w-2.5 rounded-full shrink-0 border",
+                                    ss === "White"
+                                      ? "bg-white border-slate-300"
+                                      : "bg-black border-black",
+                                  )}
+                                />
+                                {ss}
+                              </SelectButton>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Material Type */}
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
+                          <div className="shrink-0 sm:w-40 text-sm font-medium text-slate-700 flex items-center">
+                            Material Type{" "}
+                            <InfoIcon text="Glass transition temperature (Tg). TG140 is standard high quality." />
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            {["FR4 TG140", "FR4 TG150/170"].map((mat) => (
+                              <SelectButton
+                                key={mat}
+                                selected={materialType === mat}
+                                onClick={() => setMaterialType(mat)}
+                                className="h-8"
+                              >
+                                {mat}
+                              </SelectButton>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Surface Finish */}
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
+                          <div className="shrink-0 sm:w-40 text-sm font-medium text-slate-700 flex items-center">
+                            Surface Finish{" "}
+                            <InfoIcon text="Copper pad protection: HASL lead/leadfree, ENIG gold plating, or OSP." />
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            {["OSP", "HASL(with lead)", "LeadFree HASL", "ENIG (Gold plating)"].map(
+                              (fin) => (
+                                <SelectButton
+                                  key={fin}
+                                  selected={surfaceFinish === fin}
+                                  onClick={() => setSurfaceFinish(fin)}
+                                  className="h-8"
+                                >
+                                  {fin}
+                                </SelectButton>
+                              ),
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* 3. HIGH-SPEC OPTIONS (ACCORDION - Screenshot 4) */}
+                  <div className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => setHighSpecOpen(!highSpecOpen)}
+                      className="w-full flex items-center justify-between p-4 bg-slate-50/70 hover:bg-slate-50 text-left transition"
+                    >
+                      <span className="text-sm font-bold text-slate-800">High-spec Options</span>
+                      {highSpecOpen ? (
+                        <ChevronUp className="h-4 w-4 text-slate-500" />
+                      ) : (
+                        <ChevronDown className="h-4 w-4 text-slate-500" />
+                      )}
+                    </button>
+
+                    {highSpecOpen && (
+                      <div className="p-5 space-y-4 border-t border-slate-100">
+                        {/* Outer Copper Weight */}
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
+                          <div className="shrink-0 sm:w-40 text-sm font-medium text-slate-700 flex items-center">
+                            Outer Copper Weight{" "}
+                            <InfoIcon text="1 oz is standard (~35um). 2 oz is used for high current power tracks." />
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            {["1 oz", "2 oz", "2.5 oz", "3.5 oz", "4.5 oz"].map((cw) => (
+                              <SelectButton
+                                key={cw}
+                                selected={copperWeight === cw}
+                                onClick={() => setCopperWeight(cw)}
+                                className="h-8"
+                              >
+                                {cw}
+                              </SelectButton>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Via Covering */}
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
+                          <div className="shrink-0 sm:w-40 text-sm font-medium text-slate-700 flex items-center">
+                            Via Covering <InfoIcon text="Tented vias are covered by solder mask." />
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            {["Tented", "Untented", "Plugged", "Epoxy Filled & Capped"].map(
+                              (vc) => (
+                                <SelectButton
+                                  key={vc}
+                                  selected={viaCovering === vc}
+                                  onClick={() => setViaCovering(vc)}
+                                  className="h-8"
+                                >
+                                  {vc}
+                                </SelectButton>
+                              ),
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Min via hole size/diameter */}
+                        <div className="flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-6">
+                          <div className="shrink-0 sm:w-40 text-sm font-medium text-slate-700 flex items-center pt-1">
+                            Min via hole size{" "}
+                            <InfoIcon text="Smallest via hole diameter in your board." />
+                          </div>
+                          <div>
+                            <SelectButton
+                              selected={minViaHole === "0.3mm/(0.4/0.45mm)"}
+                              onClick={() => setMinViaHole("0.3mm/(0.4/0.45mm)")}
+                              className="h-8"
+                            >
+                              0.3mm/(0.4/0.45mm)
+                            </SelectButton>
+                            <p className="mt-1.5 text-[11px] text-slate-500">
+                              If we find smaller vias in your Gerber during review, the price may
+                              change or you may need to update your Gerber file.
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Mark on PCB */}
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
+                          <div className="shrink-0 sm:w-40 text-sm font-medium text-slate-700 flex items-center">
+                            Mark on PCB <InfoIcon text="Order serial number identification." />
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            {["Remove Mark", "2D barcode (Serial Number)"].map((m) => (
+                              <SelectButton
+                                key={m}
+                                selected={markOnPcb === m}
+                                onClick={() => setMarkOnPcb(m)}
+                                className="h-8"
+                              >
+                                {m}
+                              </SelectButton>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Electrical Test */}
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
+                          <div className="shrink-0 sm:w-40 text-sm font-medium text-slate-700 flex items-center">
+                            Electrical Test{" "}
+                            <InfoIcon text="Automated probe continuity and short test on every fabricated track." />
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            {[
+                              "Flying Probe Random Test",
+                              "Flying Probe Fully Test",
+                              "E-Test Fixture",
+                            ].map((et) => (
+                              <SelectButton
+                                key={et}
+                                selected={electricalTest === et}
+                                onClick={() => setElectricalTest(et)}
+                                className="h-8"
+                              >
+                                {et}
+                              </SelectButton>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Gold Fingers */}
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
+                          <div className="shrink-0 sm:w-40 text-sm font-medium text-slate-700 flex items-center">
+                            Gold Fingers{" "}
+                            <InfoIcon text="Edge connector gold plated contacts (e.g. PCIe, RAM cards)." />
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            {["No", "Yes", "Yes, 45° bevel"].map((gf) => (
+                              <SelectButton
+                                key={gf}
+                                selected={goldFingers === gf}
+                                onClick={() => setGoldFingers(gf)}
+                                className="h-8"
+                              >
+                                {gf}
+                              </SelectButton>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Castellated Holes */}
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
+                          <div className="shrink-0 sm:w-40 text-sm font-medium text-slate-700 flex items-center">
+                            Castellated Holes{" "}
+                            <InfoIcon text="Plated half-holes on board edges for surface mounting module on carrier board." />
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            {["No", "Yes"].map((ch) => (
+                              <SelectButton
+                                key={ch}
+                                selected={castellatedHoles === ch}
+                                onClick={() => setCastellatedHoles(ch)}
+                                className="h-8"
+                              >
+                                {ch}
+                              </SelectButton>
+                            ))}
+                          </div>
+                        </div>
+
+                        <p className="pt-2 text-xs text-slate-500 border-t border-slate-100">
+                          Need flex, Rogers, HDI, 8+ layers, heavy copper or blind slots? Contact us
+                          for a manual quote.
                         </p>
                       </div>
                     )}
                   </div>
 
-                  {/* BASE PARAMETERS (Screenshot 2) */}
-                  <div className="mt-6 space-y-4 pt-2 border-t border-slate-100">
-                    {/* Base Material */}
-                    <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
-                      <div className="w-32 text-xs font-medium text-slate-700 flex items-center">
-                        Base Material <InfoIcon text="FR-4 is standard glass-reinforced epoxy. Aluminum is ideal for high-power LED/drivers." />
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        <SelectButton
-                          selected={baseMaterial === "FR-4"}
-                          onClick={() => setBaseMaterial("FR-4")}
-                          className="gap-2 px-4"
-                        >
-                          <CircuitBoard className="h-3.5 w-3.5 text-emerald-600" />
-                          FR-4
-                        </SelectButton>
-                        <SelectButton
-                          selected={baseMaterial === "Aluminum"}
-                          onClick={() => setBaseMaterial("Aluminum")}
-                          className="gap-2 px-4"
-                        >
-                          <Grid className="h-3.5 w-3.5 text-slate-500" />
-                          Aluminum
-                        </SelectButton>
-                      </div>
-                    </div>
-
-                    {/* Layers */}
-                    <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
-                      <div className="w-32 text-xs font-medium text-slate-700 flex items-center">
-                        Layers <InfoIcon text="Number of copper routing layers in your PCB." />
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        {[1, 2, 4, 6].map((l) => (
-                          <SelectButton
-                            key={l}
-                            selected={layers === l}
-                            onClick={() => setLayers(l)}
-                            className="w-12 h-8"
-                          >
-                            {l}
-                          </SelectButton>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Dimensions */}
-                    <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
-                      <div className="w-32 text-xs font-medium text-slate-700 flex items-center">
-                        Dimensions <InfoIcon text="Board outline length and width in millimeters." />
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Input
-                          type="number"
-                          min={10}
-                          max={600}
-                          value={length}
-                          onChange={(e) => setLength(Math.max(10, Number(e.target.value) || 10))}
-                          className="h-8 w-24 text-center text-xs"
-                          placeholder="Length"
-                        />
-                        <span className="text-slate-400 text-xs">?</span>
-                        <Input
-                          type="number"
-                          min={10}
-                          max={600}
-                          value={width}
-                          onChange={(e) => setWidth(Math.max(10, Number(e.target.value) || 10))}
-                          className="h-8 w-24 text-center text-xs"
-                          placeholder="Width"
-                        />
-                        <span className="text-xs text-slate-500 font-medium ml-1">mm</span>
-                      </div>
-                    </div>
-
-                    {/* PCB Qty */}
-                    <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
-                      <div className="w-32 text-xs font-medium text-slate-700 flex items-center">
-                        PCB Qty <InfoIcon text="Total board quantity to manufacture." />
-                      </div>
-                      <div>
-                        <select
-                          value={quantity}
-                          onChange={(e) => setQuantity(Number(e.target.value))}
-                          className="h-8 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 shadow-2xs focus:border-[#0052B4] focus:outline-hidden"
-                        >
-                          {[5, 10, 15, 20, 25, 30, 50, 75, 100, 150, 200, 250, 500, 1000].map((q) => (
-                            <option key={q} value={q}>
-                              {q} pcs
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 2. PCB SPECIFICATIONS (ACCORDION - Screenshot 3) */}
-                <div className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
-                  <button
-                    type="button"
-                    onClick={() => setSpecOpen(!specOpen)}
-                    className="w-full flex items-center justify-between p-4 bg-slate-50/70 hover:bg-slate-50 text-left transition"
+                  {/* 4. PCB ASSEMBLY (PCBA - TOGGLE SECTION - Screenshot 5 & 6) */}
+                  <div
+                    id="pcba-section"
+                    className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs scroll-mt-24"
                   >
-                    <span className="text-sm font-bold text-slate-800">PCB Specifications</span>
-                    {specOpen ? (
-                      <ChevronUp className="h-4 w-4 text-slate-500" />
-                    ) : (
-                      <ChevronDown className="h-4 w-4 text-slate-500" />
-                    )}
-                  </button>
-
-                  {specOpen && (
-                    <div className="p-5 space-y-4 border-t border-slate-100">
-                      {/* Different Design */}
-                      <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
-                        <div className="w-32 text-xs font-medium text-slate-700 flex items-center">
-                          Different Design <InfoIcon text="How many individual PCB designs are panelized together." />
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          {[1, 2, 3, 4].map((d) => (
-                            <SelectButton
-                              key={d}
-                              selected={differentDesign === d}
-                              onClick={() => setDifferentDesign(d)}
-                              className="w-10 h-8"
-                            >
-                              {d}
-                            </SelectButton>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* Delivery Format */}
-                      <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
-                        <div className="w-32 text-xs font-medium text-slate-700 flex items-center">
-                          Delivery Format <InfoIcon text="Supplied as single individual cut boards or panelized with v-cuts/tabs." />
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          {["Single PCB", "Panel by Customer", "Panel by SA"].map((fmt) => (
-                            <SelectButton
-                              key={fmt}
-                              selected={deliveryFormat === fmt}
-                              onClick={() => setDeliveryFormat(fmt)}
-                              className="h-8"
-                            >
-                              {fmt}
-                            </SelectButton>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* PCB Thickness */}
-                      <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
-                        <div className="w-32 text-xs font-medium text-slate-700 flex items-center">
-                          PCB Thickness <InfoIcon text="Total board thickness. Standard is 1.6mm." />
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          {["0.4mm", "0.6mm", "0.8mm", "1.0mm", "1.2mm", "1.6mm", "2.0mm"].map((th) => (
-                            <SelectButton
-                              key={th}
-                              selected={thickness === th}
-                              onClick={() => setThickness(th)}
-                              className="h-8"
-                            >
-                              {th}
-                            </SelectButton>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* PCB Color (Color circles) */}
-                      <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
-                        <div className="w-32 text-xs font-medium text-slate-700 flex items-center">
-                          PCB Color <InfoIcon text="Solder mask protective layer color." />
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          {PCB_COLORS.map((col) => (
-                            <SelectButton
-                              key={col.name}
-                              selected={solderMask === col.name}
-                              onClick={() => setSolderMask(col.name)}
-                              className="gap-2 h-8"
-                            >
-                              <span
-                                className={cn(
-                                  "h-3 w-3 rounded-full shrink-0",
-                                  col.isWhite ? "border border-slate-300" : "",
-                                )}
-                                style={{ backgroundColor: col.hex }}
-                              />
-                              {col.name}
-                            </SelectButton>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* Silkscreen */}
-                      <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
-                        <div className="w-32 text-xs font-medium text-slate-700 flex items-center">
-                          Silkscreen <InfoIcon text="Color for text annotations, logos, and component pin indicators." />
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          {["White", "Black"].map((ss) => (
-                            <SelectButton
-                              key={ss}
-                              selected={silkscreen === ss}
-                              onClick={() => setSilkscreen(ss)}
-                              className="gap-1.5 h-8"
-                            >
-                              <span
-                                className={cn(
-                                  "h-2.5 w-2.5 rounded-full shrink-0 border",
-                                  ss === "White" ? "bg-white border-slate-300" : "bg-black border-black",
-                                )}
-                              />
-                              {ss}
-                            </SelectButton>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* Material Type */}
-                      <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
-                        <div className="w-32 text-xs font-medium text-slate-700 flex items-center">
-                          Material Type <InfoIcon text="Glass transition temperature (Tg). TG140 is standard high quality." />
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          {["FR4 TG140", "FR4 TG150/170"].map((mat) => (
-                            <SelectButton
-                              key={mat}
-                              selected={materialType === mat}
-                              onClick={() => setMaterialType(mat)}
-                              className="h-8"
-                            >
-                              {mat}
-                            </SelectButton>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* Surface Finish */}
-                      <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
-                        <div className="w-32 text-xs font-medium text-slate-700 flex items-center">
-                          Surface Finish <InfoIcon text="Copper pad protection: HASL lead/leadfree, ENIG gold plating, or OSP." />
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          {["OSP", "HASL(with lead)", "LeadFree HASL", "ENIG (Gold plating)"].map((fin) => (
-                            <SelectButton
-                              key={fin}
-                              selected={surfaceFinish === fin}
-                              onClick={() => setSurfaceFinish(fin)}
-                              className="h-8"
-                            >
-                              {fin}
-                            </SelectButton>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* 3. HIGH-SPEC OPTIONS (ACCORDION - Screenshot 4) */}
-                <div className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
-                  <button
-                    type="button"
-                    onClick={() => setHighSpecOpen(!highSpecOpen)}
-                    className="w-full flex items-center justify-between p-4 bg-slate-50/70 hover:bg-slate-50 text-left transition"
-                  >
-                    <span className="text-sm font-bold text-slate-800">High-spec Options</span>
-                    {highSpecOpen ? (
-                      <ChevronUp className="h-4 w-4 text-slate-500" />
-                    ) : (
-                      <ChevronDown className="h-4 w-4 text-slate-500" />
-                    )}
-                  </button>
-
-                  {highSpecOpen && (
-                    <div className="p-5 space-y-4 border-t border-slate-100">
-                      {/* Outer Copper Weight */}
-                      <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
-                        <div className="w-36 text-xs font-medium text-slate-700 flex items-center">
-                          Outer Copper Weight <InfoIcon text="1 oz is standard (~35um). 2 oz is used for high current power tracks." />
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          {["1 oz", "2 oz", "2.5 oz", "3.5 oz", "4.5 oz"].map((cw) => (
-                            <SelectButton
-                              key={cw}
-                              selected={copperWeight === cw}
-                              onClick={() => setCopperWeight(cw)}
-                              className="h-8"
-                            >
-                              {cw}
-                            </SelectButton>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* Via Covering */}
-                      <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
-                        <div className="w-36 text-xs font-medium text-slate-700 flex items-center">
-                          Via Covering <InfoIcon text="Tented vias are covered by solder mask." />
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          {["Tented", "Untented", "Plugged", "Epoxy Filled & Capped"].map((vc) => (
-                            <SelectButton
-                              key={vc}
-                              selected={viaCovering === vc}
-                              onClick={() => setViaCovering(vc)}
-                              className="h-8"
-                            >
-                              {vc}
-                            </SelectButton>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* Min via hole size/diameter */}
-                      <div className="flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-6">
-                        <div className="w-36 text-xs font-medium text-slate-700 flex items-center pt-1">
-                          Min via hole size <InfoIcon text="Smallest via hole diameter in your board." />
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-2xs">
+                          <Cpu className="h-6 w-6" />
                         </div>
                         <div>
-                          <SelectButton
-                            selected={minViaHole === "0.3mm/(0.4/0.45mm)"}
-                            onClick={() => setMinViaHole("0.3mm/(0.4/0.45mm)")}
-                            className="h-8"
-                          >
-                            0.3mm/(0.4/0.45mm)
-                          </SelectButton>
-                          <p className="mt-1.5 text-[11px] text-slate-500">
-                            If we find smaller vias in your Gerber during review, the price may change or you may need to update your Gerber file.
+                          <h3 className="text-sm font-bold text-slate-900 sm:text-base">
+                            PCB Assembly
+                          </h3>
+                          <p className="text-xs text-slate-500">
+                            Assembly fee + component cost from your BOM
                           </p>
                         </div>
                       </div>
 
-                      {/* Mark on PCB */}
-                      <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
-                        <div className="w-36 text-xs font-medium text-slate-700 flex items-center">
-                          Mark on PCB <InfoIcon text="Order serial number identification." />
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          {["Remove Mark", "2D barcode (Serial Number)"].map((m) => (
-                            <SelectButton
-                              key={m}
-                              selected={markOnPcb === m}
-                              onClick={() => setMarkOnPcb(m)}
-                              className="h-8"
-                            >
-                              {m}
-                            </SelectButton>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* Electrical Test */}
-                      <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
-                        <div className="w-36 text-xs font-medium text-slate-700 flex items-center">
-                          Electrical Test <InfoIcon text="Automated probe continuity and short test on every fabricated track." />
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          {["Flying Probe Random Test", "Flying Probe Fully Test", "E-Test Fixture"].map((et) => (
-                            <SelectButton
-                              key={et}
-                              selected={electricalTest === et}
-                              onClick={() => setElectricalTest(et)}
-                              className="h-8"
-                            >
-                              {et}
-                            </SelectButton>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* Gold Fingers */}
-                      <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
-                        <div className="w-36 text-xs font-medium text-slate-700 flex items-center">
-                          Gold Fingers <InfoIcon text="Edge connector gold plated contacts (e.g. PCIe, RAM cards)." />
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          {["No", "Yes", "Yes, 45° bevel"].map((gf) => (
-                            <SelectButton
-                              key={gf}
-                              selected={goldFingers === gf}
-                              onClick={() => setGoldFingers(gf)}
-                              className="h-8"
-                            >
-                              {gf}
-                            </SelectButton>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* Castellated Holes */}
-                      <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
-                        <div className="w-36 text-xs font-medium text-slate-700 flex items-center">
-                          Castellated Holes <InfoIcon text="Plated half-holes on board edges for surface mounting module on carrier board." />
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          {["No", "Yes"].map((ch) => (
-                            <SelectButton
-                              key={ch}
-                              selected={castellatedHoles === ch}
-                              onClick={() => setCastellatedHoles(ch)}
-                              className="h-8"
-                            >
-                              {ch}
-                            </SelectButton>
-                          ))}
-                        </div>
-                      </div>
-
-                      <p className="pt-2 text-xs text-slate-500 border-t border-slate-100">
-                        Need flex, Rogers, HDI, 8+ layers, heavy copper or blind slots? Contact us for a manual quote.
-                      </p>
-                    </div>
-                  )}
-                </div>
-
-                {/* 4. PCB ASSEMBLY (PCBA - TOGGLE SECTION - Screenshot 5 & 6) */}
-                <div id="pcba-section" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs scroll-mt-24">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-2xs">
-                        <Cpu className="h-6 w-6" />
-                      </div>
-                      <div>
-                        <h3 className="text-sm font-bold text-slate-900 sm:text-base">PCB Assembly</h3>
-                        <p className="text-xs text-slate-500">Assembly fee + component cost from your BOM</p>
-                      </div>
+                      {/* Toggle Switch */}
+                      <label className="relative inline-flex cursor-pointer items-center">
+                        <input
+                          type="checkbox"
+                          checked={assemblyEnabled}
+                          onChange={(e) => setAssemblyEnabled(e.target.checked)}
+                          className="sr-only peer"
+                        />
+                        <div className="h-6 w-11 rounded-full bg-slate-200 peer-focus:outline-hidden peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#0052B4]"></div>
+                      </label>
                     </div>
 
-                    {/* Toggle Switch */}
-                    <label className="relative inline-flex cursor-pointer items-center">
-                      <input
-                        type="checkbox"
-                        checked={assemblyEnabled}
-                        onChange={(e) => setAssemblyEnabled(e.target.checked)}
-                        className="sr-only peer"
-                      />
-                      <div className="h-6 w-11 rounded-full bg-slate-200 peer-focus:outline-hidden peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#0052B4]"></div>
-                    </label>
+                    {/* Toggled ON View (Screenshot 6) */}
+                    {assemblyEnabled && (
+                      <div className="mt-5 pt-4 border-t border-slate-100 space-y-4">
+                        {/* PCBA Type */}
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
+                          <div className="shrink-0 sm:w-40 text-sm font-medium text-slate-700 flex items-center">
+                            PCBA Type{" "}
+                            <InfoIcon text="Economic uses standard automated SMD lines; Standard handles complex fine-pitch & mixed BGA/TH." />
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            {["Economic", "Standard"].map((t) => (
+                              <SelectButton
+                                key={t}
+                                selected={pcbaType === t}
+                                onClick={() => setPcbaType(t)}
+                                className="h-8"
+                              >
+                                {t}
+                              </SelectButton>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Assembly Side */}
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
+                          <div className="shrink-0 sm:w-40 text-sm font-medium text-slate-700 flex items-center">
+                            Assembly Side{" "}
+                            <InfoIcon text="Side of PCB with surface mount components." />
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            {["Top side", "Bottom side", "Both sides"].map((side) => (
+                              <SelectButton
+                                key={side}
+                                selected={assemblySide === side}
+                                onClick={() => setAssemblySide(side)}
+                                className="h-8"
+                              >
+                                {side}
+                              </SelectButton>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* PCBA Qty */}
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
+                          <div className="shrink-0 sm:w-40 text-sm font-medium text-slate-700 flex items-center">
+                            PCBA Qty{" "}
+                            <InfoIcon text="Quantity of fabricated boards to be populated with components." />
+                          </div>
+                          <div>
+                            <Input
+                              type="number"
+                              min={1}
+                              max={quantity}
+                              value={pcbaQty}
+                              onChange={(e) =>
+                                setPcbaQty(
+                                  Math.min(quantity, Math.max(1, Number(e.target.value) || 1)),
+                                )
+                              }
+                              className="h-8 w-24 text-center text-xs"
+                            />
+                          </div>
+                        </div>
+
+                        {/* BOM File Upload Area (Screenshot 6) */}
+                        <div className="flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-6 pt-1">
+                          <div className="shrink-0 sm:w-40 text-sm font-medium text-slate-700 flex items-center pt-2">
+                            BOM{" "}
+                            <InfoIcon text="Bill of Materials with Designators, Part numbers, and Footprints (.xlsx, .csv)" />
+                          </div>
+                          <div className="flex-1">
+                            <input
+                              ref={bomInputRef}
+                              type="file"
+                              accept=".xlsx,.xls,.csv"
+                              className="hidden"
+                              onChange={(e) => {
+                                if (e.target.files?.[0]) handleFileUpload(e.target.files[0], "bom");
+                              }}
+                            />
+
+                            {uploadingBom ? (
+                              <div className="inline-flex items-center gap-2 text-xs text-slate-600">
+                                <Loader2 className="h-4 w-4 animate-spin text-[#0052B4]" />
+                                Uploading BOM file...
+                              </div>
+                            ) : bomFile ? (
+                              <div className="inline-flex items-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs text-emerald-800">
+                                <FileSpreadsheet className="h-4 w-4" />
+                                <span className="font-semibold">{bomFile.name}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setBomFile(null);
+                                    setBomLcscLines([]);
+                                    setBomLcscWarnings([]);
+                                    setBomRows([]);
+                                  }}
+                                  className="ml-2 text-rose-500 hover:text-rose-700"
+                                >
+                                  <X className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            ) : (
+                              <div className="flex flex-wrap items-center gap-2">
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => bomInputRef.current?.click()}
+                                  className="h-8 border-[#0052B4] text-[#0052B4] hover:bg-blue-50 text-xs font-medium"
+                                >
+                                  <FileSpreadsheet className="mr-1.5 h-3.5 w-3.5" />
+                                  Add BOM file
+                                </Button>
+                                <button
+                                  type="button"
+                                  onClick={downloadSampleBom}
+                                  className="inline-flex items-center gap-1 text-[11px] text-slate-500 hover:text-[#0052B4] underline underline-offset-2 transition"
+                                >
+                                  <Download className="h-3 w-3" /> Download Sample BOM (.csv)
+                                </button>
+                              </div>
+                            )}
+                            {(bomMatching || bomLcscLines.length > 0) && (
+                              <BomLcscTable
+                                className="mt-3"
+                                lines={bomLcscLines}
+                                loading={bomMatching}
+                                lcscConfigured={lcscConfigured}
+                                hint={bomLcscHint}
+                                warnings={bomLcscWarnings}
+                                rates={pricingRates}
+                              />
+                            )}
+                          </div>
+                        </div>
+
+                        {/* CPL / Pick & Place Upload Area (Screenshot 6) */}
+                        <div className="flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-6 pt-1">
+                          <div className="shrink-0 sm:w-40 text-sm font-medium text-slate-700 flex items-center pt-2">
+                            CPL / Pick & Place{" "}
+                            <InfoIcon text="Centroid component placement file with X, Y coordinates and rotation angles." />
+                          </div>
+                          <div className="flex-1">
+                            <input
+                              ref={cplInputRef}
+                              type="file"
+                              accept=".csv,.xlsx,.txt"
+                              className="hidden"
+                              onChange={(e) => {
+                                if (e.target.files?.[0]) handleFileUpload(e.target.files[0], "cpl");
+                              }}
+                            />
+
+                            {uploadingCpl ? (
+                              <div className="inline-flex items-center gap-2 text-xs text-slate-600">
+                                <Loader2 className="h-4 w-4 animate-spin text-[#0052B4]" />
+                                Uploading CPL file...
+                              </div>
+                            ) : cplFile ? (
+                              <div className="inline-flex items-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs text-emerald-800">
+                                <FileCode2 className="h-4 w-4" />
+                                <span className="font-semibold">{cplFile.name}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setCplFile(null);
+                                    setCplRows([]);
+                                    setCplParseWarnings([]);
+                                  }}
+                                  className="ml-2 text-rose-500 hover:text-rose-700"
+                                >
+                                  <X className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            ) : (
+                              <div className="flex flex-wrap items-center gap-2">
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => cplInputRef.current?.click()}
+                                  className="h-8 border-[#0052B4] text-[#0052B4] hover:bg-blue-50 text-xs font-medium"
+                                >
+                                  <FileCode2 className="mr-1.5 h-3.5 w-3.5" />
+                                  Add CPL file
+                                </Button>
+                                <button
+                                  type="button"
+                                  onClick={downloadSampleCpl}
+                                  className="inline-flex items-center gap-1 text-[11px] text-slate-500 hover:text-[#0052B4] underline underline-offset-2 transition"
+                                >
+                                  <Download className="h-3 w-3" /> Download Sample CPL (.csv)
+                                </button>
+                              </div>
+                            )}
+                            {cplRows.length > 0 ? (
+                              <label className="mt-2 flex items-center gap-2 text-[11px] text-slate-600">
+                                <input
+                                  type="checkbox"
+                                  checked={showCplOnViewer}
+                                  onChange={(e) => setShowCplOnViewer(e.target.checked)}
+                                />
+                                Show {cplRows.length} placements on Gerber preview
+                              </label>
+                            ) : null}
+                            <CplValidationReport
+                              validation={bomCplValidation}
+                              cplCount={cplRows.length}
+                            />
+                            {cplParseWarnings.length > 0 ? (
+                              <p className="mt-1 text-[10px] text-amber-800">
+                                {cplParseWarnings.join(" ")}
+                              </p>
+                            ) : null}
+                            <p className="mt-1 text-[11px] text-slate-400">
+                              Needed only to place the order
+                            </p>
+                          </div>
+                        </div>
+
+                        <p className="mt-2 rounded-lg bg-amber-50/70 p-2.5 text-[11px] text-amber-800 leading-relaxed border border-amber-200/60">
+                          Assembly and component prices are estimates from current part prices; we
+                          confirm the final price after checking your files. Parts without a part
+                          number, out of stock or not found are sourced by us and quoted separately.
+                        </p>
+                      </div>
+                    )}
                   </div>
 
-                  {/* Toggled ON View (Screenshot 6) */}
-                  {assemblyEnabled && (
-                    <div className="mt-5 pt-4 border-t border-slate-100 space-y-4">
-                      {/* PCBA Type */}
-                      <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
-                        <div className="w-36 text-xs font-medium text-slate-700 flex items-center">
-                          PCBA Type <InfoIcon text="Economic uses standard automated SMD lines; Standard handles complex fine-pitch & mixed BGA/TH." />
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          {["Economic", "Standard"].map((t) => (
-                            <SelectButton
-                              key={t}
-                              selected={pcbaType === t}
-                              onClick={() => setPcbaType(t)}
-                              className="h-8"
-                            >
-                              {t}
-                            </SelectButton>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* Assembly Side */}
-                      <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
-                        <div className="w-36 text-xs font-medium text-slate-700 flex items-center">
-                          Assembly Side <InfoIcon text="Side of PCB with surface mount components." />
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          {["Top side", "Bottom side", "Both sides"].map((side) => (
-                            <SelectButton
-                              key={side}
-                              selected={assemblySide === side}
-                              onClick={() => setAssemblySide(side)}
-                              className="h-8"
-                            >
-                              {side}
-                            </SelectButton>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* PCBA Qty */}
-                      <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
-                        <div className="w-36 text-xs font-medium text-slate-700 flex items-center">
-                          PCBA Qty <InfoIcon text="Quantity of fabricated boards to be populated with components." />
+                  {/* 5. STENCIL (TOGGLE SECTION - Screenshot 5 & 7) */}
+                  <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-500 text-white shadow-2xs">
+                          <Grid className="h-6 w-6" />
                         </div>
                         <div>
-                          <Input
-                            type="number"
-                            min={1}
-                            max={quantity}
-                            value={pcbaQty}
-                            onChange={(e) => setPcbaQty(Math.min(quantity, Math.max(1, Number(e.target.value) || 1)))}
-                            className="h-8 w-24 text-center text-xs"
-                          />
+                          <h3 className="text-sm font-bold text-slate-900 sm:text-base">Stencil</h3>
+                          <p className="text-xs text-slate-500">Order together with your PCB</p>
                         </div>
                       </div>
 
-                      {/* BOM File Upload Area (Screenshot 6) */}
-                      <div className="flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-6 pt-1">
-                        <div className="w-36 text-xs font-medium text-slate-700 flex items-center pt-2">
-                          BOM <InfoIcon text="Bill of Materials with Designators, Part numbers, and Footprints (.xlsx, .csv)" />
-                        </div>
-                        <div className="flex-1">
-                          <input
-                            ref={bomInputRef}
-                            type="file"
-                            accept=".xlsx,.xls,.csv"
-                            className="hidden"
-                            onChange={(e) => {
-                              if (e.target.files?.[0]) handleFileUpload(e.target.files[0], "bom");
-                            }}
-                          />
-
-                          {uploadingBom ? (
-                            <div className="inline-flex items-center gap-2 text-xs text-slate-600">
-                              <Loader2 className="h-4 w-4 animate-spin text-[#0052B4]" />
-                              Uploading BOM file...
-                            </div>
-                          ) : bomFile ? (
-                            <div className="inline-flex items-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs text-emerald-800">
-                              <FileSpreadsheet className="h-4 w-4" />
-                              <span className="font-semibold">{bomFile.name}</span>
-                              <button
-                                type="button"
-                                onClick={() => setBomFile(null)}
-                                className="ml-2 text-rose-500 hover:text-rose-700"
-                              >
-                                <X className="h-3.5 w-3.5" />
-                              </button>
-                            </div>
-                          ) : (
-                            <div className="flex flex-wrap items-center gap-2">
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() => bomInputRef.current?.click()}
-                                className="h-8 border-[#0052B4] text-[#0052B4] hover:bg-blue-50 text-xs font-medium"
-                              >
-                                <FileSpreadsheet className="mr-1.5 h-3.5 w-3.5" />
-                                Add BOM file
-                              </Button>
-                              <button
-                                type="button"
-                                onClick={downloadSampleBom}
-                                className="inline-flex items-center gap-1 text-[11px] text-slate-500 hover:text-[#0052B4] underline underline-offset-2 transition"
-                              >
-                                <Download className="h-3 w-3" /> Download Sample BOM (.csv)
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* CPL / Pick & Place Upload Area (Screenshot 6) */}
-                      <div className="flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-6 pt-1">
-                        <div className="w-36 text-xs font-medium text-slate-700 flex items-center pt-2">
-                          CPL / Pick & Place <InfoIcon text="Centroid component placement file with X, Y coordinates and rotation angles." />
-                        </div>
-                        <div className="flex-1">
-                          <input
-                            ref={cplInputRef}
-                            type="file"
-                            accept=".csv,.xlsx,.txt"
-                            className="hidden"
-                            onChange={(e) => {
-                              if (e.target.files?.[0]) handleFileUpload(e.target.files[0], "cpl");
-                            }}
-                          />
-
-                          {uploadingCpl ? (
-                            <div className="inline-flex items-center gap-2 text-xs text-slate-600">
-                              <Loader2 className="h-4 w-4 animate-spin text-[#0052B4]" />
-                              Uploading CPL file...
-                            </div>
-                          ) : cplFile ? (
-                            <div className="inline-flex items-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs text-emerald-800">
-                              <FileCode2 className="h-4 w-4" />
-                              <span className="font-semibold">{cplFile.name}</span>
-                              <button
-                                type="button"
-                                onClick={() => setCplFile(null)}
-                                className="ml-2 text-rose-500 hover:text-rose-700"
-                              >
-                                <X className="h-3.5 w-3.5" />
-                              </button>
-                            </div>
-                          ) : (
-                            <div className="flex flex-wrap items-center gap-2">
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() => cplInputRef.current?.click()}
-                                className="h-8 border-[#0052B4] text-[#0052B4] hover:bg-blue-50 text-xs font-medium"
-                              >
-                                <FileCode2 className="mr-1.5 h-3.5 w-3.5" />
-                                Add CPL file
-                              </Button>
-                              <button
-                                type="button"
-                                onClick={downloadSampleCpl}
-                                className="inline-flex items-center gap-1 text-[11px] text-slate-500 hover:text-[#0052B4] underline underline-offset-2 transition"
-                              >
-                                <Download className="h-3 w-3" /> Download Sample CPL (.csv)
-                              </button>
-                            </div>
-                          )}
-                          <p className="mt-1 text-[11px] text-slate-400">Needed only to place the order</p>
-                        </div>
-                      </div>
-
-                      <p className="mt-2 rounded-lg bg-amber-50/70 p-2.5 text-[11px] text-amber-800 leading-relaxed border border-amber-200/60">
-                        Assembly and component prices are estimates from current part prices; we confirm the final price after checking your files. Parts without a part number, out of stock or not found are sourced by us and quoted separately.
-                      </p>
-                    </div>
-                  )}
-                </div>
-
-                {/* 5. STENCIL (TOGGLE SECTION - Screenshot 5 & 7) */}
-                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-500 text-white shadow-2xs">
-                        <Grid className="h-6 w-6" />
-                      </div>
-                      <div>
-                        <h3 className="text-sm font-bold text-slate-900 sm:text-base">Stencil</h3>
-                        <p className="text-xs text-slate-500">Order together with your PCB</p>
-                      </div>
+                      {/* Toggle Switch */}
+                      <label className="relative inline-flex cursor-pointer items-center">
+                        <input
+                          type="checkbox"
+                          checked={stencilEnabled}
+                          onChange={(e) => setStencilEnabled(e.target.checked)}
+                          className="sr-only peer"
+                        />
+                        <div className="h-6 w-11 rounded-full bg-slate-200 peer-focus:outline-hidden peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#0052B4]"></div>
+                      </label>
                     </div>
 
-                    {/* Toggle Switch */}
-                    <label className="relative inline-flex cursor-pointer items-center">
-                      <input
-                        type="checkbox"
-                        checked={stencilEnabled}
-                        onChange={(e) => setStencilEnabled(e.target.checked)}
-                        className="sr-only peer"
-                      />
-                      <div className="h-6 w-11 rounded-full bg-slate-200 peer-focus:outline-hidden peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#0052B4]"></div>
-                    </label>
+                    {/* Toggled ON View (Screenshot 7) */}
+                    {stencilEnabled && (
+                      <div className="mt-5 pt-4 border-t border-slate-100 space-y-4">
+                        {/* Stencil Type */}
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
+                          <div className="shrink-0 sm:w-40 text-sm font-medium text-slate-700 flex items-center">
+                            Stencil Type{" "}
+                            <InfoIcon text="Non-framework (foil only) or Framework (mounted on rigid aluminum frame for stencil printer)." />
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            {["Non-framework", "Framework"].map((st) => (
+                              <SelectButton
+                                key={st}
+                                selected={stencilType === st}
+                                onClick={() => setStencilType(st)}
+                                className="h-8"
+                              >
+                                {st}
+                              </SelectButton>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Size */}
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
+                          <div className="shrink-0 sm:w-40 text-sm font-medium text-slate-700 flex items-center">
+                            Size <InfoIcon text="Foil dimensions or frame dimensions." />
+                          </div>
+                          <div>
+                            <select
+                              value={stencilSize}
+                              onChange={(e) => setStencilSize(e.target.value)}
+                              className="h-8 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 shadow-2xs focus:border-[#0052B4] focus:outline-hidden"
+                            >
+                              <option value="Automatic (fits your board)">
+                                Automatic (fits your board)
+                              </option>
+                              <option value="370 x 470 mm (Framed)">370 ? 470 mm (Framed)</option>
+                              <option value="420 x 520 mm (Framed)">420 ? 520 mm (Framed)</option>
+                              <option value="500 x 500 mm (Framed)">500 ? 500 mm (Framed)</option>
+                            </select>
+                          </div>
+                        </div>
+
+                        {/* Stencil Side */}
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
+                          <div className="shrink-0 sm:w-40 text-sm font-medium text-slate-700 flex items-center">
+                            Stencil Side <InfoIcon text="Top layer paste or bottom layer paste." />
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            {[
+                              "Top",
+                              "Bottom",
+                              "Top + Bottom (on single stencil)",
+                              "Top & Bottom (on separate stencils)",
+                            ].map((side) => (
+                              <SelectButton
+                                key={side}
+                                selected={stencilSide === side}
+                                onClick={() => setStencilSide(side)}
+                                className="h-8"
+                              >
+                                {side}
+                              </SelectButton>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Quantity */}
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
+                          <div className="shrink-0 sm:w-40 text-sm font-medium text-slate-700">
+                            Quantity
+                          </div>
+                          <div>
+                            <Input
+                              type="number"
+                              min={1}
+                              max={20}
+                              value={stencilQty}
+                              onChange={(e) =>
+                                setStencilQty(Math.max(1, Number(e.target.value) || 1))
+                              }
+                              className="h-8 w-20 text-center text-xs"
+                            />
+                          </div>
+                        </div>
+
+                        {/* Electropolishing */}
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
+                          <div className="shrink-0 sm:w-40 text-sm font-medium text-slate-700 flex items-center">
+                            Electropolishing{" "}
+                            <InfoIcon text="Smooth aperture walls for fine-pitch (0.4mm/0.5mm) BGA and 0201 chip paste release." />
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            {["No", "Yes"].map((ep) => (
+                              <SelectButton
+                                key={ep}
+                                selected={electropolishing === ep}
+                                onClick={() => setElectropolishing(ep)}
+                                className="h-8"
+                              >
+                                {ep}
+                              </SelectButton>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Fiducials */}
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
+                          <div className="shrink-0 sm:w-40 text-sm font-medium text-slate-700 flex items-center">
+                            Fiducials{" "}
+                            <InfoIcon text="Optical alignment marks for automatic stencil printers." />
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            {["None", "Etched through", "Etched half"].map((fid) => (
+                              <SelectButton
+                                key={fid}
+                                selected={fiducials === fid}
+                                onClick={() => setFiducials(fid)}
+                                className="h-8"
+                              >
+                                {fid}
+                              </SelectButton>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Purpose */}
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
+                          <div className="shrink-0 sm:w-40 text-sm font-medium text-slate-700 flex items-center">
+                            Purpose{" "}
+                            <InfoIcon text="Paste stencil or red glue dispenser stencil for wave solder." />
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            {["Solder paste", "Red glue"].map((p) => (
+                              <SelectButton
+                                key={p}
+                                selected={purpose === p}
+                                onClick={() => setPurpose(p)}
+                                className="h-8"
+                              >
+                                {p}
+                              </SelectButton>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
-
-                  {/* Toggled ON View (Screenshot 7) */}
-                  {stencilEnabled && (
-                    <div className="mt-5 pt-4 border-t border-slate-100 space-y-4">
-                      {/* Stencil Type */}
-                      <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
-                        <div className="w-36 text-xs font-medium text-slate-700 flex items-center">
-                          Stencil Type <InfoIcon text="Non-framework (foil only) or Framework (mounted on rigid aluminum frame for stencil printer)." />
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          {["Non-framework", "Framework"].map((st) => (
-                            <SelectButton
-                              key={st}
-                              selected={stencilType === st}
-                              onClick={() => setStencilType(st)}
-                              className="h-8"
-                            >
-                              {st}
-                            </SelectButton>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* Size */}
-                      <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
-                        <div className="w-36 text-xs font-medium text-slate-700 flex items-center">
-                          Size <InfoIcon text="Foil dimensions or frame dimensions." />
-                        </div>
-                        <div>
-                          <select
-                            value={stencilSize}
-                            onChange={(e) => setStencilSize(e.target.value)}
-                            className="h-8 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 shadow-2xs focus:border-[#0052B4] focus:outline-hidden"
-                          >
-                            <option value="Automatic (fits your board)">Automatic (fits your board)</option>
-                            <option value="370 x 470 mm (Framed)">370 ? 470 mm (Framed)</option>
-                            <option value="420 x 520 mm (Framed)">420 ? 520 mm (Framed)</option>
-                            <option value="500 x 500 mm (Framed)">500 ? 500 mm (Framed)</option>
-                          </select>
-                        </div>
-                      </div>
-
-                      {/* Stencil Side */}
-                      <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
-                        <div className="w-36 text-xs font-medium text-slate-700 flex items-center">
-                          Stencil Side <InfoIcon text="Top layer paste or bottom layer paste." />
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          {[
-                            "Top",
-                            "Bottom",
-                            "Top + Bottom (on single stencil)",
-                            "Top & Bottom (on separate stencils)",
-                          ].map((side) => (
-                            <SelectButton
-                              key={side}
-                              selected={stencilSide === side}
-                              onClick={() => setStencilSide(side)}
-                              className="h-8"
-                            >
-                              {side}
-                            </SelectButton>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* Quantity */}
-                      <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
-                        <div className="w-36 text-xs font-medium text-slate-700">Quantity</div>
-                        <div>
-                          <Input
-                            type="number"
-                            min={1}
-                            max={20}
-                            value={stencilQty}
-                            onChange={(e) => setStencilQty(Math.max(1, Number(e.target.value) || 1))}
-                            className="h-8 w-20 text-center text-xs"
-                          />
-                        </div>
-                      </div>
-
-                      {/* Electropolishing */}
-                      <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
-                        <div className="w-36 text-xs font-medium text-slate-700 flex items-center">
-                          Electropolishing <InfoIcon text="Smooth aperture walls for fine-pitch (0.4mm/0.5mm) BGA and 0201 chip paste release." />
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          {["No", "Yes"].map((ep) => (
-                            <SelectButton
-                              key={ep}
-                              selected={electropolishing === ep}
-                              onClick={() => setElectropolishing(ep)}
-                              className="h-8"
-                            >
-                              {ep}
-                            </SelectButton>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* Fiducials */}
-                      <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
-                        <div className="w-36 text-xs font-medium text-slate-700 flex items-center">
-                          Fiducials <InfoIcon text="Optical alignment marks for automatic stencil printers." />
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          {["None", "Etched through", "Etched half"].map((fid) => (
-                            <SelectButton
-                              key={fid}
-                              selected={fiducials === fid}
-                              onClick={() => setFiducials(fid)}
-                              className="h-8"
-                            >
-                              {fid}
-                            </SelectButton>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* Purpose */}
-                      <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
-                        <div className="w-36 text-xs font-medium text-slate-700 flex items-center">
-                          Purpose <InfoIcon text="Paste stencil or red glue dispenser stencil for wave solder." />
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          {["Solder paste", "Red glue"].map((p) => (
-                            <SelectButton
-                              key={p}
-                              selected={purpose === p}
-                              onClick={() => setPurpose(p)}
-                              className="h-8"
-                            >
-                              {p}
-                            </SelectButton>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  )}
                 </div>
               </div>
 
-              {/* RIGHT 4 COLUMNS: STICKY CHARGE DETAILS (Screenshots 2-7) */}
-              <div className="lg:col-span-4">
-                <div className="sticky top-24 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                    <h3 className="text-base font-bold text-slate-900">Charge Details</h3>
-                    <span className="text-[11px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">
-                      Instant PKR Quote
-                    </span>
-                  </div>
-
-                  {/* Price Breakdown */}
-                  <div className="space-y-2 text-xs text-slate-600">
-                    <div className="flex justify-between items-center py-1 border-b border-slate-50">
-                      <span>PCB Manufacturing ({quantity} pcs)</span>
-                      <span className="font-semibold text-slate-800">Rs. {pcbCostPkr.toLocaleString()}</span>
+              {/* RIGHT: CHARGE DETAILS (sticky sidebar) */}
+              <div className="min-w-0 lg:col-span-4">
+                <div className="sticky top-20 space-y-3">
+                  <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+                    <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                      <h3 className="text-base font-bold text-slate-900">Charge Details</h3>
+                      <span className="text-[11px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">
+                        Instant PKR Quote
+                      </span>
                     </div>
 
-                    {assemblyEnabled && (
-                      <div className="flex justify-between items-center py-1 border-b border-slate-50 text-emerald-700">
-                        <span>PCB Assembly ({pcbaQty} boards, {assemblySide})</span>
-                        <span className="font-semibold">Rs. {assemblyCostPkr.toLocaleString()}</span>
-                      </div>
-                    )}
-
-                    {stencilEnabled && (
-                      <div className="flex justify-between items-center py-1 border-b border-slate-50 text-indigo-700">
-                        <span>SMT Stencil ({stencilType})</span>
-                        <span className="font-semibold">Rs. {stencilCostPkr.toLocaleString()}</span>
-                      </div>
-                    )}
-
-                    <div className="flex justify-between items-center py-1 border-b border-slate-50 text-slate-500">
-                      <span>Estimated Weight</span>
-                      <span>~{weightKg} kg</span>
-                    </div>
-
-                    <div className="flex justify-between items-center py-1 text-slate-500">
-                      <span>Turnkey Lead Time</span>
-                      <span className="font-medium text-slate-700">7 - 10 Days (Pakistan)</span>
-                    </div>
-                  </div>
-
-                  {/* Total Card */}
-                  <div className="rounded-xl bg-slate-900 p-4 text-white">
-                    <div className="text-[11px] font-medium text-slate-400">Total Estimated Price</div>
-                    <div className="mt-1 flex items-baseline gap-1 text-2xl font-extrabold text-[#00A3E0] sm:text-3xl">
-                      Rs. {totalPkr.toLocaleString()}
-                      <span className="text-xs font-normal text-slate-400">PKR</span>
-                    </div>
-                    <div className="mt-1 text-[10px] text-slate-400">
-                      Includes pre-production DFM check & GST invoice
-                    </div>
-                  </div>
-
-                  {/* Action Buttons */}
-                  <div className="space-y-2 pt-2">
-                    <Button
-                      onClick={() => setShowOrderModal(true)}
-                      className="w-full h-11 bg-[#0052B4] hover:bg-[#004192] text-white font-bold rounded-xl text-sm shadow-md transition"
-                    >
-                      <Sparkles className="mr-1.5 h-4 w-4" />
-                      Submit Order / Request Quote
-                    </Button>
-
-                    <Button
-                      onClick={handleWhatsAppInquiry}
-                      className="w-full h-10 bg-[#25D366] hover:bg-[#20BD5A] text-white font-bold rounded-xl text-xs transition inline-flex items-center justify-center gap-1.5 shadow-2xs"
-                    >
-                      <MessageCircle className="h-4 w-4 fill-current shrink-0" />
-                      Order on WhatsApp with Specs
-                    </Button>
-                  </div>
-
-                  {/* Files Uploaded Summary */}
-                  <div className="rounded-xl bg-slate-50 p-3 text-[11px] text-slate-600 space-y-1.5 border border-slate-200/70">
-                    <div className="font-semibold text-slate-800 text-xs mb-1">Files Attached:</div>
-                    <div className="flex items-center gap-1.5">
-                      <FileArchive className={cn("h-3.5 w-3.5", gerberFile ? "text-emerald-600" : "text-slate-400")} />
-                      <span>Gerber: {gerberFile ? gerberFile.name : "Not uploaded yet"}</span>
-                    </div>
-                    {assemblyEnabled && (
-                      <>
-                        <div className="flex items-center gap-1.5">
-                          <FileSpreadsheet className={cn("h-3.5 w-3.5", bomFile ? "text-emerald-600" : "text-slate-400")} />
-                          <span>BOM: {bomFile ? bomFile.name : "Not uploaded yet"}</span>
+                    <div className="space-y-2 text-xs text-slate-600">
+                      {gerberAnalysis ? (
+                        <div className="rounded-lg bg-blue-50/80 border border-blue-100 px-3 py-2 text-[10px] text-slate-700">
+                          <span className="font-semibold text-[#0052B4]">From Gerber:</span>{" "}
+                          {gerberAnalysis.layerCount} layers · {gerberAnalysis.widthMm}×
+                          {gerberAnalysis.lengthMm} mm · qty {quantity}
                         </div>
-                        <div className="flex items-center gap-1.5">
-                          <FileCode2 className={cn("h-3.5 w-3.5", cplFile ? "text-emerald-600" : "text-slate-400")} />
-                          <span>CPL: {cplFile ? cplFile.name : "Not uploaded yet"}</span>
-                        </div>
-                      </>
-                    )}
-                  </div>
+                      ) : null}
+                      <div className="flex justify-between items-center py-1 border-b border-slate-50">
+                        <span>PCB Manufacturing ({quantity} pcs)</span>
+                        <span className="font-semibold text-slate-800">
+                          Rs. {pcbCostPkr.toLocaleString()}
+                        </span>
+                      </div>
 
-                  {/* Assurances */}
-                  <div className="space-y-2 pt-1 text-[11px] text-slate-500">
-                    <div className="flex items-center gap-2">
-                      <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                      <span>100% E-test fixture & Flying probe verified</span>
+                      {assemblyEnabled && (
+                        <div className="flex justify-between items-center py-1 border-b border-slate-50 text-emerald-700">
+                          <span>
+                            PCB Assembly ({pcbaQty} boards, {assemblySide})
+                          </span>
+                          <span className="font-semibold">
+                            Rs. {assemblyCostPkr.toLocaleString()}
+                          </span>
+                        </div>
+                      )}
+
+                      {stencilEnabled && (
+                        <div className="flex justify-between items-center py-1 border-b border-slate-50 text-indigo-700">
+                          <span>SMT Stencil ({stencilType})</span>
+                          <span className="font-semibold">
+                            Rs. {stencilCostPkr.toLocaleString()}
+                          </span>
+                        </div>
+                      )}
+
+                      {shippingPkr > 0 ? (
+                        <div className="flex justify-between items-center py-1 border-b border-slate-50 text-slate-600">
+                          <span>Express handling</span>
+                          <span className="font-semibold">Rs. {shippingPkr.toLocaleString()}</span>
+                        </div>
+                      ) : null}
+
+                      <div className="flex justify-between items-center py-1 border-b border-slate-50 text-slate-500">
+                        <span>Estimated Weight</span>
+                        <span>~{weightKg} kg</span>
+                      </div>
+
+                      <div className="flex justify-between items-center py-1 text-slate-500">
+                        <span>Turnkey Lead Time</span>
+                        <span className="font-medium text-slate-700">7 - 10 Days (Pakistan)</span>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <Truck className="h-3.5 w-3.5 text-[#0052B4] shrink-0" />
-                      <span>Express TCS/Leopard delivery all across Pakistan</span>
+
+                    <div className="rounded-xl bg-slate-900 p-4 text-white">
+                      <div className="text-[11px] font-medium text-slate-400">
+                        Total Estimated Price
+                      </div>
+                      <div className="mt-1 flex items-baseline gap-1 text-2xl font-extrabold text-[#00A3E0] sm:text-3xl">
+                        Rs. {totalPkr.toLocaleString()}
+                        <span className="text-xs font-normal text-slate-400">PKR</span>
+                      </div>
+                      <div className="mt-1 text-[10px] text-slate-400">
+                        Includes pre-production DFM check & GST invoice
+                      </div>
+                    </div>
+
+                    {(assemblyEnabled || bomLcscLines.length > 0) && (
+                      <PcbQuoteBreakdown
+                        pcbCostPkr={pcbCostPkr}
+                        assemblyCostPkr={assemblyCostPkr}
+                        stencilCostPkr={stencilCostPkr}
+                        lcscConfigured={lcscConfigured}
+                        bomLines={bomLcscLines}
+                        rates={pricingRates}
+                      />
+                    )}
+
+                    <div className="space-y-2 pt-2">
+                      <Button
+                        onClick={() => setShowOrderModal(true)}
+                        className="w-full h-11 bg-[#0052B4] hover:bg-[#004192] text-white font-bold rounded-xl text-sm shadow-md transition"
+                      >
+                        <Sparkles className="mr-1.5 h-4 w-4" />
+                        Submit Order / Request Quote
+                      </Button>
+                    </div>
+
+                    <div className="rounded-xl bg-slate-50 p-3 text-[11px] text-slate-600 space-y-1.5 border border-slate-200/70">
+                      <div className="font-semibold text-slate-800 text-xs mb-1">
+                        Files Attached:
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <FileArchive
+                          className={cn(
+                            "h-3.5 w-3.5",
+                            gerberFile ? "text-emerald-600" : "text-slate-400",
+                          )}
+                        />
+                        <span>Gerber: {gerberFile ? gerberFile.name : "Not uploaded yet"}</span>
+                      </div>
+                      {assemblyEnabled && (
+                        <>
+                          <div className="flex items-center gap-1.5">
+                            <FileSpreadsheet
+                              className={cn(
+                                "h-3.5 w-3.5",
+                                bomFile ? "text-emerald-600" : "text-slate-400",
+                              )}
+                            />
+                            <span>BOM: {bomFile ? bomFile.name : "Not uploaded yet"}</span>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <FileCode2
+                              className={cn(
+                                "h-3.5 w-3.5",
+                                cplFile ? "text-emerald-600" : "text-slate-400",
+                              )}
+                            />
+                            <span>CPL: {cplFile ? cplFile.name : "Not uploaded yet"}</span>
+                          </div>
+                        </>
+                      )}
+                    </div>
+
+                    <div className="space-y-2 pt-1 text-[11px] text-slate-500">
+                      <div className="flex items-center gap-2">
+                        <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                        <span>100% E-test fixture & Flying probe verified</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Truck className="h-3.5 w-3.5 text-[#0052B4] shrink-0" />
+                        <span>Express TCS/Leopard delivery all across Pakistan</span>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -1762,28 +2276,33 @@ export function PcbInstantCalculator({
 
         {/* VIEW 3: COMPONENT SOURCING & BOM PRICING */}
         {activeTab === "component_sourcing" && (
-          <div className="rounded-3xl border-2 border-indigo-300 bg-white p-6 sm:p-8 shadow-md mb-6 animate-in fade-in-50 duration-300">
-            <div className="border-b border-slate-100 pb-4 mb-6 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="text-xl font-bold text-slate-900 sm:text-2xl flex items-center gap-2">
-                  <Grid className="h-6 w-6 text-indigo-600" />
-                  Component Sourcing & BOM Pricing
-                </h2>
-                <p className="text-xs text-slate-500 mt-1">
-                  Upload your Excel/CSV Bill of Materials for direct pricing from DigiKey, Mouser, LCSC, and verified distributors.
-                </p>
+          <div className={cn(shellClass, !compactForm && "border-indigo-300")}>
+            {showInnerHeader ? (
+              <div className="border-b border-slate-100 pb-4 mb-6 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900 sm:text-2xl flex items-center gap-2">
+                    <Grid className="h-6 w-6 text-indigo-600" />
+                    Component Sourcing & BOM Pricing
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Upload your Excel/CSV Bill of Materials for direct pricing from DigiKey, Mouser,
+                    LCSC, and verified distributors.
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1 rounded-full bg-indigo-100 px-3 py-1 text-xs font-semibold text-indigo-700">
+                  <PackageSearch className="h-3.5 w-3.5" /> 100% Genuine Guarantee
+                </span>
               </div>
-              <span className="inline-flex items-center gap-1 rounded-full bg-indigo-100 px-3 py-1 text-xs font-semibold text-indigo-700">
-                <PackageSearch className="h-3.5 w-3.5" /> 100% Genuine Guarantee
-              </span>
-            </div>
+            ) : null}
 
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-              <div className="space-y-4 lg:col-span-8">
+            <div className="grid grid-cols-1 gap-6">
+              <div className="space-y-4">
                 {/* BOM File Drop */}
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
-                    <Label className="text-xs font-medium text-slate-700">Upload Bill of Materials (BOM) *</Label>
+                    <Label className="text-xs font-medium text-slate-700">
+                      Upload Bill of Materials (BOM) *
+                    </Label>
                     <button
                       type="button"
                       onClick={downloadSampleBom}
@@ -1815,7 +2334,9 @@ export function PcbInstantCalculator({
                           <FileSpreadsheet className="h-6 w-6 text-indigo-600" />
                           <div>
                             <div>{bomFile.name}</div>
-                            <div className="text-[11px] font-normal text-slate-500">{(bomFile.size / 1024).toFixed(1)} KB ? Ready for sourcing quotation</div>
+                            <div className="text-[11px] font-normal text-slate-500">
+                              {(bomFile.size / 1024).toFixed(1)} KB ? Ready for sourcing quotation
+                            </div>
                           </div>
                         </div>
                         <Button
@@ -1833,8 +2354,12 @@ export function PcbInstantCalculator({
                     ) : (
                       <div className="py-2">
                         <FileSpreadsheet className="mx-auto h-7 w-7 text-indigo-600 mb-2" />
-                        <span className="text-xs font-bold text-slate-800">Click to upload your BOM (.xlsx, .xls, .csv)</span>
-                        <p className="mt-1 text-[11px] text-slate-500">Include Designator, Part Number, Footprint, and Quantity</p>
+                        <span className="text-xs font-bold text-slate-800">
+                          Click to upload your BOM (.xlsx, .xls, .csv)
+                        </span>
+                        <p className="mt-1 text-[11px] text-slate-500">
+                          Include Designator, Part Number, Footprint, and Quantity
+                        </p>
                       </div>
                     )}
                   </div>
@@ -1842,7 +2367,9 @@ export function PcbInstantCalculator({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <Label className="text-xs font-medium text-slate-700">Target Assembly Quantity</Label>
+                    <Label className="text-xs font-medium text-slate-700">
+                      Target Assembly Quantity
+                    </Label>
                     <Input
                       value={sourcingQuantity}
                       onChange={(e) => setSourcingQuantity(e.target.value)}
@@ -1851,7 +2378,9 @@ export function PcbInstantCalculator({
                     />
                   </div>
                   <div>
-                    <Label className="text-xs font-medium text-slate-700">Preferred Suppliers</Label>
+                    <Label className="text-xs font-medium text-slate-700">
+                      Preferred Suppliers
+                    </Label>
                     <Input
                       value={sourcingPreference}
                       onChange={(e) => setSourcingPreference(e.target.value)}
@@ -1862,7 +2391,9 @@ export function PcbInstantCalculator({
                 </div>
 
                 <div>
-                  <Label className="text-xs font-medium text-slate-700">Special Sourcing Notes / Hard-to-Find ICs</Label>
+                  <Label className="text-xs font-medium text-slate-700">
+                    Special Sourcing Notes / Hard-to-Find ICs
+                  </Label>
                   <textarea
                     rows={3}
                     value={clientNotes}
@@ -1871,44 +2402,12 @@ export function PcbInstantCalculator({
                     className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/50 p-3 text-xs leading-relaxed focus:border-indigo-600 focus:outline-hidden"
                   />
                 </div>
-              </div>
-
-              {/* Right Summary */}
-              <div className="space-y-4 lg:col-span-4">
-                <div className="rounded-2xl border border-indigo-100 bg-indigo-50/50 p-5 text-xs text-indigo-950 space-y-3">
-                  <div className="font-bold text-sm text-indigo-900">Procurement Advantages:</div>
-                  <div className="flex items-start gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-indigo-600 shrink-0 mt-0.5" />
-                    <span>Anti-counterfeit verification with certificate of conformance</span>
-                  </div>
-                  <div className="flex items-start gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-indigo-600 shrink-0 mt-0.5" />
-                    <span>Direct import from authorized distributors with customs handling</span>
-                  </div>
-                  <div className="flex items-start gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-indigo-600 shrink-0 mt-0.5" />
-                    <span>Fair market BOM pricing in PKR with zero hidden clearance fees</span>
-                  </div>
-                  <div className="flex items-start gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-indigo-600 shrink-0 mt-0.5" />
-                    <span>Seamless integration with our SMT Pick-and-Place line</span>
-                  </div>
-                </div>
 
                 <Button
                   onClick={() => setShowOrderModal(true)}
-                  className="w-full h-11 bg-indigo-700 hover:bg-indigo-800 text-white font-bold rounded-xl text-sm shadow-md"
+                  className="w-full h-11 bg-[#0052B4] hover:bg-[#004192] text-white font-bold rounded-xl text-sm shadow-sm"
                 >
-                  <Sparkles className="mr-1.5 h-4 w-4" />
-                  Request BOM Pricing Quote
-                </Button>
-
-                <Button
-                  onClick={handleWhatsAppInquiry}
-                  className="w-full h-10 bg-[#25D366] hover:bg-[#20BD5A] text-white font-bold rounded-xl text-xs"
-                >
-                  <MessageCircle className="h-4 w-4 fill-current mr-1.5" />
-                  Send BOM on WhatsApp
+                  Submit quote request
                 </Button>
               </div>
             </div>
@@ -1917,26 +2416,31 @@ export function PcbInstantCalculator({
 
         {/* VIEW 4: EQUIPMENT SUPPLY QUOTE */}
         {activeTab === "equipment_supply" && (
-          <div className="rounded-3xl border-2 border-amber-300 bg-white p-6 sm:p-8 shadow-md mb-6 animate-in fade-in-50 duration-300">
-            <div className="border-b border-slate-100 pb-4 mb-6 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="text-xl font-bold text-slate-900 sm:text-2xl flex items-center gap-2">
-                  <Wrench className="h-6 w-6 text-amber-600" />
-                  Equipment & Testing Instruments Supply
-                </h2>
-                <p className="text-xs text-slate-500 mt-1">
-                  Procurement and delivery of professional SMT assembly lines, testing tools, multimeters, and laboratory benches.
-                </p>
-              </div>
-              <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
-                <Truck className="h-3.5 w-3.5" /> Official Warranty in Pakistan
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-              <div className="space-y-4 lg:col-span-8">
+          <div className={cn(shellClass, !compactForm && "border-amber-300")}>
+            {showInnerHeader ? (
+              <div className="border-b border-slate-100 pb-4 mb-6 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <Label className="text-xs font-medium text-slate-700">Equipment Category Needed</Label>
+                  <h2 className="text-xl font-bold text-slate-900 sm:text-2xl flex items-center gap-2">
+                    <Wrench className="h-6 w-6 text-amber-600" />
+                    Equipment & Testing Instruments Supply
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Procurement and delivery of professional SMT assembly lines, testing tools,
+                    multimeters, and laboratory benches.
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
+                  <Truck className="h-3.5 w-3.5" /> Official Warranty in Pakistan
+                </span>
+              </div>
+            ) : null}
+
+            <div className="grid grid-cols-1 gap-6">
+              <div className="space-y-4">
+                <div>
+                  <Label className="text-xs font-medium text-slate-700">
+                    Equipment Category Needed
+                  </Label>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {[
                       "SMT Soldering & Rework Station",
@@ -1960,7 +2464,9 @@ export function PcbInstantCalculator({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <Label className="text-xs font-medium text-slate-700">Preferred Brand / Model</Label>
+                    <Label className="text-xs font-medium text-slate-700">
+                      Preferred Brand / Model
+                    </Label>
                     <Input
                       value={equipmentBrand}
                       onChange={(e) => setEquipmentBrand(e.target.value)}
@@ -1969,8 +2475,12 @@ export function PcbInstantCalculator({
                     />
                   </div>
                   <div>
-                    <Label className="text-xs font-medium text-slate-700">Target Quantity / Units</Label>
+                    <Label className="text-xs font-medium text-slate-700">
+                      Target Quantity / Units
+                    </Label>
                     <Input
+                      value={equipmentQuantity}
+                      onChange={(e) => setEquipmentQuantity(e.target.value)}
                       placeholder="e.g. 1 unit, 3 lab sets"
                       className="mt-1 h-9 text-xs"
                     />
@@ -1978,7 +2488,9 @@ export function PcbInstantCalculator({
                 </div>
 
                 <div>
-                  <Label className="text-xs font-medium text-slate-700">Model Specifications & Requirements</Label>
+                  <Label className="text-xs font-medium text-slate-700">
+                    Model Specifications & Requirements
+                  </Label>
                   <textarea
                     rows={4}
                     value={equipmentNotes}
@@ -1987,40 +2499,12 @@ export function PcbInstantCalculator({
                     className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/50 p-3 text-xs leading-relaxed focus:border-amber-500 focus:outline-hidden"
                   />
                 </div>
-              </div>
-
-              {/* Right Summary */}
-              <div className="space-y-4 lg:col-span-4">
-                <div className="rounded-2xl border border-amber-100 bg-amber-50/50 p-5 text-xs text-amber-950 space-y-3">
-                  <div className="font-bold text-sm text-amber-900">Lab Procurement Benefits:</div>
-                  <div className="flex items-start gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
-                    <span>Official 1-Year Local Warranty in Islamabad/Pakistan</span>
-                  </div>
-                  <div className="flex items-start gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
-                    <span>Free on-site demonstration and setup assistance</span>
-                  </div>
-                  <div className="flex items-start gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
-                    <span>GST tax invoices for universities, R&D labs, and defense projects</span>
-                  </div>
-                </div>
 
                 <Button
                   onClick={() => setShowOrderModal(true)}
-                  className="w-full h-11 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl text-sm shadow-md"
+                  className="w-full h-11 bg-[#0052B4] hover:bg-[#004192] text-white font-bold rounded-xl text-sm shadow-sm"
                 >
-                  <Sparkles className="mr-1.5 h-4 w-4" />
-                  Request Equipment Price
-                </Button>
-
-                <Button
-                  onClick={handleWhatsAppInquiry}
-                  className="w-full h-10 bg-[#25D366] hover:bg-[#20BD5A] text-white font-bold rounded-xl text-xs"
-                >
-                  <MessageCircle className="h-4 w-4 fill-current mr-1.5" />
-                  Ask Availability on WhatsApp
+                  Submit quote request
                 </Button>
               </div>
             </div>
@@ -2049,7 +2533,9 @@ export function PcbInstantCalculator({
                 </div>
                 <h3 className="mt-4 text-xl font-bold text-slate-900">Quote Request Submitted!</h3>
                 <p className="mt-2 text-xs text-slate-600 leading-relaxed max-w-sm mx-auto">
-                  Thank you, <span className="font-semibold text-slate-800">{clientName}</span>. Your request and files have been sent to SmartZone engineers. We will verify your files and contact you within 2 hours.
+                  Thank you, <span className="font-semibold text-slate-800">{clientName}</span>.
+                  Your request and files have been sent to SmartZone engineers. We will verify your
+                  files and contact you within 2 hours.
                 </p>
                 <div className="mt-6 flex flex-wrap justify-center gap-3">
                   <Button
@@ -2076,17 +2562,24 @@ export function PcbInstantCalculator({
                     {activeTab === "fabrication"
                       ? "Submit PCB & Assembly Quote"
                       : activeTab === "project_design"
-                      ? "Submit Project Design Request"
-                      : activeTab === "component_sourcing"
-                      ? "Submit BOM Sourcing Request"
-                      : "Submit Equipment Supply Quote"}
+                        ? "Submit Project Design Request"
+                        : activeTab === "component_sourcing"
+                          ? "Submit BOM Sourcing Request"
+                          : "Submit Equipment Supply Quote"}
                   </h3>
                   {activeTab === "fabrication" && (
                     <p className="text-xs text-slate-500">
-                      Total Estimated: <span className="font-bold text-[#0052B4]">Rs. {totalPkr.toLocaleString()} PKR</span>
+                      Total Estimated:{" "}
+                      <span className="font-bold text-[#0052B4]">
+                        Rs. {totalPkr.toLocaleString()} PKR
+                      </span>
                     </p>
                   )}
                 </div>
+
+                {gerberAnalysis && activeTab === "fabrication" ? (
+                  <GerberPreviewStrip analysis={gerberAnalysis} />
+                ) : null}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
@@ -2136,7 +2629,9 @@ export function PcbInstantCalculator({
                 </div>
 
                 <div>
-                  <Label className="text-xs text-slate-700">Project Notes / Instructions (Optional)</Label>
+                  <Label className="text-xs text-slate-700">
+                    Project Notes / Instructions (Optional)
+                  </Label>
                   <textarea
                     rows={2}
                     value={clientNotes}
@@ -2150,20 +2645,20 @@ export function PcbInstantCalculator({
                   <div className="font-semibold text-slate-800">Files to be submitted:</div>
                   {activeTab === "fabrication" && (
                     <>
-                      <div>? Gerber: {gerberFile ? gerberFile.name : "None (will email later)"}</div>
+                      <div>Gerber: {gerberFile ? gerberFile.name : "None (will email later)"}</div>
                       {assemblyEnabled && (
                         <>
-                          <div>? BOM: {bomFile ? bomFile.name : "None"}</div>
-                          <div>? CPL: {cplFile ? cplFile.name : "None"}</div>
+                          <div>BOM: {bomFile ? bomFile.name : "None"}</div>
+                          <div>CPL: {cplFile ? cplFile.name : "None"}</div>
                         </>
                       )}
                     </>
                   )}
                   {activeTab === "project_design" && (
-                    <div>? Attachment: {projectDocsFile ? projectDocsFile.name : "None"}</div>
+                    <div>Attachment: {projectDocsFile ? projectDocsFile.name : "None"}</div>
                   )}
                   {activeTab === "component_sourcing" && (
-                    <div>? BOM: {bomFile ? bomFile.name : "None"}</div>
+                    <div>BOM: {bomFile ? bomFile.name : "None"}</div>
                   )}
                 </div>
 

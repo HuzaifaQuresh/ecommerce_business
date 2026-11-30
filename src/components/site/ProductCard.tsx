@@ -6,7 +6,7 @@ import { useCart } from "@/contexts/CartContext";
 import { useWishlist } from "@/contexts/WishlistContext";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { optimizeProductImageUrl, productImageSizes, productImageSrcSet } from "@/lib/product-image";
+import { ProductStorefrontImage } from "@/components/site/ProductStorefrontImage";
 import { cn } from "@/lib/utils";
 
 export type Product = {
@@ -23,6 +23,10 @@ export type Product = {
   stock: number;
   specs?: Record<string, unknown>;
   tags?: string[];
+  /** Editor "Card heading": shorter name for listing cards. */
+  card_heading?: string | null;
+  /** Editor "Badge", e.g. "New". */
+  badge?: string | null;
 };
 
 export const ProductCard = React.memo(function ProductCard({
@@ -37,7 +41,33 @@ export const ProductCard = React.memo(function ProductCard({
   const { add } = useCart();
   const { isWishlisted, toggleWishlist } = useWishlist();
   const original = p.discount_pct > 0 ? p.price_pkr / (1 - p.discount_pct / 100) : null;
-  const inStock = p.availability === "in_stock" && p.stock > 0;
+  const stockQty = Math.max(0, Math.floor(Number(p.stock) || 0));
+  const inStock = p.availability === "in_stock" && stockQty > 0;
+  const discontinued = p.availability === "obsolete";
+  /** 0 units left (or marked on demand) → still orderable, shown as "Available on demand". */
+  const onDemand =
+    !discontinued &&
+    p.availability !== "coming_soon" &&
+    (p.availability === "on_demand" || stockQty <= 0);
+  const orderable = inStock || onDemand;
+  const lowStock = inStock && stockQty <= 5;
+  const stockLabel = discontinued
+    ? "Discontinued"
+    : p.availability === "coming_soon"
+      ? "Coming soon"
+      : onDemand
+        ? "Available on demand"
+        : lowStock
+          ? `Only ${stockQty} left`
+          : "In stock";
+  const stockTone =
+    discontinued || p.availability === "coming_soon"
+      ? "text-slate-500"
+      : onDemand
+        ? "text-[#0052B4]"
+        : lowStock
+          ? "text-amber-700"
+          : "text-emerald-600";
   const detailTo = "/products/$slug" as const;
   const productSlug = p.slug || p.id;
   const isFav = isWishlisted(p.id);
@@ -58,7 +88,7 @@ export const ProductCard = React.memo(function ProductCard({
   const onAdd = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    if (!inStock) {
+    if (!orderable) {
       toast.error("Item not available");
       return;
     }
@@ -71,14 +101,12 @@ export const ProductCard = React.memo(function ProductCard({
         slug: productSlug,
       },
       1,
-      p.availability === "in_stock" ? { maxStock: Math.max(0, Number(p.stock) || 0) } : undefined,
+      inStock ? { maxStock: stockQty } : undefined,
     );
   };
 
-  // Generate a mock but stable rating and review count based on the product ID hash for consistency
-  const stableHash = String(p.id ?? p.slug ?? "").split("").reduce((acc, char) => acc + char.charCodeAt(0), 0);
-  const ratingValue = p.rating ?? 4.0 + (stableHash % 10) / 10; // 4.0 to 4.9
-  const reviewCount = 5 + (stableHash % 145); // 5 to 149 reviews
+  // Only show a rating the product actually has — never invented review counts.
+  const ratingValue = typeof p.rating === "number" && p.rating > 0 ? p.rating : null;
 
   if (view === "list") {
     return (
@@ -88,16 +116,19 @@ export const ProductCard = React.memo(function ProductCard({
           params={{ slug: productSlug }}
           className="relative flex h-28 w-28 sm:h-36 sm:w-36 shrink-0 items-center justify-center rounded-md bg-[#F8FAFC] border border-[#E2E8F0] overflow-hidden"
         >
-          <img
-            src={optimizeProductImageUrl(p.image_url, "card")}
-            srcSet={productImageSrcSet(p.image_url, "card")}
-            sizes={productImageSizes("card")}
-            alt={p.title ? `${p.title} - SmartZone Pakistan` : "IoT Smart Home Device - SmartZone Pakistan"}
+          <ProductStorefrontImage
+            imageUrl={p.image_url}
+            slug={productSlug}
+            title={p.title}
+            category={p.category}
+            alt={
+              p.title
+                ? `${p.title} - SmartZone Pakistan`
+                : "IoT Smart Home Device - SmartZone Pakistan"
+            }
             width={144}
             height={144}
-            loading={priority ? "eager" : "lazy"}
-            decoding="async"
-            fetchPriority={priority ? "high" : "low"}
+            priority={priority}
             className="mx-auto max-h-full max-w-full object-contain object-center group-hover:scale-105 transition duration-500"
           />
           {p.discount_pct > 0 && (
@@ -116,17 +147,14 @@ export const ProductCard = React.memo(function ProductCard({
                 title={p.title}
                 className="text-sm font-semibold text-[#0B192C] leading-snug line-clamp-2 h-10 hover:text-[#0052B4] transition-colors mt-1"
               >
-                {p.title}
+                {p.card_heading || p.title}
               </h3>
-              <div className="flex items-center gap-1.5 mt-1.5 text-xs">
-                <div className="flex items-center text-[#F59E0B]">
+              {ratingValue ? (
+                <div className="flex items-center gap-1 mt-1.5 text-xs text-[#F59E0B]">
                   <Star className="h-3.5 w-3.5 fill-current" />
-                  <span className="font-bold text-[#0B192C] ml-1 text-xs">
-                    {ratingValue.toFixed(1)}
-                  </span>
+                  <span className="font-bold text-[#0B192C] text-xs">{ratingValue.toFixed(1)}</span>
                 </div>
-                <span className="text-slate-400 text-[11px]">({reviewCount} reviews)</span>
-              </div>
+              ) : null}
             </Link>
           </div>
 
@@ -143,20 +171,30 @@ export const ProductCard = React.memo(function ProductCard({
                 )}
               </div>
               <span
-                className={`inline-block text-[10px] font-bold px-2 py-0.5 rounded-full mt-2 ${inStock ? "bg-emerald-50 text-emerald-600 border border-emerald-100" : "bg-slate-100 text-slate-500"}`}
+                className={cn(
+                  "inline-block text-[10px] font-bold px-2 py-0.5 rounded-full mt-2 border",
+                  onDemand
+                    ? "bg-blue-50 text-[#0052B4] border-blue-100"
+                    : lowStock
+                      ? "bg-amber-50 text-amber-700 border-amber-200"
+                      : inStock
+                        ? "bg-emerald-50 text-emerald-600 border-emerald-100"
+                        : "bg-slate-100 text-slate-500 border-slate-200",
+                )}
               >
-                {inStock ? "In Stock" : "Out of Stock"}
+                {stockLabel}
               </span>
             </div>
             <div>
               <Button
                 size="sm"
                 onClick={onAdd}
-                disabled={!inStock}
+                disabled={!orderable}
                 className="bg-[#FF7A00] hover:bg-[#E56E00] text-white font-bold h-9 px-4 shadow-sm transition"
                 aria-label={`Add ${p.title} to cart`}
               >
-                <ShoppingCart className="h-4 w-4 mr-1.5" /> Add to Cart
+                <ShoppingCart className="h-4 w-4 mr-1.5" />{" "}
+                {discontinued ? "Unavailable" : "Add to Cart"}
               </Button>
             </div>
           </div>
@@ -172,16 +210,19 @@ export const ProductCard = React.memo(function ProductCard({
         params={{ slug: productSlug }}
         className="relative flex aspect-[4/3] items-center justify-center bg-[#F8FAFC] border-b border-[#E2E8F0] overflow-hidden"
       >
-        <img
-          src={optimizeProductImageUrl(p.image_url, "card")}
-          srcSet={productImageSrcSet(p.image_url, "card")}
-          sizes={productImageSizes("card")}
-          alt={p.title ? `${p.title} - SmartZone Pakistan` : "IoT Smart Home Device - SmartZone Pakistan"}
+        <ProductStorefrontImage
+          imageUrl={p.image_url}
+          slug={productSlug}
+          title={p.title}
+          category={p.category}
+          alt={
+            p.title
+              ? `${p.title} - SmartZone Pakistan`
+              : "IoT Smart Home Device - SmartZone Pakistan"
+          }
           width={360}
           height={270}
-          loading={priority ? "eager" : "lazy"}
-          decoding="async"
-          fetchPriority={priority ? "high" : "low"}
+          priority={priority}
           className="max-h-full max-w-full object-contain object-center group-hover:scale-105 transition duration-500"
         />
         {p.discount_pct > 0 && (
@@ -189,6 +230,11 @@ export const ProductCard = React.memo(function ProductCard({
             -{p.discount_pct}%
           </span>
         )}
+        {p.badge ? (
+          <span className="absolute bottom-2 left-2 bg-[#0B192C] text-white text-[10px] sm:text-xs font-bold px-2 py-0.5 rounded shadow-xs">
+            {p.badge}
+          </span>
+        ) : null}
         <button
           type="button"
           onClick={onToggleFav}
@@ -204,11 +250,6 @@ export const ProductCard = React.memo(function ProductCard({
             className={cn("h-3.5 w-3.5 sm:h-4 sm:w-4", isFav && "fill-rose-500 text-rose-500")}
           />
         </button>
-        {!inStock && (
-          <span className="absolute bottom-2 right-2 bg-slate-900/85 text-white text-[9px] font-bold px-2 py-0.5 rounded">
-            Out of Stock
-          </span>
-        )}
       </Link>
       <div className="p-3 flex flex-col flex-1 justify-between bg-white">
         <Link to={detailTo} params={{ slug: productSlug }} className="block">
@@ -219,17 +260,16 @@ export const ProductCard = React.memo(function ProductCard({
             title={p.title}
             className="text-sm font-semibold text-[#0B192C] leading-snug line-clamp-2 h-10 hover:text-[#0052B4] transition-colors mt-1"
           >
-            {p.title}
+            {p.card_heading || p.title}
           </h3>
-          <div className="flex items-center gap-1 mt-1 text-[10px] sm:text-xs">
-            <div className="flex items-center text-[#F59E0B]">
+          {ratingValue ? (
+            <div className="flex items-center gap-1 mt-1 text-[10px] sm:text-xs text-[#F59E0B]">
               <Star className="h-3 w-3 sm:h-3.5 sm:w-3.5 fill-current" />
-              <span className="font-bold text-[#0B192C] ml-0.5 text-[10px] sm:text-xs">
+              <span className="font-bold text-[#0B192C] text-[10px] sm:text-xs">
                 {ratingValue.toFixed(1)}
               </span>
             </div>
-            <span className="text-slate-400 text-[10px]">({reviewCount})</span>
-          </div>
+          ) : null}
           <div className="mt-2.5">
             <div className="flex items-baseline gap-1.5 flex-wrap">
               <span className="text-sm sm:text-base font-black text-[#0B192C] leading-none">
@@ -244,14 +284,16 @@ export const ProductCard = React.memo(function ProductCard({
           </div>
         </Link>
         <div className="mt-3">
+          <p className={cn("mb-1.5 text-[10px] font-semibold", stockTone)}>{stockLabel}</p>
           <Button
             size="sm"
             className="w-full bg-[#FF7A00] hover:bg-[#E56E00] text-white font-bold h-8 text-xs transition shadow-xs"
             onClick={onAdd}
-            disabled={!inStock}
+            disabled={!orderable}
             aria-label={`Add ${p.title} to cart`}
           >
-            <ShoppingCart className="h-3.5 w-3.5 mr-1.5" /> Add to Cart
+            <ShoppingCart className="h-3.5 w-3.5 mr-1.5" />{" "}
+            {discontinued ? "Unavailable" : "Add to Cart"}
           </Button>
         </div>
       </div>

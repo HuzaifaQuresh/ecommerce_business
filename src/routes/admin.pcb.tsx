@@ -19,7 +19,6 @@ import {
 import { readableEmailBody } from "@/lib/email-text";
 import { usePersistedDraft } from "@/hooks/usePersistedDraft";
 import { useAuth } from "@/hooks/useAuth";
-import { PcbPageEditor } from "@/components/admin/PcbPageEditor";
 import { DashboardPageHeader, EmptyState, SectionCard } from "@/components/site/PageLayout";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -37,6 +36,8 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
+import { LcscIntegrationCard } from "@/components/admin/LcscIntegrationCard";
+import { PcbPricingCard } from "@/components/admin/PcbPricingCard";
 import {
   CircuitBoard,
   ExternalLink,
@@ -47,53 +48,37 @@ import {
   Trash2,
   Download,
   Copy,
-  Check,
 } from "lucide-react";
 
 export const Route = createFileRoute("/admin/pcb")({
   component: AdminPcbPage,
 });
 
-type PcbAdminTab = "page" | "quotes";
-
 function AdminPcbPage() {
-  const [tab, setTab] = useState<PcbAdminTab>("page");
-
   return (
     <div className="space-y-6">
       <DashboardPageHeader
-        title="PCB page"
-        description="Edit storefront /pcb content (images, copy, flow) and review customer quote uploads."
+        title="PCB quote requests"
+        description="Submissions from /quote with ZIP/BOM/Gerber files. Edit storefront /pcb under Settings, PCB page section."
         actions={
-          <Button type="button" variant="outline" size="sm" asChild>
-            <Link to="/pcb" target="_blank" rel="noopener noreferrer">
-              <ExternalLink className="mr-2 h-4 w-4" />
-              Live PCB page
-            </Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" size="sm" asChild>
+              <Link to="/admin/settings" hash="settings-pcb">
+                Edit PCB page (Settings)
+              </Link>
+            </Button>
+            <Button type="button" variant="outline" size="sm" asChild>
+              <Link to="/quote" target="_blank" rel="noopener noreferrer">
+                <ExternalLink className="mr-2 h-4 w-4" />
+                Live quote form
+              </Link>
+            </Button>
+          </div>
         }
       />
-
-      <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          size="sm"
-          variant={tab === "page" ? "default" : "outline"}
-          onClick={() => setTab("page")}
-        >
-          Page content & images
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant={tab === "quotes" ? "default" : "outline"}
-          onClick={() => setTab("quotes")}
-        >
-          Quote requests (ZIP / files)
-        </Button>
-      </div>
-
-      {tab === "page" ? <PcbPageEditor /> : <AdminPcbQuotes />}
+      <LcscIntegrationCard />
+      <PcbPricingCard />
+      <AdminPcbQuotes />
     </div>
   );
 }
@@ -242,7 +227,7 @@ function AdminPcbQuotes() {
         <EmptyState
           icon={CircuitBoard}
           title="No PCB quotes yet"
-          description="When customers submit the quote form on /pcb (with optional ZIP/RAR), requests appear here."
+          description="One entry per submitted quote on /quote — contact details and downloadable ZIP/BOM/Gerber links."
         />
       ) : (
         <div className="grid gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]">

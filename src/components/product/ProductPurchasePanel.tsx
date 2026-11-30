@@ -35,9 +35,21 @@ import { cn } from "@/lib/utils";
 type Props = {
   product: ProductRow;
   activeVoucher?: Voucher | null;
+  /** Small label above the title (editor "Kicker"). */
+  kicker?: string;
+  /** When set, shows a "Get a quote" link that jumps to the quote form. */
+  quoteButtonText?: string;
+  /** Small card label, e.g. "New". */
+  badge?: string;
 };
 
-export function ProductPurchasePanel({ product, activeVoucher }: Props) {
+export function ProductPurchasePanel({
+  product,
+  activeVoucher,
+  kicker,
+  quoteButtonText,
+  badge,
+}: Props) {
   const { add } = useCart();
   const { user } = useAuth();
   const { isWishlisted, toggleWishlist, setDrawerOpen: openWishlistDrawer } = useWishlist();
@@ -48,8 +60,13 @@ export function ProductPurchasePanel({ product, activeVoucher }: Props) {
 
   const discountPct = Number(product.discount_pct) || 0;
   const pricePkr = Number(product.price_pkr) || 0;
-  const inStock = product.availability === "in_stock" && product.stock > 0;
-  const maxStock = product.availability === "in_stock" ? Math.max(0, Number(product.stock) || 0) : undefined;
+  /** No price = quote-only product: hide cart buttons, show "Get a quote". */
+  const quoteOnly = !(pricePkr > 0);
+  const inStock = !quoteOnly && product.availability === "in_stock" && product.stock > 0;
+  /** Sold out items are still sold — "Available on demand" (supplier lead time). */
+  const orderable = !quoteOnly && (inStock || product.availability === "on_demand");
+  const maxStock =
+    product.availability === "in_stock" ? Math.max(0, Number(product.stock) || 0) : undefined;
   const original = discountPct > 0 ? pricePkr / (1 - discountPct / 100) : null;
 
   const safeTags = Array.isArray(product.tags) ? product.tags : [];
@@ -88,7 +105,7 @@ export function ProductPurchasePanel({ product, activeVoucher }: Props) {
   };
 
   const buyNow = () => {
-    if (!inStock) {
+    if (!orderable) {
       toast.error("Item not available");
       return;
     }
@@ -106,8 +123,6 @@ export function ProductPurchasePanel({ product, activeVoucher }: Props) {
   };
 
   const isFav = isWishlisted(product.id);
-
-
 
   const handleAddToCart = () => {
     const capped = maxStock !== undefined ? Math.min(qty, maxStock) : qty;
@@ -170,22 +185,29 @@ export function ProductPurchasePanel({ product, activeVoucher }: Props) {
   return (
     <div>
       <div className="text-xs text-slate-500 uppercase tracking-wider font-semibold">
-        {product.manufacturer || "SmartZone"}
+        {kicker?.trim() || product.manufacturer || "SmartZone"}
+        {badge?.trim() ? (
+          <span className="ml-2 rounded bg-[#FF7A00] px-1.5 py-0.5 text-[10px] font-bold normal-case tracking-normal text-white">
+            {badge.trim()}
+          </span>
+        ) : null}
       </div>
       <h1 className="text-2xl sm:text-3xl font-bold mt-1 text-[#0B192C]">{product.title}</h1>
       <div className="flex items-center gap-2 mt-2 text-sm">
-        <div className="flex items-center gap-1 text-[#F59E0B]">
-          <Star className="h-4 w-4 fill-current" />
-          <span className="text-[#0B192C] font-bold">{product.rating}</span>
-        </div>
-        <span className="text-slate-500">• {product.category}</span>
+        {Number(product.rating) > 0 ? (
+          <div className="flex items-center gap-1 text-[#F59E0B]">
+            <Star className="h-4 w-4 fill-current" />
+            <span className="text-[#0B192C] font-bold">{Number(product.rating).toFixed(1)}</span>
+          </div>
+        ) : null}
+        <span className="text-slate-500">{product.category}</span>
       </div>
 
       <div className="mt-5 flex flex-wrap items-end gap-3">
         <span className="text-3xl sm:text-4xl font-black text-[#0B192C]">
-          {fmtPKR(product.price_pkr)}
+          {quoteOnly ? "Price on request" : fmtPKR(product.price_pkr)}
         </span>
-        {original && (
+        {!quoteOnly && original && (
           <>
             <span className="text-lg text-slate-400 line-through">
               {fmtPKR(Math.round(original))}
@@ -208,7 +230,13 @@ export function ProductPurchasePanel({ product, activeVoucher }: Props) {
       <div className="mt-4">
         <Badge
           variant={inStock ? "default" : "secondary"}
-          className={inStock ? "bg-emerald-600 text-white font-semibold" : ""}
+          className={
+            inStock
+              ? "bg-emerald-600 text-white font-semibold"
+              : orderable
+                ? "bg-blue-50 text-[#0052B4] border border-blue-200 font-semibold"
+                : ""
+          }
         >
           {AVAILABILITY_LABEL[product.availability || "in_stock"] || "In Stock"}
           {inStock && ` • ${product.stock} available`}
@@ -278,19 +306,28 @@ export function ProductPurchasePanel({ product, activeVoucher }: Props) {
             <span className="text-xs text-emerald-700 font-semibold bg-emerald-50 px-3 py-1.5 rounded-full border border-emerald-200">
               {product.stock > 0 ? `${product.stock} in stock` : "In Stock"}
             </span>
+          ) : orderable ? (
+            <span className="text-xs text-[#0052B4] font-semibold bg-blue-50 px-3 py-1.5 rounded-full border border-blue-200">
+              Available on demand
+            </span>
           ) : (
-            <span className="text-xs text-rose-700 font-semibold bg-rose-50 px-3 py-1.5 rounded-full border border-rose-200">
-              Out of Stock
+            <span className="text-xs text-slate-600 font-semibold bg-slate-100 px-3 py-1.5 rounded-full border border-slate-200">
+              Currently unavailable
             </span>
           )}
         </div>
 
         {/* Action Buttons: Add to Cart and Buy Now */}
-        <div className="flex flex-col sm:flex-row items-stretch gap-3 pt-1">
+        <div
+          className={cn(
+            "flex flex-col sm:flex-row items-stretch gap-3 pt-1",
+            quoteOnly && "hidden",
+          )}
+        >
           <Button
             size="lg"
             variant="outline"
-            disabled={!inStock}
+            disabled={!orderable}
             onClick={handleAddToCart}
             className="flex-1 h-12 py-3.5 border-2 border-[#0052B4] text-[#0052B4] bg-white hover:bg-blue-50 font-bold rounded-xl text-sm sm:text-base transition inline-flex items-center justify-center gap-2"
           >
@@ -300,7 +337,7 @@ export function ProductPurchasePanel({ product, activeVoucher }: Props) {
 
           <Button
             size="lg"
-            disabled={!inStock}
+            disabled={!orderable}
             onClick={buyNow}
             className="flex-1 h-12 py-3.5 bg-[#FF7A00] hover:bg-[#E56E00] text-white font-bold rounded-xl text-sm sm:text-base shadow-md hover:shadow-lg transition inline-flex items-center justify-center gap-2 border-0"
           >
@@ -379,6 +416,12 @@ export function ProductPurchasePanel({ product, activeVoucher }: Props) {
         </button>
       </div>
 
+      {quoteButtonText ? (
+        <Button asChild variant="outline" className="mt-4 w-full min-h-[44px] font-semibold">
+          <a href="#quote">{quoteButtonText}</a>
+        </Button>
+      ) : null}
+
       <div className="mt-8 grid grid-cols-3 gap-3 text-xs text-muted-foreground">
         {[
           [ShieldCheck, "1-Year Warranty"],
@@ -405,8 +448,8 @@ export function ProductPurchasePanel({ product, activeVoucher }: Props) {
         setQty={setQty}
         onAddToCart={handleAddToCart}
         onBuyNow={buyNow}
-        
-        inStock={inStock}
+
+        inStock={orderable}
       />
     </div>
   );

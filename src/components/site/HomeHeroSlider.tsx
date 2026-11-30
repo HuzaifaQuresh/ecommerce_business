@@ -155,6 +155,8 @@ export function HomeHeroSlider() {
               ) : (
                 <>
                   <div className="pointer-events-none absolute inset-x-0 bottom-0 h-36 sm:h-44 bg-gradient-to-t from-[#0B192C]/90 via-[#0B192C]/35 to-transparent" />
+                  {/* Left scrim so white heading text stays readable on bright product photos */}
+                  <div className="pointer-events-none absolute inset-y-0 left-0 w-full sm:w-[65%] bg-gradient-to-r from-[#0B192C]/85 via-[#0B192C]/55 to-transparent" />
 
                   <div className="relative z-10 h-full p-5 sm:p-8 lg:p-10 flex flex-col justify-end">
                     <div className="max-w-xl">

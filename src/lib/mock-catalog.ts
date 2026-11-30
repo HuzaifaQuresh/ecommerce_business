@@ -1,4 +1,5 @@
 import type { ProductRow } from "@/types/commerce";
+import { enrichCatalogProductImage } from "@/lib/product-image";
 import {
   getServerProductsFn,
   saveServerProductFn,
@@ -18,7 +19,7 @@ const BASE_HARDWARE_PRODUCTS: ProductRow[] = [
     slug: "raspberry-pi-5-8gb",
     description: "Quad-core ARM Cortex-A76, 8GB RAM for edge AI & industrial IoT.",
     category: "Raspberry Pi",
-    price_pkr: 32000,
+    price_pkr: 28000,
     stock: 18,
     image_url: "https://images.unsplash.com/photo-1518770660439-4636190af475?w=600&auto=format&fit=crop&q=80",
     manufacturer: "Raspberry Pi",
@@ -45,7 +46,7 @@ const BASE_HARDWARE_PRODUCTS: ProductRow[] = [
     slug: "esp32-wroom-devkit",
     description: "Wi-Fi + BLE dual-core MCU for smart IoT prototyping.",
     category: "ESP32 / MCU Boards",
-    price_pkr: 1450,
+    price_pkr: 1250,
     stock: 200,
     image_url: "https://images.unsplash.com/photo-1676955741614-3c6d3867f11a?w=600&auto=format&fit=crop&q=80",
     manufacturer: "Espressif",
@@ -69,7 +70,7 @@ const BASE_HARDWARE_PRODUCTS: ProductRow[] = [
     slug: "relay-8ch-opto",
     description: "10A relay board with optical isolation for PLC & Arduino automation.",
     category: "Connectors",
-    price_pkr: 1450,
+    price_pkr: 1000,
     stock: 85,
     image_url: "https://images.unsplash.com/photo-1581092334651-ddf19d754e3e?w=600&auto=format&fit=crop&q=80",
     manufacturer: "Generic",
@@ -111,7 +112,7 @@ const BASE_HARDWARE_PRODUCTS: ProductRow[] = [
     slug: "creality-ender-3-v3",
     description: "Precision FDM 3D printer with auto-bed leveling for rapid prototyping.",
     category: "3D Printer",
-    price_pkr: 89000,
+    price_pkr: 90000,
     stock: 8,
     image_url: "https://images.unsplash.com/photo-1611117775350-ac3950990985?w=600&auto=format&fit=crop&q=80",
     manufacturer: "Creality",
@@ -129,7 +130,7 @@ const BASE_HARDWARE_PRODUCTS: ProductRow[] = [
     slug: "uni-t-multimeter",
     description: "True RMS professional digital multimeter with capacitance & frequency test.",
     category: "Multimeters",
-    price_pkr: 12500,
+    price_pkr: 24000,
     stock: 24,
     image_url: "https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=600&auto=format&fit=crop&q=80",
     manufacturer: "UNI-T",
@@ -182,7 +183,7 @@ const BASE_HARDWARE_PRODUCTS: ProductRow[] = [
 
 let tuyaCatalogLoaded = false;
 let tuyaCatalogLoading: Promise<void> | null = null;
-const builtinCatalog: ProductRow[] = [...BASE_HARDWARE_PRODUCTS];
+const builtinCatalog: ProductRow[] = BASE_HARDWARE_PRODUCTS.map(enrichCatalogProductImage);
 
 export const STATIC_MOCK_PRODUCTS: ProductRow[] = builtinCatalog;
 export const MOCK_PRODUCTS: ProductRow[] = [...builtinCatalog];
@@ -339,7 +340,7 @@ function rebuildCatalog(userProducts: ProductRow[] = readUserProducts()) {
     .map((p) => {
       const editKey = (p.slug || p.id || "").trim().toLowerCase();
       const override = edited[editKey] || (p.id ? edited[p.id.toLowerCase()] : undefined);
-      return override ? { ...p, ...override } : p;
+      return enrichCatalogProductImage(override ? { ...p, ...override } : p);
     });
 
   // 2. Filter user products by deleted set, and apply any edited overrides
@@ -352,7 +353,7 @@ function rebuildCatalog(userProducts: ProductRow[] = readUserProducts()) {
     .map((p) => {
       const editKey = (p.slug || p.id || "").trim().toLowerCase();
       const override = edited[editKey] || (p.id ? edited[p.id.toLowerCase()] : undefined);
-      return override ? { ...p, ...override } : p;
+      return enrichCatalogProductImage(override ? { ...p, ...override } : p);
     });
 
   MOCK_PRODUCTS.length = 0;
@@ -388,7 +389,7 @@ export async function ensureTuyaCatalogLoaded() {
     const seen = new Set(builtinCatalog.map((p) => p.id));
     for (const product of TUYA_PRODUCTS) {
       if (!seen.has(product.id)) {
-        builtinCatalog.push(product);
+        builtinCatalog.push(enrichCatalogProductImage(product));
         seen.add(product.id);
       }
     }

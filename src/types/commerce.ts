@@ -1,4 +1,12 @@
+import type { ProductEditorial } from "@/lib/product-editorial";
 export type AppRole = "user" | "admin" | "super_admin" | "vendor";
+
+export type ProductMarketRefs = {
+  competitor_url?: string | null;
+  competitor_price_pkr?: number | null;
+  competitor_name?: string | null;
+  last_checked_at?: string | null;
+};
 
 export type ProductRow = {
   id: string;
@@ -19,6 +27,16 @@ export type ProductRow = {
   specs?: Record<string, string> | null;
   vendor_id?: string | null;
   created_at?: string;
+  /** Supabase: admin can hide drafts from storefront. */
+  storefront_visible?: boolean | null;
+  market_refs?: ProductMarketRefs | null;
+  /** Card, FAQ and SEO editor settings (see lib/product-editorial). */
+  editorial?: ProductEditorial | null;
+  /** draft | published | scheduled */
+  publish_status?: string | null;
+  /** ISO timestamp; scheduled products go live after this time. */
+  publish_at?: string | null;
+  updated_at?: string;
 };
 
 export type PaymentMethod = {

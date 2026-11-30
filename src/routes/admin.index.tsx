@@ -244,8 +244,8 @@ function Dashboard() {
           />
           <QuickActionCard
             to="/admin/pcb"
-            label="PCB page"
-            description="Edit /pcb images & copy · quote ZIP uploads"
+            label="PCB quotes"
+            description="Gerber/BOM ZIP submissions from /quote"
             icon={CircuitBoard}
           />
           <QuickActionCard

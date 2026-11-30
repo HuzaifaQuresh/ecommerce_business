@@ -62,20 +62,20 @@ export function ProductCatalog({
           sbError.message,
         );
         const fallbackData = await fetchProducts();
-        setProducts(fallbackData as ProductRow[]);
+        setProducts(fallbackData as unknown as ProductRow[]);
       } else if (data && data.length > 0) {
         setProducts(data as ProductRow[]);
       } else {
         // If empty, use fetchProducts helper which merges mock/local
         const fallbackData = await fetchProducts();
-        setProducts(fallbackData as ProductRow[]);
+        setProducts(fallbackData as unknown as ProductRow[]);
       }
     } catch (err: any) {
       console.error("Failed to load catalog:", err);
       setError(err?.message || "Failed to load product catalog");
       try {
         const fallbackData = await fetchProducts();
-        setProducts(fallbackData as ProductRow[]);
+        setProducts(fallbackData as unknown as ProductRow[]);
       } catch {
         setProducts([]);
       }
