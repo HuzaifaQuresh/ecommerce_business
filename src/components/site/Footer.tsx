@@ -4,6 +4,8 @@ import type { LucideIcon } from "lucide-react";
 import { SmartZoneLogo } from "@/components/site/SmartZoneLogo";
 import { useSiteSettings } from "@/hooks/useSiteSettings";
 import { toWhatsAppDigits } from "@/lib/whatsapp";
+import { STORE_NAV } from "@/lib/categories";
+import { OPEN_CONTACT_EVENT } from "@/lib/storefront-link";
 import {
   contactEmailFromSettings,
   contactPhoneFromSettings,
@@ -14,31 +16,36 @@ import {
   type SocialNetwork,
 } from "@/lib/storefront-contact";
 
-const COMPANY_LINKS = [
-  { to: "/products", label: "All Smart Products" },
-  { to: "/iot-sensors", label: "IoT Sensors Pakistan" },
-  { to: "/smart-home", label: "Smart Home" },
-  { to: "/automations", label: "Automations" },
-  { to: "/iot-solutions", hash: "about", label: "IoT Solutions Install" },
-  { to: "/pcb", label: "PCB Design & Assembly" },
-  { to: "/iot-solutions", hash: "quote", label: "Request a Business Quote" },
-  { to: "/auth", label: "Customer Account" },
-  { to: "/vendor/auth", label: "Seller Center" },
-  { to: "/account/orders", label: "Track My Order" },
-];
+const SERVICE_LINKS = [
+  { to: "/pcb", label: "PCB design & assembly" },
+  { to: "/iot-solutions", label: "IoT & CCTV installation" },
+  { to: "/iot-solutions", hash: "quote", label: "Request a business quote" },
+  { to: "/vendor/auth", label: "Sell on SmartZone" },
+] as const;
 
-const SEO_SHOP_LINKS = [
-  { to: "/iot-sensors", label: "IoT sensors Pakistan" },
-  { to: "/zigbee-sensors", label: "Zigbee sensors Pakistan" },
+const HELP_LINKS = [
+  { to: "/account/orders", label: "Track my order" },
+  { to: "/auth", label: "My account" },
+  { to: "/cart", label: "Cart" },
+] as const;
+
+/** Landing pages kept for search engines, shown as a small line at the bottom. */
+const POPULAR_SEARCHES = [
+  { to: "/iot-sensors", label: "IoT sensors" },
+  { to: "/zigbee-sensors", label: "Zigbee sensors" },
   { to: "/wifi-sensors", label: "WiFi sensors" },
   { to: "/mqtt-sensors", label: "MQTT sensors" },
-  { to: "/tuya-sensors", label: "Tuya sensor Pakistan" },
-  { to: "/iot-devices", label: "IoT devices Pakistan" },
+  { to: "/tuya-sensors", label: "Tuya sensors" },
+  { to: "/iot-devices", label: "IoT devices" },
   { to: "/smart-home", label: "Smart home Islamabad" },
-  { to: "/products", search: { category: "Camera Solutions" }, label: "CCTV Islamabad" },
-  { to: "/pcb", label: "PCB design Pakistan" },
-  { to: "/", label: "SmartZone (smartzone.pk)" },
+  { to: "/automations", label: "Automations" },
 ] as const;
+
+function FooterHeading({ children }: { children: string }) {
+  return <h4 className="mb-4 text-sm font-bold text-white">{children}</h4>;
+}
+
+const linkCls = "block text-slate-400 transition-colors hover:text-white";
 
 const SOCIAL_ICONS: Record<SocialNetwork, LucideIcon> = {
   facebook: Facebook,
@@ -66,16 +73,16 @@ export function Footer() {
       {/* Brand Gradient Accent Bar matching the SmartZone Logo (Cyan -> Deep Blue -> Logo Arrow Orange) */}
       <div className="h-1 w-full bg-gradient-to-r from-[#00A3E0] via-[#0052B4] to-[#FF7A00]" />
 
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 pt-10 sm:pt-14 pb-8 grid gap-8 sm:gap-10 grid-cols-1 md:grid-cols-4">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 pt-10 sm:pt-14 pb-8 grid gap-8 sm:gap-10 grid-cols-2 md:grid-cols-5">
         {/* Brand */}
-        <div className="md:col-span-2 space-y-4">
+        <div className="col-span-2 space-y-4">
           <div className="flex items-center gap-2">
             <SmartZoneLogo size="md" dark />
           </div>
           <p className="text-sm text-slate-300 max-w-lg leading-relaxed">
-            SmartZone (smartzone.pk) is Pakistan&apos;s smart home, IoT sensors, and electronics
-            store — Zigbee, WiFi, MQTT and Tuya sensors, automations, CCTV, and custom IoT
-            deployments{address ? ` from ${address}` : ""}.
+            Smart home devices, CCTV, electronics and industrial parts, delivered across
+            Pakistan with cash on delivery. We also design PCBs and install IoT systems
+            {address ? ` — visit us at ${address}` : ""}.
           </p>
 
           {/* Contact */}
@@ -142,21 +149,18 @@ export function Footer() {
           ) : null}
         </div>
 
-        {/* Company */}
         <div>
-          <h4 className="text-white font-bold mb-4 text-sm uppercase tracking-wider flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-[#00A3E0]" />
-            Quick Links
-          </h4>
+          <FooterHeading>Shop</FooterHeading>
           <ul className="space-y-2.5 text-sm">
-            {COMPANY_LINKS.map(({ to, label, hash }) => (
-              <li key={label}>
-                <Link
-                  to={to}
-                  hash={hash}
-                  className="hover:text-[#FF7A00] transition-colors block text-slate-300"
-                >
-                  {label}
+            <li>
+              <Link to="/products" search={{}} className={linkCls}>
+                All products
+              </Link>
+            </li>
+            {STORE_NAV.map((g) => (
+              <li key={g.name}>
+                <Link to="/products" search={{ category: g.name } as never} className={linkCls}>
+                  {g.name}
                 </Link>
               </li>
             ))}
@@ -164,24 +168,51 @@ export function Footer() {
         </div>
 
         <div>
-          <h4 className="text-white font-bold mb-4 text-sm uppercase tracking-wider flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-[#FF7A00]" />
-            Shop topics
-          </h4>
+          <FooterHeading>Services</FooterHeading>
           <ul className="space-y-2.5 text-sm">
-            {SEO_SHOP_LINKS.map((item) => (
-              <li key={item.label}>
-                <Link
-                  to={item.to}
-                  search={"search" in item ? item.search : undefined}
-                  className="hover:text-[#FF7A00] transition-colors block text-slate-300"
-                >
-                  {item.label}
+            {SERVICE_LINKS.map((l) => (
+              <li key={l.label}>
+                <Link to={l.to} hash={"hash" in l ? l.hash : undefined} className={linkCls}>
+                  {l.label}
                 </Link>
               </li>
             ))}
           </ul>
         </div>
+
+        <div>
+          <FooterHeading>Help</FooterHeading>
+          <ul className="space-y-2.5 text-sm">
+            {HELP_LINKS.map((l) => (
+              <li key={l.label}>
+                <Link to={l.to} className={linkCls}>
+                  {l.label}
+                </Link>
+              </li>
+            ))}
+            <li>
+              <button
+                type="button"
+                onClick={() => window.dispatchEvent(new Event(OPEN_CONTACT_EVENT))}
+                className={linkCls}
+              >
+                Contact us
+              </button>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <div className="mx-auto max-w-7xl px-4 pb-6 text-xs text-slate-500 sm:px-6">
+        <span className="mr-2 font-semibold text-slate-400">Popular searches:</span>
+        {POPULAR_SEARCHES.map((l, i) => (
+          <span key={l.to}>
+            {i > 0 ? <span className="mx-1.5 text-slate-600">·</span> : null}
+            <Link to={l.to} className="hover:text-slate-300">
+              {l.label}
+            </Link>
+          </span>
+        ))}
       </div>
 
       {/* Bottom bar */}
@@ -189,10 +220,9 @@ export function Footer() {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 py-4 flex flex-col sm:flex-row gap-2 sm:justify-between text-xs text-slate-400">
           <span>© {new Date().getFullYear()} SmartZone. All rights reserved.</span>
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-slate-400">
-            <span className="text-[#00A3E0] font-medium">PKR Official Pricing</span>
-            <span>Commercial Invoices</span>
-            <span>Secure Delivery</span>
-            <span>Nationwide Coverage</span>
+            <span>Cash on delivery</span>
+            <span>Nationwide delivery</span>
+            <span>GST invoices</span>
             <a href="/llms.txt" className="hover:text-[#FF7A00] transition-colors">
               AI / LLM info
             </a>

@@ -220,6 +220,31 @@ export const STORE_NAV_LABELS: Record<string, string> = {
   "3D Printer": "3D Printers",
 };
 
+/** Representative product photo per menu category (mega-menu tiles). */
+const T = "/product-images/tysh-v2/TYSH-";
+const P = "https://sperknmkbyrbmebipnfq.supabase.co/storage/v1/object/public/product-images/products/";
+export const STORE_NAV_IMAGES: Record<string, string> = {
+  "Smart Door Locks": `${T}LWD2.webp`,
+  "Smart Switches": `${T}1424.webp`,
+  "Smart Sockets & Plugs": `${T}US12.webp`,
+  "Smart Thermostats": `${T}ST15.webp`,
+  "Smart Curtain Systems": `${T}MW11.webp`,
+  "Smart Control Panels": `${T}CCS5.webp`,
+  "Smart Circuit Breakers": `${T}CB05.webp`,
+  "Tuya Smart Sensors": `${T}AW34.webp`,
+  Gateways: `${T}AH03.webp`,
+  "Smart Home Automation": `${T}WT11.webp`,
+  "Smart Security Cameras": `${T}CM04.webp`,
+  "Smart Video Doorbells": `${T}C556.webp`,
+  "Raspberry Pi": `${P}1789199602550-sll4as-images-19.webp`,
+  "ESP32 / MCU Boards": `${P}1789201295661-0869pc-images-25.webp`,
+  Connectors: `${P}1789201158233-maficw-images-23.webp`,
+  "Programmable Logic Controller (PLC)": `${P}1789201423277-4ou098-images-29.webp`,
+  "DC Power Supplies": `${P}1789201945400-bnr1yy-images-40.webp`,
+  Multimeters: `${P}1789201735428-po9wmz-images-36.webp`,
+  "3D Printer": `${P}1789201516267-7hbugb-images-32.webp`,
+};
+
 export function storeNavLabel(value: string): string {
   return STORE_NAV_LABELS[value] ?? value;
 }
@@ -348,6 +373,13 @@ export function resolveCategoryFilter(filter: string): string {
   return CATEGORY_ALIASES[filter] ?? filter;
 }
 
+/** Older/shopper filter names that should also show these stocked categories. */
+const EXTRA_FILTER_MATCHES: Record<string, string[]> = {
+  "Tuya Sensors": ["Tuya Smart Sensors"],
+  // Voltage protectors are DIN-rail devices listed with the smart breakers.
+  "Electrical Parts": ["Smart Circuit Breakers"],
+};
+
 /** All DB `category` values that match a shop filter (parent or leaf). */
 export function getCategoryFilterValues(filter: string): string[] {
   const resolved = resolveCategoryFilter(filter);
@@ -361,7 +393,7 @@ export function getCategoryFilterValues(filter: string): string[] {
     }
     return [...values];
   }
-  const values = new Set<string>([resolved]);
+  const values = new Set<string>([resolved, ...(EXTRA_FILTER_MATCHES[resolved] ?? [])]);
   if (resolved !== filter) values.add(filter);
   return [...values];
 }
