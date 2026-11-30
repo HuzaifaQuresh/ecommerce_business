@@ -37,6 +37,7 @@ import { Route as AdminAnalyticsRouteImport } from './routes/admin.analytics'
 import { Route as AdminAuditRouteImport } from './routes/admin.audit'
 import { Route as AdminInboxRouteImport } from './routes/admin.inbox'
 import { Route as AdminOrdersRouteImport } from './routes/admin.orders'
+import { Route as AdminPagesRouteImport } from './routes/admin.pages'
 import { Route as AdminPcbRouteImport } from './routes/admin.pcb'
 import { Route as AdminProductsRouteImport } from './routes/admin.products'
 import { Route as AdminQuotationsRouteImport } from './routes/admin.quotations'
@@ -204,6 +205,11 @@ const AdminOrdersRoute = AdminOrdersRouteImport.update({
   path: '/orders',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminPagesRoute = AdminPagesRouteImport.update({
+  id: '/pages',
+  path: '/pages',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminPcbRoute = AdminPcbRouteImport.update({
   id: '/pcb',
   path: '/pcb',
@@ -362,6 +368,7 @@ export interface FileRoutesByFullPath {
   '/admin/audit': typeof AdminAuditRoute
   '/admin/inbox': typeof AdminInboxRoute
   '/admin/orders': typeof AdminOrdersRouteWithChildren
+  '/admin/pages': typeof AdminPagesRoute
   '/admin/pcb': typeof AdminPcbRoute
   '/admin/products': typeof AdminProductsRoute
   '/admin/quotations': typeof AdminQuotationsRoute
@@ -412,6 +419,7 @@ export interface FileRoutesByTo {
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/audit': typeof AdminAuditRoute
   '/admin/inbox': typeof AdminInboxRoute
+  '/admin/pages': typeof AdminPagesRoute
   '/admin/pcb': typeof AdminPcbRoute
   '/admin/products': typeof AdminProductsRoute
   '/admin/quotations': typeof AdminQuotationsRoute
@@ -469,6 +477,7 @@ export interface FileRoutesById {
   '/admin/audit': typeof AdminAuditRoute
   '/admin/inbox': typeof AdminInboxRoute
   '/admin/orders': typeof AdminOrdersRouteWithChildren
+  '/admin/pages': typeof AdminPagesRoute
   '/admin/pcb': typeof AdminPcbRoute
   '/admin/products': typeof AdminProductsRoute
   '/admin/quotations': typeof AdminQuotationsRoute
@@ -527,6 +536,7 @@ export interface FileRouteTypes {
     | '/admin/audit'
     | '/admin/inbox'
     | '/admin/orders'
+    | '/admin/pages'
     | '/admin/pcb'
     | '/admin/products'
     | '/admin/quotations'
@@ -577,6 +587,7 @@ export interface FileRouteTypes {
     | '/admin/analytics'
     | '/admin/audit'
     | '/admin/inbox'
+    | '/admin/pages'
     | '/admin/pcb'
     | '/admin/products'
     | '/admin/quotations'
@@ -633,6 +644,7 @@ export interface FileRouteTypes {
     | '/admin/audit'
     | '/admin/inbox'
     | '/admin/orders'
+    | '/admin/pages'
     | '/admin/pcb'
     | '/admin/products'
     | '/admin/quotations'
@@ -886,6 +898,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminOrdersRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/pages': {
+      id: '/admin/pages'
+      path: '/pages'
+      fullPath: '/admin/pages'
+      preLoaderRoute: typeof AdminPagesRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/pcb': {
       id: '/admin/pcb'
       path: '/pcb'
@@ -1117,6 +1136,7 @@ interface AdminRouteChildren {
   AdminAuditRoute: typeof AdminAuditRoute
   AdminInboxRoute: typeof AdminInboxRoute
   AdminOrdersRoute: typeof AdminOrdersRouteWithChildren
+  AdminPagesRoute: typeof AdminPagesRoute
   AdminPcbRoute: typeof AdminPcbRoute
   AdminProductsRoute: typeof AdminProductsRoute
   AdminQuotationsRoute: typeof AdminQuotationsRoute
@@ -1132,6 +1152,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminAuditRoute: AdminAuditRoute,
   AdminInboxRoute: AdminInboxRoute,
   AdminOrdersRoute: AdminOrdersRouteWithChildren,
+  AdminPagesRoute: AdminPagesRoute,
   AdminPcbRoute: AdminPcbRoute,
   AdminProductsRoute: AdminProductsRoute,
   AdminQuotationsRoute: AdminQuotationsRoute,

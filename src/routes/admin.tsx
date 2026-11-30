@@ -21,6 +21,7 @@ import {
   ScrollText,
   FileText,
   CircuitBoard,
+  PanelsTopLeft,
 } from "lucide-react";
 export const Route = createFileRoute("/admin")({
   component: AdminLayout,
@@ -67,10 +68,17 @@ function AdminLayout() {
       hint: "Today's sales, new orders and requests at a glance",
     },
     {
+      to: "/admin/products",
+      label: "Products",
+      icon: Package,
+      group: "Store",
+      hint: "Add, edit, price and publish products",
+    },
+    {
       to: "/admin/orders",
       label: "Orders",
       icon: ShoppingBag,
-      group: "Sales",
+      group: "Store",
       badge: orderBadge,
       hint: "Confirm, pack and deliver customer orders",
     },
@@ -78,15 +86,22 @@ function AdminLayout() {
       to: "/admin/vouchers",
       label: "Discount vouchers",
       icon: Ticket,
-      group: "Sales",
+      group: "Store",
       hint: "Create discount codes for customers",
     },
     {
-      to: "/admin/products",
-      label: "Products",
-      icon: Package,
-      group: "Catalog",
-      hint: "Add, edit, price and publish products",
+      to: "/admin/pages",
+      label: "Pages",
+      icon: PanelsTopLeft,
+      group: "Website",
+      hint: "Edit the Home, IoT Solutions and PCB pages — banners, text and images",
+    },
+    {
+      to: "/admin/settings",
+      label: "Settings",
+      icon: Settings,
+      group: "Website",
+      hint: "Store name, contact, logo, WhatsApp, tax, payment and delivery",
     },
     {
       to: "/admin/inbox",
@@ -119,7 +134,7 @@ function AdminLayout() {
     },
     {
       to: "/admin/analytics",
-      label: "Sales reports",
+      label: "Analytics",
       icon: BarChart3,
       group: "Reports",
       hint: "Revenue, best sellers and traffic",
@@ -131,20 +146,13 @@ function AdminLayout() {
       group: "Reports",
       hint: "Who changed what, and when",
     },
-    {
-      to: "/admin/settings",
-      label: "Website settings",
-      icon: Settings,
-      group: "Settings",
-      hint: "Home page, PCB page, contact details, tax & shipping",
-    },
   ];
   if (isSuper) {
     nav.push({
       to: "/admin/users",
       label: "Users & roles",
       icon: Users,
-      group: "Settings",
+      group: "Team",
       hint: "Staff accounts and their access",
     });
   }

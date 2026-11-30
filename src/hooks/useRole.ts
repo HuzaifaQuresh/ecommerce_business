@@ -28,7 +28,11 @@ export function useRole() {
   };
 
   const canAccessRoute = (path: string): boolean => {
-    if (path.startsWith("/admin/users") || path.startsWith("/admin/settings")) {
+    if (
+      path.startsWith("/admin/users") ||
+      path.startsWith("/admin/settings") ||
+      path.startsWith("/admin/pages")
+    ) {
       return isSuperAdmin;
     }
     if (path.startsWith("/admin")) {

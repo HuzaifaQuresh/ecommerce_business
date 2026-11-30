@@ -59,12 +59,12 @@ function AdminPcbPage() {
     <div className="space-y-6">
       <DashboardPageHeader
         title="PCB quote requests"
-        description="Submissions from /quote with ZIP/BOM/Gerber files. Edit storefront /pcb under Settings, PCB page section."
+        description="Submissions from /quote with ZIP/BOM/Gerber files. Edit the storefront /pcb page under Website → Pages → PCB page."
         actions={
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="outline" size="sm" asChild>
-              <Link to="/admin/settings" hash="settings-pcb">
-                Edit PCB page (Settings)
+              <Link to="/admin/pages" search={{ page: "pcb" }}>
+                Edit PCB page
               </Link>
             </Button>
             <Button type="button" variant="outline" size="sm" asChild>

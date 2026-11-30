@@ -512,7 +512,7 @@ export function PcbPageEditor() {
           onChange={(e) => setPage((prev) => ({ ...prev, contact_blurb: e.target.value }))}
         />
         <p className="mt-2 text-xs text-muted-foreground">
-          Email, phone, and address come from Admin → Settings (storefront contact).
+          Email, phone, and address come from Website → Settings (store details).
         </p>
       </SectionCard>
 

@@ -20,8 +20,7 @@ import {
   Eye,
   ClipboardList,
   ScrollText,
-  CircuitBoard,
-} from "lucide-react";
+  CircuitBoard, PanelsTopLeft } from "lucide-react";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { QuickActionCard } from "@/components/dashboard/QuickActionCard";
 import { WorkspaceBanner } from "@/components/dashboard/WorkspaceBanner";
@@ -267,9 +266,15 @@ function Dashboard() {
             icon={ScrollText}
           />
           <QuickActionCard
+            to="/admin/pages"
+            label="Pages"
+            description="Edit Home, IoT Solutions & PCB pages"
+            icon={PanelsTopLeft}
+          />
+          <QuickActionCard
             to="/admin/settings"
             label="Settings"
-            description="Payments, tax & delivery"
+            description="Store details, payments, tax & delivery"
             icon={Settings}
           />
           {isSuper && (
