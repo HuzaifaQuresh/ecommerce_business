@@ -205,6 +205,13 @@
 
   body {
     background-color: var(--color-background);
+  }
+  /* Light theme: soft page tint so the space between sections and the footer
+     doesn't show as a stark white strip. Cards stay pure white. */
+  :root:not(.dark) body {
+    background-color: #f8fafc;
+  }
+  body {
     color: var(--color-foreground);
     font-feature-settings:
       "rlig" 1,

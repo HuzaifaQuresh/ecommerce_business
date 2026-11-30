@@ -138,7 +138,11 @@ export function applyHttpCachePolicy(request: Request, response: Response): Resp
     return withSecurity(setHeaders(response, STATIC_PUBLIC));
   }
 
-  if (pathname.startsWith("/banners/") || pathname.startsWith("/brand/")) {
+  if (
+    pathname.startsWith("/banners/") ||
+    pathname.startsWith("/brand/") ||
+    pathname.startsWith("/product-images/")
+  ) {
     return withSecurity(setHeaders(response, STATIC_PUBLIC));
   }
 

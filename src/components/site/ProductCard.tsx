@@ -204,11 +204,11 @@ export const ProductCard = React.memo(function ProductCard({
   }
 
   return (
-    <article className="group flex flex-col rounded-lg border border-[#E2E8F0] bg-white overflow-hidden hover:shadow-md hover:border-[#0052B4]/40 transition-all duration-300 relative">
+    <article className="group relative flex flex-col overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#0052B4]/30 hover:shadow-[0_12px_28px_-12px_rgba(0,82,180,0.28)]">
       <Link
         to={detailTo}
         params={{ slug: productSlug }}
-        className="relative flex aspect-[4/3] items-center justify-center bg-[#F8FAFC] border-b border-[#E2E8F0] overflow-hidden"
+        className="relative flex aspect-square items-center justify-center overflow-hidden bg-white p-4 sm:p-5"
       >
         <ProductStorefrontImage
           imageUrl={p.image_url}
@@ -223,15 +223,15 @@ export const ProductCard = React.memo(function ProductCard({
           width={360}
           height={270}
           priority={priority}
-          className="max-h-full max-w-full object-contain object-center group-hover:scale-105 transition duration-500"
+          className="max-h-full max-w-full object-contain object-center mix-blend-multiply transition duration-500 group-hover:scale-[1.06]"
         />
         {p.discount_pct > 0 && (
-          <span className="absolute top-2 left-2 bg-[#FF7A00] text-white text-[10px] sm:text-xs font-bold px-2 py-0.5 rounded shadow-xs">
+          <span className="absolute top-2.5 left-2.5 rounded-full bg-[#FF7A00] px-2 py-0.5 text-[10px] font-bold text-white shadow-sm sm:text-xs">
             -{p.discount_pct}%
           </span>
         )}
         {p.badge ? (
-          <span className="absolute bottom-2 left-2 bg-[#0B192C] text-white text-[10px] sm:text-xs font-bold px-2 py-0.5 rounded shadow-xs">
+          <span className="absolute bottom-2.5 left-2.5 rounded-full bg-[#0B192C] px-2 py-0.5 text-[10px] font-bold text-white shadow-sm sm:text-xs">
             {p.badge}
           </span>
         ) : null}
@@ -251,9 +251,9 @@ export const ProductCard = React.memo(function ProductCard({
           />
         </button>
       </Link>
-      <div className="p-3 flex flex-col flex-1 justify-between bg-white">
+      <div className="flex flex-1 flex-col justify-between border-t border-slate-100 bg-white p-3 sm:p-3.5">
         <Link to={detailTo} params={{ slug: productSlug }} className="block">
-          <div className="text-[9px] text-slate-400 font-bold uppercase tracking-wider">
+          <div className="truncate text-[10px] font-semibold uppercase tracking-wider text-[#0052B4]/70">
             {p.manufacturer || "SmartZone"}
           </div>
           <h3
@@ -272,11 +272,11 @@ export const ProductCard = React.memo(function ProductCard({
           ) : null}
           <div className="mt-2.5">
             <div className="flex items-baseline gap-1.5 flex-wrap">
-              <span className="text-sm sm:text-base font-black text-[#0B192C] leading-none">
+              <span className="text-base font-black leading-none text-[#0B192C] sm:text-lg">
                 {fmtPKR(p.price_pkr)}
               </span>
               {original && (
-                <span className="text-[10px] sm:text-xs text-slate-400 line-through">
+                <span className="text-[10px] text-slate-400 line-through sm:text-xs">
                   {fmtPKR(Math.round(original))}
                 </span>
               )}
@@ -284,10 +284,13 @@ export const ProductCard = React.memo(function ProductCard({
           </div>
         </Link>
         <div className="mt-3">
-          <p className={cn("mb-1.5 text-[10px] font-semibold", stockTone)}>{stockLabel}</p>
+          <p className={cn("mb-2 flex items-center gap-1.5 text-[11px] font-semibold", stockTone)}>
+            <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden />
+            {stockLabel}
+          </p>
           <Button
             size="sm"
-            className="w-full bg-[#FF7A00] hover:bg-[#E56E00] text-white font-bold h-8 text-xs transition shadow-xs"
+            className="h-9 w-full rounded-lg bg-[#FF7A00] text-xs font-bold text-white shadow-sm transition hover:bg-[#E56E00] active:scale-[0.98]"
             onClick={onAdd}
             disabled={!orderable}
             aria-label={`Add ${p.title} to cart`}

@@ -92,7 +92,10 @@ function normalizeDbProduct(row: Record<string, unknown>): ProductRow {
     id: String(row.id ?? ""),
     title: String(row.title ?? ""),
     slug: String(row.slug ?? ""),
-    description: (row.description as string | null) ?? "",
+    // Internal sourcing note from the catalogue import — never show it to customers.
+    description: String((row.description as string | null) ?? "")
+      .replace(/\s*Factory FOB converted at \d+ PKR\/USD\./gi, "")
+      .trim(),
     category: String(row.category ?? "Components"),
     price_pkr: Number(row.price_pkr) || 0,
     stock: Number(row.stock) || 0,

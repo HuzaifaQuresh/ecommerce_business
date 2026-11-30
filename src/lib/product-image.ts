@@ -1,6 +1,7 @@
 /** Responsive, compressed image URLs for product UI (Unsplash + Supabase-friendly). */
 
 import { TYSH_LOW_QUALITY_PACKSHOT_SKUS } from "@/lib/tysh-low-quality-packshots";
+import { TYSH_CLEAN_IMAGE_SKUS } from "@/lib/tysh-clean-images";
 import {
   isAcceptableStorefrontImageUrl,
   isBlockedPlaceholderImage,
@@ -36,10 +37,15 @@ const TYSH_SKU_FALLBACK: Record<string, string> = {
   LA06: "LWB16",
 };
 
+/** Clean product photo cut from the TYSH catalogue (no headings, prices or watermark). */
+export const TYSH_CLEAN_IMAGE_DIR = "/product-images/tysh-v2/";
+
 function tyshPackshotUrl(sku: string): string | null {
-  const base = supabaseProjectUrl();
-  if (!base || !sku) return null;
+  if (!sku) return null;
   const key = sku.toUpperCase();
+  if (TYSH_CLEAN_IMAGE_SKUS.has(key)) return `${TYSH_CLEAN_IMAGE_DIR}TYSH-${key}.webp`;
+  const base = supabaseProjectUrl();
+  if (!base) return null;
   const resolved = TYSH_SKU_FALLBACK[key] ?? key;
   return `${base}/storage/v1/object/public/product-images/tysh/TYSH-${resolved}.png`;
 }
@@ -154,7 +160,9 @@ export function productHasAcceptableStorefrontImage(row: {
   const sku = tyshSkuFromProduct(row);
   const gallery = Array.isArray(row.gallery_urls) ? row.gallery_urls : [];
   const tyshPack =
-    sku && !TYSH_LOW_QUALITY_PACKSHOT_SKUS.has(sku) ? tyshPackshotUrl(sku) : null;
+    sku && (TYSH_CLEAN_IMAGE_SKUS.has(sku) || !TYSH_LOW_QUALITY_PACKSHOT_SKUS.has(sku))
+      ? tyshPackshotUrl(sku)
+      : null;
 
   const candidates = [row.image_url, ...gallery, tyshPack];
   for (const candidate of candidates) {
@@ -195,6 +203,7 @@ export function storefrontImageIssue(row: {
 
 function productImageRank(url: string): number {
   if (isBlockedPlaceholderImage(url)) return 5;
+  if (url.includes(TYSH_CLEAN_IMAGE_DIR)) return 105;
   if (url.includes("/product-images/tysh/")) {
     return isLowQualityTyshPackshotUrl(url) ? 8 : 100;
   }
