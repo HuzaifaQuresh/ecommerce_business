@@ -27,35 +27,22 @@ export function GerberPreviewPanels({ topSvg, bottomSvg, className }: Props) {
   ].filter(Boolean) as { label: string; url: string }[];
 
   return (
-    <div
-      className={cn(
-        "overflow-hidden rounded-lg border border-slate-200/90 bg-[#e8eaed]",
-        className,
-      )}
-    >
-      <div
-        className={cn(
-          "grid gap-px bg-slate-300/80 p-px",
-          panels.length > 1 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1",
-        )}
-      >
+    <div className={cn("rounded-lg bg-[#eef0f3] px-3 py-4 sm:px-6 sm:py-5", className)}>
+      <div className={cn("grid gap-4 sm:gap-8", panels.length > 1 ? "grid-cols-2" : "grid-cols-1")}>
         {panels.map((panel) => (
-          <div
-            key={panel.label}
-            className="flex flex-col items-stretch bg-[#e8eaed] p-3 sm:p-4"
-          >
-            <div className="relative flex min-h-[200px] sm:min-h-[260px] items-center justify-center overflow-hidden rounded-sm bg-[#0f3d24]">
+          <figure key={panel.label} className="m-0 flex flex-col items-center">
+            <div className="flex w-full items-center justify-center">
               <img
                 src={panel.url}
                 alt={`${panel.label} side PCB preview`}
-                className="gerber-preview max-h-[240px] w-full object-contain sm:max-h-[300px]"
+                className="gerber-preview h-auto max-h-[180px] w-auto max-w-full object-contain drop-shadow-md sm:max-h-[280px]"
                 decoding="async"
               />
             </div>
-            <span className="mt-2 text-center text-[10px] font-semibold uppercase tracking-widest text-slate-500">
-              {panel.label}
-            </span>
-          </div>
+            <figcaption className="mt-2 text-[11px] font-medium text-slate-500">
+              {panel.label} side
+            </figcaption>
+          </figure>
         ))}
       </div>
     </div>

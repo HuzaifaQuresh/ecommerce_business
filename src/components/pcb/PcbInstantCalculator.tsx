@@ -38,6 +38,7 @@ import { BomLcscTable, type BomLcscLine } from "@/components/pcb/BomLcscTable";
 import { GerberInteractiveViewer } from "@/components/pcb/GerberInteractiveViewer";
 import { GerberPreviewStrip } from "@/components/pcb/GerberPreviewStrip";
 import { Gerber3dPreview } from "@/components/pcb/Gerber3dPreview";
+import { GerberPreviewPanels } from "@/components/pcb/GerberPreviewPanels";
 import { calculatePcbQuote, DEFAULT_PCB_PRICING } from "@/lib/pcb-pricing";
 import { getPcbPricingRates } from "@/lib/pcb-pricing-store";
 import { parseBomBytes } from "@/lib/bom-parse";
@@ -281,6 +282,11 @@ export function PcbInstantCalculator({
   }, [gerberAnalysis?.layerCount]);
 
   const gerberHasContent = Boolean(gerberFile || gerberAnalysis || pendingGerber);
+  /** After upload: JLC-style front + back first; full layer viewer and 3D on demand. */
+  const [previewTab, setPreviewTab] = useState<"board" | "layers" | "3d">("board");
+  useEffect(() => {
+    setPreviewTab("board");
+  }, [gerberAnalysis?.fileName]);
 
   function normalizeGerberAnalysis(input: GerberAnalysis): GerberAnalysis {
     return {
@@ -1038,10 +1044,7 @@ export function PcbInstantCalculator({
                   <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
                     <PcbOrderWizard mode={wizardMode} activeIndex={wizardStep} />
                     <div className="flex items-center justify-between gap-3 mb-4">
-                      <h2 className="text-xl font-bold text-slate-900 sm:text-2xl flex items-center gap-2">
-                        <Cpu className="h-6 w-6 text-[#0052B4]" />
-                        Online PCB Quote
-                      </h2>
+                      <h2 className="text-lg font-bold text-slate-900 sm:text-xl">Online PCB Quote</h2>
                       <div className="flex items-center gap-2">
                         {!hideTopCards ? (
                           <span className="text-[11px] font-semibold text-[#0052B4] bg-blue-50 px-2.5 py-0.5 rounded-full">
@@ -1049,15 +1052,14 @@ export function PcbInstantCalculator({
                           </span>
                         ) : null}
                         {gerberHasContent ? (
-                          <Button
+                          <button
                             type="button"
-                            size="sm"
-                            variant="outline"
-                            className="h-8 text-xs"
+                            className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700 hover:text-[#0052B4]"
                             onClick={() => gerberInputRef.current?.click()}
                           >
+                            <Upload className="h-4 w-4" />
                             Re-Upload
-                          </Button>
+                          </button>
                         ) : null}
                       </div>
                     </div>
@@ -1095,17 +1097,59 @@ export function PcbInstantCalculator({
                         (gerberAnalysis.topSvg ||
                           gerberAnalysis.bottomSvg ||
                           gerberAnalysis.layerPreviews?.length) ? (
-                          <GerberInteractiveViewer
-                            analysis={gerberAnalysis}
-                            placements={cplPlacementMarkers}
-                            showPlacements={showCplOnViewer && assemblyEnabled}
-                          />
+                          <>
+                            {previewTab === "board" &&
+                            (gerberAnalysis.topSvg || gerberAnalysis.bottomSvg) ? (
+                              <GerberPreviewPanels
+                                topSvg={gerberAnalysis.topSvg}
+                                bottomSvg={gerberAnalysis.bottomSvg}
+                              />
+                            ) : previewTab === "3d" ? (
+                              <Gerber3dPreview analysis={gerberAnalysis} thicknessLabel={thickness} />
+                            ) : (
+                              <GerberInteractiveViewer
+                                analysis={gerberAnalysis}
+                                placements={cplPlacementMarkers}
+                                showPlacements={showCplOnViewer && assemblyEnabled}
+                              />
+                            )}
+                            <div
+                              role="tablist"
+                              aria-label="Preview type"
+                              className="flex flex-wrap justify-center gap-1.5"
+                            >
+                              {(
+                                [
+                                  ["board", "Front & back"],
+                                  ["layers", "Layer viewer"],
+                                  ["3d", "3D view"],
+                                ] as const
+                              ).map(([id, label]) => (
+                                <button
+                                  key={id}
+                                  type="button"
+                                  role="tab"
+                                  aria-selected={previewTab === id}
+                                  onClick={() => setPreviewTab(id)}
+                                  className={cn(
+                                    "rounded-full border px-3 py-1 text-xs font-semibold transition",
+                                    previewTab === id
+                                      ? "border-[#0052B4] bg-[#0052B4] text-white"
+                                      : "border-slate-200 bg-white text-slate-600 hover:border-[#0052B4]/50",
+                                  )}
+                                >
+                                  {label}
+                                </button>
+                              ))}
+                            </div>
+                          </>
                         ) : null}
                         {gerberAnalysis ? (
                           <GerberAnalysisCard
                             analysis={gerberAnalysis}
                             uploading={uploadingGerber}
-                            variant={gerberAnalysis.warnings?.length ? "detailed" : "caption"}
+                            variant="caption"
+                            className="!text-left"
                           />
                         ) : (gerberFile ?? pendingGerber) ? (
                           <p className="text-center text-xs text-slate-600">
@@ -1118,13 +1162,6 @@ export function PcbInstantCalculator({
                             Preview unavailable — size and layers still applied when detected.
                             Include .GTL / .GBL / .GKO in your ZIP.
                           </p>
-                        ) : null}
-                        {gerberAnalysis ? (
-                          <Gerber3dPreview
-                            analysis={gerberAnalysis}
-                            thicknessLabel={thickness}
-                            className="mt-3"
-                          />
                         ) : null}
                       </div>
                     ) : (
