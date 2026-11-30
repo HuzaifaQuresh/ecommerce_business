@@ -30,6 +30,7 @@ import {
 import { hasStorefrontQualityImage, isStorefrontListedProduct } from "@/lib/storefront-visibility";
 import type { ProductMarketRefs } from "@/types/commerce";
 import { readStoredEditorial } from "@/lib/product-editorial";
+import { customerProductDescription } from "@/lib/catalog-description";
 
 function filterByOpts(list: ProductRow[], opts?: { category?: string; limit?: number }) {
   let next = list.filter((p) => !isDemoOrTestProduct(p));
@@ -93,9 +94,10 @@ function normalizeDbProduct(row: Record<string, unknown>): ProductRow {
     title: String(row.title ?? ""),
     slug: String(row.slug ?? ""),
     // Internal sourcing note from the catalogue import — never show it to customers.
-    description: String((row.description as string | null) ?? "")
-      .replace(/\s*Factory FOB converted at \d+ PKR\/USD\./gi, "")
-      .trim(),
+    description: customerProductDescription(
+      row.description as string | null,
+      row.category as string | null,
+    ),
     category: String(row.category ?? "Components"),
     price_pkr: Number(row.price_pkr) || 0,
     stock: Number(row.stock) || 0,

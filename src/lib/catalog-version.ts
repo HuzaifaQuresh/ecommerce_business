@@ -1,6 +1,6 @@
 /** Bump this whenever the public catalog must invalidate browser + query caches. */
-export const CATALOG_STORAGE_VERSION = "smartzone_v9_product_upsert";
-export const CATALOG_QUERY_VERSION = "v9";
+export const CATALOG_STORAGE_VERSION = "smartzone_v10_market_prices";
+export const CATALOG_QUERY_VERSION = "v10";
 
 export function catalogListKey(category?: string) {
   return ["products", CATALOG_QUERY_VERSION, category || "all"] as const;

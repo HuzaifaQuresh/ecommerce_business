@@ -1,5 +1,6 @@
 import type { ProductRow } from "@/types/commerce";
 import { enrichCatalogProductImage } from "@/lib/product-image";
+import { customerProductDescription } from "@/lib/catalog-description";
 import {
   getServerProductsFn,
   saveServerProductFn,
@@ -389,7 +390,12 @@ export async function ensureTuyaCatalogLoaded() {
     const seen = new Set(builtinCatalog.map((p) => p.id));
     for (const product of TUYA_PRODUCTS) {
       if (!seen.has(product.id)) {
-        builtinCatalog.push(enrichCatalogProductImage(product));
+        builtinCatalog.push(
+          enrichCatalogProductImage({
+            ...product,
+            description: customerProductDescription(product.description, product.category),
+          }),
+        );
         seen.add(product.id);
       }
     }
