@@ -7,9 +7,13 @@ import { SITE_ORIGIN } from "@/lib/seo";
  */
 const HTML_PUBLIC = {
   "Cache-Control": "public, max-age=0, must-revalidate",
-  /** Longer edge TTL cuts TTFB for audits / repeat visitors; browser still revalidates. */
-  "CDN-Cache-Control": "public, max-age=120, stale-while-revalidate=600",
-  "Cloudflare-CDN-Cache-Control": "public, max-age=120, stale-while-revalidate=600",
+  /**
+   * Short edge TTL: admin edits (products, prices, page banners) must show on the
+   * live site within ~30s. The old 120s + 600s SWR kept serving the pre-save page
+   * for up to 12 minutes, so saves looked like they "did not update".
+   */
+  "CDN-Cache-Control": "public, max-age=20, stale-while-revalidate=10",
+  "Cloudflare-CDN-Cache-Control": "public, max-age=20, stale-while-revalidate=10",
 } as const;
 
 const STATIC_PUBLIC = {

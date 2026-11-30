@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
+import { ensureWriteSession, isSessionExpiryError } from "@/lib/auth-session";
 import { fmtPKR, CATEGORY_CATALOG } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -743,12 +744,11 @@ function AdminProducts() {
         return;
       }
 
-      const parsedStock =
-        typeof form.stock === "number"
-          ? form.stock
-          : form.stock === ""
-            ? 50
-            : Number(form.stock) || 0;
+      // Empty box = 0 units (it used to silently become 50, so clearing stock never saved).
+      const parsedStock = Math.max(
+        0,
+        Math.floor(typeof form.stock === "number" ? form.stock : Number(form.stock) || 0),
+      );
 
       const parsedDiscount =
         typeof form.discount_pct === "number" ? form.discount_pct : Number(form.discount_pct) || 0;
@@ -847,6 +847,18 @@ function AdminProducts() {
       let dbFailReason = "";
       let dbSynced = !isSupabaseConfigured();
 
+      // 0. A long-open admin tab may hold an expired login → writes go out anonymously.
+      if (isSupabaseConfigured()) {
+        try {
+          await ensureWriteSession();
+        } catch (err) {
+          toast.error(err instanceof Error ? err.message : "Sign in again, then save.", {
+            duration: 12000,
+          });
+          return;
+        }
+      }
+
       // 1. Live inventory (first-come source of truth by slug)
       try {
         await upsertInventoryStock(slug, parsedStock);
@@ -926,7 +938,13 @@ function AdminProducts() {
           }
         } catch (err: any) {
           console.warn("Supabase product save warning:", err);
-          dbFailReason = err?.message || "Could not reach the database.";
+          dbFailReason = isSessionExpiryError(err)
+            ? "Your login expired. Sign in again, then save."
+            : err?.code === "42501"
+              ? "This account is not allowed to change products (admin login required)."
+              : err?.code === "23505"
+                ? "Another product already uses this URL slug. Change the slug and save again."
+                : err?.message || "Could not reach the database.";
         }
       }
 
@@ -960,7 +978,8 @@ function AdminProducts() {
       setEditorTab("content");
       invalidateStorefrontCatalog(qc);
       if (opts?.view && publishStatus !== "draft") {
-        window.open(`/products/${slug}`, "_blank", "noopener");
+        // Fresh query string → bypasses the edge copy so the admin sees the edit at once.
+        window.open(`/products/${slug}?v=${Date.now()}`, "_blank", "noopener");
       }
     } finally {
       setSaving(false);
@@ -1254,7 +1273,7 @@ function AdminProducts() {
                             <Input
                               type="number"
                               min="0"
-                              placeholder="e.g. 50"
+                              placeholder="0 = out of stock"
                               value={form.stock}
                               onChange={(e) => {
                                 const v = e.target.value;

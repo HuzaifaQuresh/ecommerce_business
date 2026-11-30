@@ -5,6 +5,7 @@ import { DEFAULT_CHECKOUT_CONFIG, parseJsonSetting } from "@/lib/checkout-totals
 import { hydrateSupabaseServerEnv } from "@/lib/hydrate-server-env";
 import { sanitizeSiteSettings } from "@/lib/sanitize-settings";
 import { materializeDataUrisInValue } from "@/lib/upload-image";
+import { ensureWriteSession, isSessionExpiryError } from "@/lib/auth-session";
 import type { CheckoutConfig, DeliveryMethod, PaymentMethod } from "@/types/commerce";
 
 function numSetting(value: unknown, fallback: number): number {
@@ -164,10 +165,19 @@ export async function updateSiteSetting(key: string, value: unknown) {
     throw new Error("Setting payload is too large. Use shorter text or CDN image URLs.");
   }
 
+  await ensureWriteSession();
   const { error } = await supabase
     .from("site_settings")
     .upsert({ key, value: nextValue as never, updated_at: new Date().toISOString() });
-  if (error) throw error;
+  if (error) {
+    if (isSessionExpiryError(error)) {
+      throw new Error("Your login expired. Sign in again, then save.");
+    }
+    if (error.code === "42501") {
+      throw new Error("Not saved: this account is not allowed to change site settings (admin login required).");
+    }
+    throw error;
+  }
   if (typeof window !== "undefined") {
     window.dispatchEvent(new Event("nexus-settings-update"));
   }
