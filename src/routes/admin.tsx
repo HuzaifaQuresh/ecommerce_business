@@ -104,19 +104,19 @@ function AdminLayout() {
       hint: "Store name, contact, logo, WhatsApp, tax, payment and delivery",
     },
     {
+      to: "/admin/pcb",
+      label: "PCB quotes",
+      icon: CircuitBoard,
+      group: "PCB",
+      hint: "Gerber / BOM quote requests, PCB pricing rates and LCSC parts",
+    },
+    {
       to: "/admin/inbox",
       label: "Messages",
       icon: Inbox,
       group: "Customer requests",
       badge: inboxBadge,
       hint: "Contact-form messages and product enquiries",
-    },
-    {
-      to: "/admin/pcb",
-      label: "PCB quotes",
-      icon: CircuitBoard,
-      group: "Customer requests",
-      hint: "Gerber uploads and PCB / PCBA quote requests",
     },
     {
       to: "/admin/quotations",

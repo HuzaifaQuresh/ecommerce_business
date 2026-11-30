@@ -111,6 +111,12 @@ export function applyHttpCachePolicy(request: Request, response: Response): Resp
   const pathname = new URL(request.url).pathname;
   const contentType = response.headers.get("content-type") ?? "";
 
+  // Never let the CDN keep an error page: one transient 5xx was served from the
+  // edge cache to every visitor for minutes ("This page didn't load").
+  if (response.status >= 500) {
+    return withSecurity(setHeaders(response, ASSET_MISS));
+  }
+
   if (
     pathname === "/favicon.ico" ||
     pathname === "/favicon.svg" ||
