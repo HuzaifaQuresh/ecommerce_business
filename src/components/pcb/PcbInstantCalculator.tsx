@@ -35,7 +35,6 @@ import { cn } from "@/lib/utils";
 import { analyzeGerberZip, type GerberAnalysis } from "@/lib/gerber-analyze";
 import { isZipArchive } from "@/lib/zip-archive";
 import { BomLcscTable, type BomLcscLine } from "@/components/pcb/BomLcscTable";
-import { GerberInteractiveViewer } from "@/components/pcb/GerberInteractiveViewer";
 import { GerberPreviewStrip } from "@/components/pcb/GerberPreviewStrip";
 import { Gerber3dPreview } from "@/components/pcb/Gerber3dPreview";
 import { GerberPreviewPanels } from "@/components/pcb/GerberPreviewPanels";
@@ -263,7 +262,6 @@ export function PcbInstantCalculator({
   const [bomRows, setBomRows] = useState<BomRow[]>([]);
   const [cplRows, setCplRows] = useState<CplRow[]>([]);
   const [cplParseWarnings, setCplParseWarnings] = useState<string[]>([]);
-  const [showCplOnViewer, setShowCplOnViewer] = useState(true);
 
   const pricingQuery = useQuery({
     queryKey: ["pcb-pricing-rates"],
@@ -282,8 +280,8 @@ export function PcbInstantCalculator({
   }, [gerberAnalysis?.layerCount]);
 
   const gerberHasContent = Boolean(gerberFile || gerberAnalysis || pendingGerber);
-  /** After upload: JLC-style front + back first; full layer viewer and 3D on demand. */
-  const [previewTab, setPreviewTab] = useState<"board" | "layers" | "3d">("board");
+  /** After upload: JLC-style front + back first; 3D on demand. */
+  const [previewTab, setPreviewTab] = useState<"board" | "3d">("board");
   useEffect(() => {
     setPreviewTab("board");
   }, [gerberAnalysis?.fileName]);
@@ -408,18 +406,6 @@ export function PcbInstantCalculator({
     if (!assemblyEnabled || !bomRows.length || !cplRows.length) return null;
     return validateBomAgainstCpl(bomRows, cplRows, { lengthMm: length, widthMm: width });
   }, [assemblyEnabled, bomRows, cplRows, length, width]);
-
-  const cplPlacementMarkers = useMemo(
-    () =>
-      cplRows.map((r) => ({
-        designator: r.designator,
-        xMm: r.xMm,
-        yMm: r.yMm,
-        rotation: r.rotation,
-        side: r.side,
-      })),
-    [cplRows],
-  );
 
   const wizardMode = assemblyEnabled ? "pcba" : ("fab" as const);
   const wizardStep = computePcbWizardStep({
@@ -1093,24 +1079,14 @@ export function PcbInstantCalculator({
                       </div>
                     ) : gerberHasContent ? (
                       <div id="gerber-upload-result" className="space-y-3">
-                        {gerberAnalysis &&
-                        (gerberAnalysis.topSvg ||
-                          gerberAnalysis.bottomSvg ||
-                          gerberAnalysis.layerPreviews?.length) ? (
+                        {gerberAnalysis && (gerberAnalysis.topSvg || gerberAnalysis.bottomSvg) ? (
                           <>
-                            {previewTab === "board" &&
-                            (gerberAnalysis.topSvg || gerberAnalysis.bottomSvg) ? (
+                            {previewTab === "3d" ? (
+                              <Gerber3dPreview analysis={gerberAnalysis} thicknessLabel={thickness} />
+                            ) : (
                               <GerberPreviewPanels
                                 topSvg={gerberAnalysis.topSvg}
                                 bottomSvg={gerberAnalysis.bottomSvg}
-                              />
-                            ) : previewTab === "3d" ? (
-                              <Gerber3dPreview analysis={gerberAnalysis} thicknessLabel={thickness} />
-                            ) : (
-                              <GerberInteractiveViewer
-                                analysis={gerberAnalysis}
-                                placements={cplPlacementMarkers}
-                                showPlacements={showCplOnViewer && assemblyEnabled}
                               />
                             )}
                             <div
@@ -1121,7 +1097,6 @@ export function PcbInstantCalculator({
                               {(
                                 [
                                   ["board", "Front & back"],
-                                  ["layers", "Layer viewer"],
                                   ["3d", "3D view"],
                                 ] as const
                               ).map(([id, label]) => (
@@ -1948,16 +1923,6 @@ export function PcbInstantCalculator({
                                 </button>
                               </div>
                             )}
-                            {cplRows.length > 0 ? (
-                              <label className="mt-2 flex items-center gap-2 text-[11px] text-slate-600">
-                                <input
-                                  type="checkbox"
-                                  checked={showCplOnViewer}
-                                  onChange={(e) => setShowCplOnViewer(e.target.checked)}
-                                />
-                                Show {cplRows.length} placements on Gerber preview
-                              </label>
-                            ) : null}
                             <CplValidationReport
                               validation={bomCplValidation}
                               cplCount={cplRows.length}
