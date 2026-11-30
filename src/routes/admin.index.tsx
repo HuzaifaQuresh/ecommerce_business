@@ -23,6 +23,7 @@ import {
   CircuitBoard, PanelsTopLeft } from "lucide-react";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { QuickActionCard } from "@/components/dashboard/QuickActionCard";
+import { fetchProducts } from "@/api/products";
 import { WorkspaceBanner } from "@/components/dashboard/WorkspaceBanner";
 import { DashboardPageHeader, SectionCard } from "@/components/site/PageLayout";
 import { getMockAnalytics } from "@/lib/mock-data";
@@ -95,12 +96,9 @@ function Dashboard() {
       let lowStockList: any[] = [];
       let totalProductCount = 120; // sensible fallback starting count
       try {
-        const { count } = await supabase
-          .from("products")
-          .select("id", { count: "exact", head: true });
-        if (count != null) {
-          totalProductCount = count;
-        }
+        // Whole storefront catalogue (built-in TYSH list + products saved in the database).
+        const catalog = await fetchProducts();
+        totalProductCount = catalog.length;
 
         const { data: lowData } = await supabase
           .from("products")
@@ -142,47 +140,32 @@ function Dashboard() {
 
   return (
     <div className="space-y-6 sm:space-y-8">
-      <WorkspaceBanner
-        variant={variant}
-        roles={roles}
-        title={isSuper ? "Super Admin Command Center" : "Platform Administration"}
-        icon={isSuper ? Crown : Shield}
-        actions={
-          <Button asChild variant="outline" size="sm" className="shrink-0">
-            <Link to="/products">
-              View storefront
-              <ArrowRight className="h-3.5 w-3.5 ml-1" />
-            </Link>
-          </Button>
-        }
-      />
-
       <DashboardPageHeader
-        title="Overview"
-        description="Catalog, revenue, fulfillment, and storefront traffic (sessions / page views)."
+        title="Dashboard"
+        description="Today's visitors, orders, sales and stock at a glance."
       />
 
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
         <StatCard
-          label="Sessions today"
+          label="Visitors today"
           value={traffic?.today.uniques ?? 0}
           icon={Eye}
           accentClass="bg-[#FF7A00]/10 text-[#FF7A00]"
           hint={`${traffic?.today.pageviews ?? 0} page views today`}
         />
         <StatCard
-          label="Page views tracked"
+          label="Total page views"
           value={traffic?.allTime.pageviews ?? 0}
           icon={Users}
           accentClass={`bg-primary/10 ${theme.kpiIcon}`}
-          hint={`${traffic?.allTime.uniques ?? 0} visitor-days since tracker live`}
+          hint={`${traffic?.allTime.uniques ?? 0} visits in total`}
         />
         <StatCard
-          label="Active SKUs"
+          label="Products"
           value={stats?.products ?? 0}
           icon={Package}
           accentClass={`bg-primary/10 ${theme.kpiIcon}`}
-          hint="Listed on storefront"
+          hint="On the website"
         />
         <StatCard
           label="Orders"
@@ -192,11 +175,11 @@ function Dashboard() {
           hint="All statuses"
         />
         <StatCard
-          label="Gross revenue"
+          label="Sales"
           value={fmtPKR(stats?.revenue ?? 0)}
           icon={DollarSign}
           accentClass={`bg-primary/10 ${theme.kpiIcon}`}
-          hint="PKR · platform total"
+          hint="All orders, in PKR"
         />
         <StatCard
           label="Low stock"
@@ -206,7 +189,7 @@ function Dashboard() {
           hint="Below 15 units"
           trend={
             (stats?.low.length ?? 0) > 0
-              ? { label: "Requires restock attention", positive: false }
+              ? { label: "Restock soon", positive: false }
               : { label: "Inventory healthy", positive: true }
           }
         />
@@ -220,68 +203,68 @@ function Dashboard() {
           <QuickActionCard
             to="/admin/products"
             label="Products"
-            description="CRUD, pricing, stock & images"
+            description="Add or edit products, prices, stock and photos"
             icon={Package}
           />
           <QuickActionCard
             to="/admin/orders"
             label="Orders"
-            description="Addresses, dispatch & tracking"
+            description="New orders, delivery and tracking"
             icon={ShoppingBag}
           />
           <QuickActionCard
             to="/admin/inbox"
-            label="Inbox"
-            description="info@smartzone.pk & contact queries"
+            label="Messages"
+            description="Customer messages and emails"
             icon={Inbox}
           />
           <QuickActionCard
             to="/admin/site-survey"
-            label="Site Survey"
-            description="Addresses, map pins & field mail"
+            label="Site surveys"
+            description="Customers who asked for a site visit"
             icon={ClipboardList}
           />
           <QuickActionCard
             to="/admin/pcb"
             label="PCB quotes"
-            description="Gerber/BOM ZIP submissions from /quote"
+            description="PCB quote requests and uploaded files"
             icon={CircuitBoard}
           />
           <QuickActionCard
             to="/admin/vouchers"
-            label="Vouchers"
-            description="Promo codes & discounts"
+            label="Discount vouchers"
+            description="Create discount codes"
             icon={Ticket}
           />
           <QuickActionCard
             to="/admin/analytics"
             label="Analytics"
-            description="Visitors, revenue & category trends"
+            description="Visitors, sales and top categories"
             icon={BarChart3}
           />
           <QuickActionCard
             to="/admin/audit"
-            label="Audit trail"
-            description="Orders, payment events & admin actions"
+            label="Activity log"
+            description="Who changed what, and when"
             icon={ScrollText}
           />
           <QuickActionCard
             to="/admin/pages"
             label="Pages"
-            description="Edit Home, IoT Solutions & PCB pages"
+            description="Edit banners and text on website pages"
             icon={PanelsTopLeft}
           />
           <QuickActionCard
             to="/admin/settings"
             label="Settings"
-            description="Store details, payments, tax & delivery"
+            description="Store details, payments, tax and delivery"
             icon={Settings}
           />
           {isSuper && (
             <QuickActionCard
               to="/admin/users"
               label="Users & Roles"
-              description="Assign admin, vendor, super_admin"
+              description="Give team members admin or seller access"
               icon={Users}
               highlight
               className="sm:col-span-2"

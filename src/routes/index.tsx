@@ -113,7 +113,7 @@ function Index() {
 
       {/* Invisible H1 for SEO keyword indexing without cluttering customer shopping experience */}
       <h1 className="sr-only">
-        Smart Zone Pakistan (SmartZone PK) - IoT Sensors, Gadgets &amp; Smart Home Store
+        SmartZone — Smart Home, CCTV &amp; Electronics Store in Pakistan
       </h1>
 
       <HomeShopByCategories products={list} />

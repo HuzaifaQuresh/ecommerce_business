@@ -51,10 +51,10 @@ export const TARGET_SEARCH_KEYWORDS = [
 
 export const DEFAULT_META = {
   /** Dual-target: Matches both "Smart Zone" (spaced) and "SmartZone" (single word) */
-  title: "Smart Zone Pakistan - SmartZone PK | IoT Sensors & Smart Gadgets",
+  title: "SmartZone | Smart Home, CCTV & Electronics Store in Pakistan",
   description:
-    "Smart Zone Pakistan (smartzone.pk) - Official store for SmartZone PK. Buy IoT sensors, smart home devices, Zigbee & electronics with nationwide COD.",
-  ogTitle: "Smart Zone Pakistan - SmartZone PK | IoT Sensors & Gadgets",
+    "SmartZone (smartzone.pk) is the official SmartZone store in Pakistan: smart locks, switches, CCTV cameras, IoT sensors and electronics with cash on delivery nationwide.",
+  ogTitle: "SmartZone | Smart Home, CCTV & Electronics Store in Pakistan",
   ogDescription:
     "Shop Smart Zone Pakistan (smartzone.pk) for IoT sensors, Tuya smart home devices, Zigbee hubs, electronics & PCB design with nationwide cash on delivery.",
   keywords: TARGET_SEARCH_KEYWORDS.join(", "),

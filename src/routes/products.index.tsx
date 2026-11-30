@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/select";
 import { Grid3x3, List } from "lucide-react";
 import { getParentCategory, isTopLevelCategory } from "@/lib/format";
+import { getStoreNavGroup, storeNavLabel } from "@/lib/categories";
 import { PageBackButton } from "@/components/site/PageLayout";
 
 const searchSchema = z.object({
@@ -231,7 +232,7 @@ function ProductsPage() {
         </aside>
 
         <div className="min-w-0">
-          <ProductCategoryChips category={category} q={q} className="mb-4 sm:hidden" />
+          <ProductCategoryChips category={category} q={q} className="mb-4" />
 
           <div className="mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-lg border bg-card p-3 sm:p-4">
             <div className="flex items-center gap-3">
@@ -244,10 +245,12 @@ function ProductsPage() {
               <div>
                 <h1 className="text-base sm:text-lg font-bold leading-tight">
                   {category
-                    ? isTopLevelCategory(category)
-                      ? `${category} in Pakistan`
-                      : `${getParentCategory(category)} — ${category}`
-                    : "IoT Devices & Smart Home Products in Pakistan"}
+                    ? getStoreNavGroup(category) && getStoreNavGroup(category) !== category
+                      ? `${getStoreNavGroup(category)} — ${storeNavLabel(category)}`
+                      : isTopLevelCategory(category) || getStoreNavGroup(category) === category
+                        ? `${category}`
+                        : `${getParentCategory(category)} — ${category}`
+                    : "All products"}
                 </h1>
                 <p className="text-xs text-muted-foreground mt-0.5">
                   {q ? (

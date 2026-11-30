@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
 import { ensureWriteSession, isSessionExpiryError } from "@/lib/auth-session";
+import { customerProductDescription } from "@/lib/catalog-description";
 import { fmtPKR, CATEGORY_CATALOG } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -64,7 +65,15 @@ import {
   Eye,
   FileDown,
   Info,
+  MoreHorizontal,
 } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { optimizeProductImageUrl } from "@/lib/product-image";
 import { cn } from "@/lib/utils";
@@ -673,7 +682,7 @@ function AdminProducts() {
       link.click();
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
-      toast.success(`Exported ${rows.length} SKUs for image/price enrichment`);
+      toast.success(`Exported ${rows.length} products that need a better photo`);
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Export failed");
     } finally {
@@ -706,7 +715,8 @@ function AdminProducts() {
       id: p.id,
       title: p.title || "",
       slug: p.slug || "",
-      description: p.description || "",
+      // Same customer-facing text the storefront shows (drops the catalogue FOB note).
+      description: customerProductDescription(p.description, p.category),
       category: p.category || "Components",
       price_pkr: p.price_pkr ?? "",
       stock: p.stock ?? 50,
@@ -1028,8 +1038,8 @@ function AdminProducts() {
   return (
     <div className="space-y-6">
       <DashboardPageHeader
-        title="Catalog"
-        description="Manage SmartZone SKUs, pricing, stock, and storefront visibility."
+        title="Products"
+        description="Add products, change prices and stock, and choose what shows on the website."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -1040,7 +1050,7 @@ function AdminProducts() {
               onClick={() => void exportEnrichmentCsv()}
             >
               <FileDown className="h-4 w-4 mr-1.5" />
-              {exporting ? "Exporting…" : "Export enrichment CSV"}
+              {exporting ? "Exporting…" : "Export products missing photos"}
             </Button>
             <ProductImportModal
               onImportComplete={() => {
@@ -1562,7 +1572,7 @@ function AdminProducts() {
             setFilterStock("all");
           }}
         >
-          <StatCard label="Total SKUs" value={stats.total} icon={Package} hint="Live catalog" />
+          <StatCard label="Total products" value={stats.total} icon={Package} hint="On the website" />
         </button>
         <button
           type="button"
@@ -1680,7 +1690,7 @@ function AdminProducts() {
         </div>
         <p className="text-xs text-muted-foreground">
           Showing {start}–{end} of {filtered.length}
-          {filtered.length !== stats.total ? ` (filtered from ${stats.total})` : ""} SKUs
+          {filtered.length !== stats.total ? ` (filtered from ${stats.total})` : ""} products
           {filterStock === "low" ? " · low stock only" : ""}
           {filterShop === "hidden" ? " · hidden on shop only" : ""}.
         </p>
@@ -1689,7 +1699,7 @@ function AdminProducts() {
       {filtered.length === 0 && !isLoading && (
         <div className="rounded-xl border bg-card py-16 text-center">
           <Package className="h-8 w-8 mx-auto text-muted-foreground/50 mb-3" />
-          <p className="font-semibold text-[#0B192C]">No SKUs match these filters</p>
+          <p className="font-semibold text-[#0B192C]">No products match these filters</p>
           <p className="text-sm text-muted-foreground mt-1">
             Adjust search or clear filters to see the catalog.
           </p>
@@ -1884,9 +1894,13 @@ function AdminProducts() {
                               )}
                             </button>
                             <div className="min-w-0">
-                              <div className="font-semibold text-[#0B192C] line-clamp-1">
+                              <button
+                                type="button"
+                                onClick={() => fillForm(p)}
+                                className="block max-w-full text-left font-semibold text-[#0B192C] line-clamp-1 hover:text-[#0052B4] hover:underline"
+                              >
                                 {p.title}
-                              </div>
+                              </button>
                               <div className="text-[11px] text-muted-foreground font-mono truncate">
                                 {p.slug || p.id}
                               </div>
@@ -1938,79 +1952,67 @@ function AdminProducts() {
                           </span>
                         </td>
                         <td className="p-3">
-                          <div className="flex items-center gap-1 justify-end">
+                          <div className="flex items-center justify-end gap-1.5">
+                            {hasProductTag(p.tags, FEATURED_TAG) ? (
+                              <span title="Featured on homepage" className="text-amber-500">
+                                <Star className="h-3.5 w-3.5 fill-current" />
+                              </span>
+                            ) : null}
+                            {hasProductTag(p.tags, HOT_SELLING_TAG) ? (
+                              <span title="Hot selling" className="text-orange-600">
+                                <Flame className="h-3.5 w-3.5 fill-current" />
+                              </span>
+                            ) : null}
                             <Button
-                              size="icon"
-                              variant="ghost"
-                              className={cn(
-                                "h-8 w-8",
-                                hasProductTag(p.tags, FEATURED_TAG) && "text-amber-500",
-                              )}
-                              title="Featured on homepage"
-                              onClick={() => void toggleMerch(p, FEATURED_TAG)}
-                            >
-                              <Star
-                                className={cn(
-                                  "h-3.5 w-3.5",
-                                  hasProductTag(p.tags, FEATURED_TAG) && "fill-current",
-                                )}
-                              />
-                            </Button>
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              className={cn(
-                                "h-8 w-8",
-                                hasProductTag(p.tags, HOT_SELLING_TAG) && "text-orange-600",
-                              )}
-                              title="Hot selling"
-                              onClick={() => void toggleMerch(p, HOT_SELLING_TAG)}
-                            >
-                              <Flame
-                                className={cn(
-                                  "h-3.5 w-3.5",
-                                  hasProductTag(p.tags, HOT_SELLING_TAG) && "fill-current",
-                                )}
-                              />
-                            </Button>
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              className="h-8 w-8"
-                              title="View images"
-                              onClick={() => setViewing(p)}
-                            >
-                              <Eye className="h-3.5 w-3.5" />
-                            </Button>
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              className="h-8 w-8"
-                              title="Edit SKU"
+                              size="sm"
+                              variant="outline"
+                              className="h-8 gap-1.5 border-[#0052B4]/30 px-3 text-xs font-semibold text-[#0052B4] hover:bg-[#F0F7FF]"
                               onClick={() => fillForm(p)}
                             >
-                              <Pencil className="h-3.5 w-3.5" />
+                              <Pencil className="h-3.5 w-3.5" /> Edit
                             </Button>
-                            <Button
-                              asChild
-                              size="icon"
-                              variant="ghost"
-                              className="h-8 w-8"
-                              title="View storefront"
-                            >
-                              <Link to="/products/$slug" params={{ slug: p.slug || p.id }}>
-                                <ExternalLink className="h-3.5 w-3.5" />
-                              </Link>
-                            </Button>
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              className="h-8 w-8"
-                              title="Delete SKU"
-                              onClick={() => setDeleteId(p.id)}
-                            >
-                              <Trash2 className="h-3.5 w-3.5 text-destructive" />
-                            </Button>
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button
+                                  size="icon"
+                                  variant="ghost"
+                                  className="h-8 w-8"
+                                  aria-label={`More actions for ${p.title}`}
+                                >
+                                  <MoreHorizontal className="h-4 w-4" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end" className="w-56">
+                                <DropdownMenuItem onClick={() => void toggleMerch(p, FEATURED_TAG)}>
+                                  <Star className="mr-2 h-4 w-4 text-amber-500" />
+                                  {hasProductTag(p.tags, FEATURED_TAG)
+                                    ? "Remove from Featured"
+                                    : "Show in Featured (home)"}
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => void toggleMerch(p, HOT_SELLING_TAG)}>
+                                  <Flame className="mr-2 h-4 w-4 text-orange-600" />
+                                  {hasProductTag(p.tags, HOT_SELLING_TAG)
+                                    ? "Remove from Hot selling"
+                                    : "Show in Hot selling (home)"}
+                                </DropdownMenuItem>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem onClick={() => setViewing(p)}>
+                                  <Eye className="mr-2 h-4 w-4" /> View images
+                                </DropdownMenuItem>
+                                <DropdownMenuItem asChild>
+                                  <Link to="/products/$slug" params={{ slug: p.slug || p.id }} target="_blank">
+                                    <ExternalLink className="mr-2 h-4 w-4" /> View on website
+                                  </Link>
+                                </DropdownMenuItem>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem
+                                  onClick={() => setDeleteId(p.id)}
+                                  className="text-destructive focus:text-destructive"
+                                >
+                                  <Trash2 className="mr-2 h-4 w-4" /> Delete product
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
                           </div>
                         </td>
                       </tr>

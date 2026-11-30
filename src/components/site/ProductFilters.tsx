@@ -1,7 +1,8 @@
 import type { Dispatch, SetStateAction } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { FilterX, SlidersHorizontal } from "lucide-react";
-import { CATEGORIES, AVAILABILITY_LABEL, getParentCategory } from "@/lib/format";
+import { ChevronRight, FilterX, LayoutGrid, SlidersHorizontal } from "lucide-react";
+import { AVAILABILITY_LABEL } from "@/lib/format";
+import { STORE_NAV, getStoreNavGroup, storeNavLabel } from "@/lib/categories";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Slider } from "@/components/ui/slider";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -40,6 +41,16 @@ function countActiveFilters({ price, avail, manufacturers }: ProductFilterState)
   return n;
 }
 
+function chipCls(active: boolean) {
+  return cn(
+    "shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap transition",
+    active
+      ? "border-[#0052B4] bg-[#0052B4] text-white"
+      : "border-slate-200 bg-white text-slate-700 hover:border-[#0052B4]/40",
+  );
+}
+
+/** Mobile: group chips, then sub-category chips of the chosen group. */
 export function ProductCategoryChips({
   category,
   q,
@@ -52,41 +63,125 @@ export function ProductCategoryChips({
   const navigate = useNavigate();
   const setCategory = (c?: string) =>
     navigate({ to: "/products", search: { ...(q ? { q } : {}), category: c, sort: undefined } });
+  const groupName = getStoreNavGroup(category);
+  const group = STORE_NAV.find((g) => g.name === groupName);
 
   return (
-    <div className={cn("lg:hidden -mx-4 px-4", className)}>
-      <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-thin [scrollbar-width:thin]">
-        <button
-          type="button"
-          onClick={() => setCategory(undefined)}
-          className={cn(
-            "shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium transition",
-            !category
-              ? "border-primary bg-primary text-primary-foreground"
-              : "bg-card hover:bg-muted",
-          )}
-        >
+    <div className={cn("lg:hidden -mx-4 space-y-2 px-4", className)}>
+      <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <button type="button" onClick={() => setCategory(undefined)} className={chipCls(!category)}>
           All
         </button>
-        {CATEGORIES.map((c) => {
-          const active = category === c || (!!category && getParentCategory(category) === c);
-          return (
+        {STORE_NAV.map((g) => (
+          <button
+            key={g.name}
+            type="button"
+            onClick={() => setCategory(g.name)}
+            className={chipCls(groupName === g.name)}
+          >
+            {g.name}
+          </button>
+        ))}
+      </div>
+      {group ? (
+        <div className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {group.children.map((child) => (
             <button
-              key={c}
+              key={child}
               type="button"
-              onClick={() => setCategory(c)}
+              onClick={() => setCategory(child)}
               className={cn(
-                "shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium whitespace-nowrap transition",
-                active
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "bg-card hover:bg-muted",
+                "shrink-0 rounded-md px-2.5 py-1 text-[11px] font-medium whitespace-nowrap transition",
+                category === child
+                  ? "bg-[#F0F7FF] text-[#0052B4] ring-1 ring-[#0052B4]/30"
+                  : "bg-slate-100 text-slate-600",
               )}
             >
-              {c}
+              {storeNavLabel(child)}
             </button>
-          );
-        })}
-      </div>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** Sidebar category list: groups open to show their sub-categories. */
+function ShopCategoryList({
+  category,
+  q,
+  onSelect,
+}: {
+  category?: string;
+  q?: string;
+  onSelect?: () => void;
+}) {
+  const navigate = useNavigate();
+  const setCategory = (c?: string) => {
+    navigate({ to: "/products", search: { ...(q ? { q } : {}), category: c, sort: undefined } });
+    onSelect?.();
+  };
+  const activeGroup = getStoreNavGroup(category);
+
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-3">
+      <h3 className="mb-2 flex items-center gap-2 px-2 text-sm font-bold text-[#0B192C]">
+        <LayoutGrid className="h-4 w-4 text-[#0052B4]" /> Categories
+      </h3>
+      <button
+        type="button"
+        onClick={() => setCategory(undefined)}
+        className={cn(
+          "w-full rounded-lg px-2.5 py-2 text-left text-sm font-medium transition",
+          !category ? "bg-[#F0F7FF] text-[#0052B4]" : "text-slate-700 hover:bg-slate-50",
+        )}
+      >
+        All products
+      </button>
+      {STORE_NAV.map((g) => {
+        const open = activeGroup === g.name;
+        return (
+          <div key={g.name}>
+            <button
+              type="button"
+              onClick={() => setCategory(g.name)}
+              className={cn(
+                "flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-sm font-medium transition",
+                category === g.name
+                  ? "bg-[#F0F7FF] text-[#0052B4]"
+                  : open
+                    ? "text-[#0052B4]"
+                    : "text-slate-700 hover:bg-slate-50",
+              )}
+            >
+              {g.name}
+              <ChevronRight
+                className={cn("h-4 w-4 text-slate-400 transition-transform", open && "rotate-90")}
+              />
+            </button>
+            {open ? (
+              <ul className="mb-1 ml-3 border-l border-slate-200 pl-2">
+                {g.children.map((child) => (
+                  <li key={child}>
+                    <button
+                      type="button"
+                      onClick={() => setCategory(child)}
+                      className={cn(
+                        "w-full rounded-md px-2.5 py-1.5 text-left text-[13px] transition",
+                        category === child
+                          ? "bg-[#F0F7FF] font-semibold text-[#0052B4]"
+                          : "text-slate-600 hover:bg-slate-50 hover:text-[#0052B4]",
+                      )}
+                    >
+                      {storeNavLabel(child)}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -107,6 +202,7 @@ export function ProductFiltersPanel({
 
   return (
     <div className={cn("space-y-4", className)}>
+      <ShopCategoryList category={category} q={q} onSelect={onCategorySelect} />
       <div className="rounded-lg border bg-card p-4">
         <h3 className="text-sm font-semibold mb-3">Price Range (PKR)</h3>
         <Slider
