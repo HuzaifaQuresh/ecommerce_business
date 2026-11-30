@@ -8,6 +8,21 @@ import { RotatingPromoSlot } from "@/components/site/RotatingPromo";
 import { optimizeProductImageUrl } from "@/lib/product-image";
 import { HomeSectionBadge, HomeSectionHeader } from "@/components/site/HomeSectionHeader";
 import { cn } from "@/lib/utils";
+import { getStoreNavGroup } from "@/lib/categories";
+
+/** Band categories that have no products of their own → closest shop group. */
+const SHOP_FALLBACK: Record<string, string> = {
+  "Smart Home Automation": "Smart Home",
+  "Industrial Automation": "Industrial & Tools",
+  "License Plate Recognition": "Smart Door Locks",
+  "IoT Solutions": "Smart Home",
+};
+
+function shopCategoryFor(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  if (SHOP_FALLBACK[value]) return SHOP_FALLBACK[value];
+  return getStoreNavGroup(value) ? value : undefined;
+}
 
 function toSlides(images: string[], title: string, link = "#") {
   return images.filter(Boolean).map((image_url) => ({ image_url, title, link }));
@@ -24,7 +39,7 @@ function PhotoFrame({
 }) {
   const photo = image_url ? optimizeProductImageUrl(image_url, "banner") : "";
   return (
-    <div className={cn("absolute inset-0 bg-[#071018]", className)}>
+    <div className={cn("absolute inset-0 bg-slate-200", className)}>
       {photo ? (
         <img src={photo} alt={alt} width={640} height={360} loading="lazy" decoding="async" className="h-full w-full object-cover object-center" />
       ) : (
@@ -120,7 +135,7 @@ export function IotSolutionsHeroBackdrop() {
       images={photos}
       title="SmartZone solutions"
       delayMs={config.delay_sec * 1000}
-      className="absolute inset-0"
+      className="absolute inset-0 z-0"
     />
   );
 }
@@ -141,11 +156,13 @@ function CardActions({
       >
         {band.button_text} <ArrowRight className="ml-1.5 h-4 w-4" />
       </Button>
-      <Button size="sm" variant="outline" asChild>
-        <Link to="/products" search={{ category: band.shop_category } as never}>
-          Products
-        </Link>
-      </Button>
+      {shopCategoryFor(band.shop_category) ? (
+        <Button size="sm" variant="outline" asChild>
+          <Link to="/products" search={{ category: shopCategoryFor(band.shop_category) } as never}>
+            Shop hardware
+          </Link>
+        </Button>
+      ) : null}
     </div>
   );
 }
@@ -199,8 +216,8 @@ export function IotSolutionBands({ onQuote }: { onQuote: (title: string) => void
         <HomeSectionHeader
           className="px-0 pb-5 pt-0"
           badge={<HomeSectionBadge>Deployment lines</HomeSectionBadge>}
-          title="Industrial, camera & IoT solutions"
-          subtitle="Each card is one photo frame — extra images rotate in the same slot."
+          title="What we install"
+          subtitle="Pick a solution for a site survey and quote, or shop the hardware yourself."
         />
 
         <div className="grid gap-4 sm:gap-5 md:grid-cols-2">

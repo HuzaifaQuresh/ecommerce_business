@@ -1,15 +1,10 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
-import { CATEGORY_CATALOG, CATEGORY_LANDING_LINKS, getParentCategory } from "@/lib/categories";
+import { STORE_NAV, STORE_NAV_LINKS, getStoreNavGroup, storeNavLabel } from "@/lib/categories";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
 
-function isActive(selected: string | undefined, name: string) {
-  if (!selected) return false;
-  if (selected === name) return true;
-  return getParentCategory(selected) === name;
-}
-
+/** Shop categories as collapsible groups (mobile menu). Only categories with products. */
 export function CategoryTreeNav({
   category,
   q,
@@ -24,95 +19,66 @@ export function CategoryTreeNav({
   const navigate = useNavigate();
   const setCategory = (c?: string) => {
     navigate({ to: "/products", search: { ...(q ? { q } : {}), category: c, sort: undefined } });
-    if (onSelect) {
-      onSelect();
-    }
+    onSelect?.();
   };
-
-  const openDept = category ? getParentCategory(category) : undefined;
+  const openGroup = getStoreNavGroup(category);
 
   return (
-    <div
-      className={cn(
-        "space-y-0.5 text-sm max-h-[min(60vh,520px)] overflow-y-auto pr-1 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]",
-        className,
-      )}
-    >
-      <button
-        type="button"
-        onClick={() => setCategory(undefined)}
-        className={cn(
-          "block w-full text-left px-2 py-2 rounded-md hover:bg-muted font-medium",
-          !category && "bg-primary/10 text-primary",
-        )}
-      >
-        All departments
-      </button>
+    <div className={cn("space-y-0.5 text-sm", className)}>
 
-      {CATEGORY_CATALOG.map((node) => {
-        const landing = CATEGORY_LANDING_LINKS[node.name];
-        const hasChildren = !landing && (node.children?.length ?? 0) > 0;
-        const deptActive = isActive(category, node.name);
-        const label = landing?.label ?? node.name;
-
-        if (landing) {
-          return (
-            <Link
-              key={node.name}
-              to={landing.to}
-              onClick={() => onSelect?.()}
-              className="block w-full text-left px-2 py-2 rounded-md hover:bg-muted truncate font-medium"
-            >
-              {label}
-            </Link>
-          );
-        }
-
-        if (!hasChildren) {
-          return (
-            <button
-              key={node.name}
-              type="button"
-              onClick={() => setCategory(node.name)}
-              className={cn(
-                "block w-full text-left px-2 py-2 rounded-md hover:bg-muted truncate",
-                deptActive && "bg-primary/10 text-primary font-medium",
-              )}
-            >
-              {label}
-            </button>
-          );
-        }
-
+      {STORE_NAV.map((group) => {
+        const groupActive = openGroup === group.name;
         return (
-          <Collapsible key={node.name} defaultOpen={openDept === node.name || deptActive}>
+          <Collapsible key={group.name} defaultOpen={groupActive}>
             <CollapsibleTrigger
               className={cn(
-                "flex w-full items-center justify-between gap-2 px-2 py-2 rounded-md hover:bg-muted text-left font-medium",
-                deptActive && "text-primary",
+                "flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-left font-semibold hover:bg-slate-50",
+                groupActive ? "text-[#0052B4]" : "text-slate-800",
               )}
             >
-              <span className="truncate">{label}</span>
-              <ChevronRight className="h-3.5 w-3.5 shrink-0 transition-transform duration-200 [[data-state=open]_&]:rotate-90" />
+              <span className="truncate">{group.name}</span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 [[data-state=open]_&]:rotate-90" />
             </CollapsibleTrigger>
-            <CollapsibleContent className="pl-2 pb-1 space-y-0.5 border-l border-muted ml-2">
-              {node.children!.map((child) => (
+            <CollapsibleContent className="ml-3 space-y-0.5 border-l border-slate-200 pb-1 pl-2">
+              <button
+                type="button"
+                onClick={() => setCategory(group.name)}
+                className={cn(
+                  "block w-full rounded-md px-2.5 py-2 text-left text-[13px] font-medium text-[#0052B4] hover:bg-[#F0F7FF]",
+                  category === group.name && "bg-[#F0F7FF]",
+                )}
+              >
+                Shop all {group.name}
+              </button>
+              {group.children.map((child) => (
                 <button
                   key={child}
                   type="button"
                   onClick={() => setCategory(child)}
                   className={cn(
-                    "block w-full text-left px-2 py-1.5 rounded-md hover:bg-muted truncate text-xs",
-                    category === child && "bg-primary/10 text-primary font-medium",
+                    "block w-full truncate rounded-md px-2.5 py-2 text-left text-[13px] text-slate-600 hover:bg-slate-50",
+                    category === child && "bg-[#F0F7FF] font-medium text-[#0052B4]",
                   )}
                 >
-                  {child}
+                  {storeNavLabel(child)}
                 </button>
               ))}
             </CollapsibleContent>
           </Collapsible>
         );
       })}
+
+      {STORE_NAV_LINKS.map((l) => (
+        <Link
+          key={l.to}
+          to={l.to}
+          onClick={() => onSelect?.()}
+          className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 font-semibold text-slate-800 hover:bg-slate-50"
+        >
+          {l.label}
+          <ChevronRight className="h-4 w-4 text-slate-300" />
+        </Link>
+      ))}
     </div>
   );
 }

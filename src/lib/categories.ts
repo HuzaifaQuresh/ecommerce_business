@@ -144,6 +144,97 @@ export const CATEGORY_CATALOG: CategoryNode[] = [
   },
 ];
 
+/**
+ * Shopper menu (header, mobile menu, shop sidebar). Only categories that have
+ * products are listed; the full CATEGORY_CATALOG stays for admin selects.
+ * Child values are real `products.category` values.
+ */
+export type StoreNavGroup = {
+  name: string;
+  blurb: string;
+  children: string[];
+};
+
+export const STORE_NAV: StoreNavGroup[] = [
+  {
+    name: "Smart Home",
+    blurb: "Tuya / Smart Life devices",
+    children: [
+      "Smart Door Locks",
+      "Smart Switches",
+      "Smart Sockets & Plugs",
+      "Smart Thermostats",
+      "Smart Curtain Systems",
+      "Smart Control Panels",
+      "Smart Circuit Breakers",
+      "Tuya Smart Sensors",
+      "Gateways",
+      "Smart Home Automation",
+      "Mounting Hardware",
+    ],
+  },
+  {
+    name: "Cameras & Doorbells",
+    blurb: "WiFi cameras & video doorbells",
+    children: ["Smart Security Cameras", "Smart Video Doorbells"],
+  },
+  {
+    name: "Electronics",
+    blurb: "Boards, modules & parts",
+    children: ["Raspberry Pi", "ESP32 / MCU Boards", "Connectors"],
+  },
+  {
+    name: "Industrial & Tools",
+    blurb: "Automation, power & test gear",
+    children: [
+      "Programmable Logic Controller (PLC)",
+      "DC Power Supplies",
+      "Multimeters",
+      "3D Printer",
+    ],
+  },
+];
+
+/** Page links shown next to the shop groups. */
+export const STORE_NAV_LINKS = [
+  { label: "PCB Services", to: "/pcb" as const, blurb: "Design, fabrication & assembly" },
+  { label: "IoT Solutions", to: "/iot-solutions" as const, blurb: "Installed projects & packages" },
+];
+
+/** Short menu labels for long category values. */
+export const STORE_NAV_LABELS: Record<string, string> = {
+  "Smart Door Locks": "Door Locks",
+  "Smart Switches": "Wall Switches",
+  "Smart Sockets & Plugs": "Sockets & Plugs",
+  "Smart Thermostats": "Thermostats",
+  "Smart Curtain Systems": "Curtain Motors",
+  "Smart Control Panels": "Control Panels",
+  "Smart Circuit Breakers": "Circuit Breakers",
+  "Tuya Smart Sensors": "Sensors",
+  "Smart Home Automation": "Water Valves",
+  "Mounting Hardware": "Lock Stands",
+  "Smart Security Cameras": "WiFi Cameras",
+  "Smart Video Doorbells": "Video Doorbells",
+  "ESP32 / MCU Boards": "ESP32 / MCU",
+  "Programmable Logic Controller (PLC)": "PLC Controllers",
+  "3D Printer": "3D Printers",
+};
+
+export function storeNavLabel(value: string): string {
+  return STORE_NAV_LABELS[value] ?? value;
+}
+
+const navParentByValue = new Map<string, string>();
+for (const group of STORE_NAV) {
+  navParentByValue.set(group.name, group.name);
+  for (const child of group.children) navParentByValue.set(child, group.name);
+}
+
+/** Menu group a category belongs to (for highlighting), if any. */
+export function getStoreNavGroup(value: string | undefined): string | undefined {
+  return value ? navParentByValue.get(value) : undefined;
+}
+
 /** Shopper-facing labels that map onto a real `products.category` value. */
 export const CATEGORY_ALIASES: Record<string, string> = {
   "Timer Switches": "Smart Switches",
@@ -260,6 +351,8 @@ export function resolveCategoryFilter(filter: string): string {
 /** All DB `category` values that match a shop filter (parent or leaf). */
 export function getCategoryFilterValues(filter: string): string[] {
   const resolved = resolveCategoryFilter(filter);
+  const navGroup = STORE_NAV.find((g) => g.name === resolved);
+  if (navGroup) return [navGroup.name, ...navGroup.children];
   const node = CATEGORY_CATALOG.find((c) => c.name === resolved);
   if (node) {
     const values = new Set<string>([resolved, filter, ...(node.children ?? [])]);

@@ -220,7 +220,7 @@ function ConsultationForm({
           <Input
             id={`${idPrefix}-name`}
             autoComplete="name"
-            placeholder="Username"
+            placeholder="Your name"
             className="mt-1.5 min-h-[44px]"
             value={form.name}
             onChange={(e) => setForm({ ...form, name: e.target.value })}
@@ -421,6 +421,8 @@ function Solutions() {
     <>
       <section className="relative min-h-[420px] overflow-hidden bg-[#071018] text-white sm:min-h-[500px]">
         <IotSolutionsHeroBackdrop />
+        {/* Readable text on any hero photo (light product shots included). */}
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#071018]/95 via-[#071018]/75 to-[#071018]/10" />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-48 sm:h-64 bg-gradient-to-t from-[#0B192C]/92 via-[#0B192C]/40 to-transparent" />
         <div className="relative z-10 mx-auto flex min-h-[420px] max-w-7xl flex-col justify-end px-4 py-16 sm:min-h-[500px] sm:px-6 sm:py-20">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#FF7A00]">
@@ -430,9 +432,9 @@ function Solutions() {
             IoT, CCTV and industrial automation — designed, installed, supported
           </h1>
           <p className="sz-aeo-answer mt-5 max-w-2xl text-base leading-relaxed text-slate-300 sm:text-lg">
-            SmartZone is a working command-center practice: Tuya smart home, Hikvision/Dahua
-            surveillance, ANPR barriers, ZKTeco access, and PLC/SCADA on the shop floor. Hardware
-            from the catalog, commissioning by our engineers.
+            Smart homes, CCTV, gate access and factory automation for homes, societies and
+            plants. We supply the hardware from our own store, install it, and support it after
+            handover.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Button
@@ -448,7 +450,7 @@ function Solutions() {
               className="min-h-[48px] border-white/25 bg-white/5 px-6 text-white hover:bg-white/10 hover:text-white"
               asChild
             >
-              <Link to="/products" search={{ category: "IoT Solutions" }}>
+              <Link to="/products" search={{ category: "Smart Home" }}>
                 Shop IoT hardware
               </Link>
             </Button>
@@ -512,8 +514,8 @@ function Solutions() {
           <HomeSectionHeader
             className="px-0 pb-5 pt-0"
             badge={<HomeSectionBadge>Add-on suites</HomeSectionBadge>}
-            title="What is not already in the photo cards"
-            subtitle="Home, CCTV, industrial, gates, fire/gas, and tower jobs are quoted from the cards above. These two are extra."
+            title="More services"
+            subtitle="Vehicle tracking and after-sales support for systems we install."
           />
           <div className="grid gap-4 md:grid-cols-2">
             {ADDON_SUITES.map(({ icon: Icon, title, desc, tags, image }) => (

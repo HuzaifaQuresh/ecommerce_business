@@ -3,7 +3,10 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Search, Tag, Loader2 } from "lucide-react";
 import { fetchProducts } from "@/api/products";
-import { ALL_CATEGORY_LABELS } from "@/lib/categories";
+import { STORE_NAV, storeNavLabel } from "@/lib/categories";
+
+/** Only categories that actually have products (same as the shop menu). */
+const SEARCHABLE_CATEGORIES = STORE_NAV.flatMap((g) => [g.name, ...g.children]);
 import { catalogListKey } from "@/lib/catalog-version";
 import { fmtPKR } from "@/lib/format";
 import { optimizeProductImageUrl } from "@/lib/product-image";
@@ -90,7 +93,10 @@ export function HeaderSearch({ variant }: { variant: "desktop" | "mobile" }) {
       .slice(0, 6)
       .map(({ product }) => ({ kind: "product" as const, product }));
 
-    const categories = ALL_CATEGORY_LABELS.filter((name) => name.toLowerCase().includes(needle))
+    const categories = SEARCHABLE_CATEGORIES.filter(
+      (name) =>
+        name.toLowerCase().includes(needle) || storeNavLabel(name).toLowerCase().includes(needle),
+    )
       .slice(0, 4)
       .map((name) => ({ kind: "category" as const, name }));
 

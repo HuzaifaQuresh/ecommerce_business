@@ -21,6 +21,8 @@ import {
   Instagram,
   Linkedin,
   Youtube,
+  Home,
+  ShoppingBag,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { SmartZoneLogo } from "@/components/site/SmartZoneLogo";
@@ -245,55 +247,60 @@ export function Header() {
                   <X className="h-4 w-4" />
                 </button>
               </div>
-              <nav className="flex-1 overflow-y-auto p-4 space-y-1 text-sm bg-white">
-                {[
-                  { to: "/", label: "HOME" },
-                  { to: "/iot-solutions", hash: "about", label: "ABOUT US" },
-                  { to: "/products", label: "SERVICES / PRODUCTS", hasChevron: true },
-                  { to: "/iot-solutions", hash: "projects", label: "PROJECTS" },
-                  { to: "/iot-solutions", label: "IOT SOLUTIONS" },
-                  { to: "/cart", label: `CART${count > 0 ? ` (${count})` : ""}` },
-                ].map(({ to, label, hasChevron, hash }) => (
-                  <Link
-                    key={to + label}
-                    to={to}
-                    hash={hash}
-                    onClick={() => setMenuOpen(false)}
-                    className={cn(
-                      "flex items-center justify-between px-3 py-2.5 font-bold transition-colors uppercase tracking-wider text-xs",
-                      path === to
-                        ? "text-[#FF7A00] bg-[#FF7A00]/10"
-                        : "text-slate-800 hover:text-[#FF7A00] hover:bg-slate-50",
-                    )}
+              <nav className="flex-1 overflow-y-auto bg-white px-3 py-4 text-sm">
+                <div className="space-y-0.5">
+                  {(
+                    [
+                      { to: "/", label: "Home", icon: Home },
+                      { to: "/products", label: "Shop all products", icon: ShoppingBag },
+                      {
+                        to: "/cart",
+                        label: count > 0 ? `Cart (${count})` : "Cart",
+                        icon: ShoppingCart,
+                      },
+                    ] as const
+                  ).map(({ to, label, icon: Icon }) => (
+                    <Link
+                      key={to}
+                      to={to}
+                      onClick={() => setMenuOpen(false)}
+                      className={cn(
+                        "flex items-center gap-3 rounded-lg px-3 py-2.5 font-semibold transition-colors",
+                        path === to
+                          ? "bg-[#F0F7FF] text-[#0052B4]"
+                          : "text-slate-800 hover:bg-slate-50",
+                      )}
+                    >
+                      <Icon className="h-4 w-4 text-slate-400" />
+                      {label}
+                    </Link>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setTrackOpen(true);
+                    }}
+                    className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left font-semibold text-slate-800 hover:bg-slate-50"
                   >
-                    <span>{label}</span>
-                    {hasChevron && <ChevronDown className="h-3.5 w-3.5 text-slate-400" />}
-                  </Link>
-                ))}
+                    <Package className="h-4 w-4 text-slate-400" />
+                    Track my order
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setContactOpen(true);
+                    }}
+                    className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left font-semibold text-slate-800 hover:bg-slate-50"
+                  >
+                    <Mail className="h-4 w-4 text-slate-400" />
+                    Contact us
+                  </button>
+                </div>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    setContactOpen(true);
-                  }}
-                  className="w-full text-left flex items-center justify-between px-3 py-2.5 font-bold transition-colors uppercase tracking-wider text-xs text-slate-800 hover:text-[#FF7A00] hover:bg-slate-50"
-                >
-                  CONTACT US
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    setTrackOpen(true);
-                  }}
-                  className="w-full text-left flex items-center justify-between px-3 py-2.5 font-bold transition-colors uppercase tracking-wider text-xs text-slate-800 hover:text-[#FF7A00] hover:bg-slate-50"
-                >
-                  TRACK MY ORDER
-                </button>
-
-                <p className="px-3 pt-6 pb-2 text-[10px] font-bold uppercase tracking-widest text-[#0052B4]">
-                  Browse Categories
+                <p className="px-3 pb-1.5 pt-5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  Shop by category
                 </p>
                 <CategoryTreeNav onSelect={() => setMenuOpen(false)} />
               </nav>

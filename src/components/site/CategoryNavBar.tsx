@@ -1,275 +1,265 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Link } from "@tanstack/react-router";
-import { ChevronDown } from "lucide-react";
-import { CATEGORY_CATALOG, CATEGORY_LANDING_LINKS, type CategoryNode } from "@/lib/categories";
+import { Link, useRouterState } from "@tanstack/react-router";
+import {
+  ArrowRight,
+  Camera,
+  ChevronDown,
+  CircuitBoard,
+  Cpu,
+  Factory,
+  Home,
+  LayoutGrid,
+  Wifi,
+} from "lucide-react";
+import {
+  STORE_NAV,
+  STORE_NAV_LINKS,
+  getStoreNavGroup,
+  storeNavLabel,
+  type StoreNavGroup,
+} from "@/lib/categories";
 import { cn } from "@/lib/utils";
 
-const CLOSE_MS = 100;
+const CLOSE_MS = 120;
 
-function CategoryNavItem({ dept }: { dept: CategoryNode }) {
-  const landing = CATEGORY_LANDING_LINKS[dept.name];
+const GROUP_ICON: Record<string, typeof Home> = {
+  "Smart Home": Home,
+  "Cameras & Doorbells": Camera,
+  Electronics: Cpu,
+  "Industrial & Tools": Factory,
+};
+
+const LINK_ICON: Record<string, typeof Home> = {
+  "/pcb": CircuitBoard,
+  "/iot-solutions": Wifi,
+};
+
+/** Hover dropdown rendered in a portal so it is never clipped by the scrolling bar. */
+function useHoverPanel(align: "left" | "right" = "left") {
   const triggerRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState({ left: 0, top: 0 });
+  const [pos, setPos] = useState({ x: 0, top: 0 });
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const children = dept.children ?? [];
-  const hasSubs = !landing && children.length > 0;
-  const label = landing?.label ?? dept.name;
-
-  const updatePosition = useCallback(() => {
-    const el = triggerRef.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    setPos({ left: rect.left, top: rect.bottom });
-  }, []);
 
   const show = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
-    if (!hasSubs) return;
-    updatePosition();
+    const el = triggerRef.current;
+    if (el) {
+      const r = el.getBoundingClientRect();
+      setPos({ x: align === "left" ? r.left : window.innerWidth - r.right, top: r.bottom });
+    }
     setOpen(true);
-  }, [hasSubs, updatePosition]);
-
+  }, [align]);
   const hide = useCallback(() => {
     timer.current = setTimeout(() => setOpen(false), CLOSE_MS);
   }, []);
-
-  const cancelHide = useCallback(() => {
+  const keep = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
   }, []);
+  const close = useCallback(() => setOpen(false), []);
 
-  const dropdown =
-    open &&
-    hasSubs &&
-    typeof document !== "undefined" &&
-    createPortal(
-      <div
-        className="fixed z-[100] pt-1"
-        style={{ left: pos.left, top: pos.top }}
-        onMouseEnter={cancelHide}
-        onMouseLeave={hide}
-      >
-        <div
-          className={cn(
-            "rounded-lg border border-slate-200 bg-white text-slate-800 shadow-xl ring-1 ring-black/5 py-2 animate-in fade-in-0 zoom-in-95 duration-150",
-            children.length > 8 ? "min-w-[280px] max-w-[320px]" : "min-w-[200px] max-w-[260px]",
-          )}
-        >
-          <Link
-            to="/products"
-            search={{ category: dept.name } as never}
-            className="block px-3 py-2 text-xs font-semibold text-primary hover:bg-primary/5 border-b border-slate-100 mb-1"
+  const panel = (children: ReactNode) =>
+    open && typeof document !== "undefined"
+      ? createPortal(
+          <div
+            className="fixed z-[100] pt-1.5"
+            style={align === "left" ? { left: pos.x, top: pos.top } : { right: pos.x, top: pos.top }}
+            onMouseEnter={keep}
+            onMouseLeave={hide}
           >
-            All {dept.name}
-          </Link>
-          <ul
-            className={cn(
-              "max-h-[min(70vh,360px)] overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] px-1",
-              children.length > 8 && "columns-2 gap-x-2",
-            )}
-          >
-            {children.map((sub) => (
-              <li key={sub} className="break-inside-avoid">
-                <Link
-                  to="/products"
-                  search={{ category: sub } as never}
-                  className="block rounded-md px-3 py-2 text-xs text-slate-500 hover:text-primary hover:bg-slate-50 transition"
-                >
-                  {sub}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>,
-      document.body,
-    );
+            <div className="animate-in fade-in-0 slide-in-from-top-1 duration-150 rounded-xl border border-slate-200 bg-white shadow-[0_18px_40px_-12px_rgba(11,25,44,0.28)]">
+              {children}
+            </div>
+          </div>,
+          document.body,
+        )
+      : null;
 
-  if (landing) {
-    return (
-      <div className="relative shrink-0">
-        <Link
-          to={landing.to}
-          className="inline-flex items-center px-3 h-10 text-xs font-semibold whitespace-nowrap transition text-slate-600 hover:text-primary hover:bg-slate-50"
-        >
-          {label}
-        </Link>
-      </div>
-    );
-  }
+  return { triggerRef, open, show, hide, close, panel };
+}
+
+function GroupDropdown({ group, active }: { group: StoreNavGroup; active: boolean }) {
+  const { triggerRef, open, show, hide, close, panel } = useHoverPanel();
+  const Icon = GROUP_ICON[group.name] ?? LayoutGrid;
+  const wide = group.children.length > 6;
 
   return (
     <>
       <div ref={triggerRef} className="relative shrink-0" onMouseEnter={show} onMouseLeave={hide}>
         <Link
           to="/products"
-          search={{ category: dept.name } as never}
+          search={{ category: group.name } as never}
+          onClick={close}
           className={cn(
-            "inline-flex items-center gap-1 px-3 h-10 text-xs font-semibold whitespace-nowrap transition",
-            open
-              ? "text-primary bg-slate-50"
-              : "text-slate-600 hover:text-primary hover:bg-slate-50",
+            "relative inline-flex h-11 items-center gap-1.5 px-3 text-[13px] font-semibold whitespace-nowrap transition",
+            open || active ? "text-[#0052B4]" : "text-slate-700 hover:text-[#0052B4]",
           )}
         >
-          {label}
-          {hasSubs && (
-            <ChevronDown
-              className={cn(
-                "h-3 w-3 opacity-70 transition-transform duration-200",
-                open && "rotate-180",
-              )}
-            />
-          )}
+          {group.name}
+          <ChevronDown
+            className={cn("h-3.5 w-3.5 opacity-60 transition-transform", open && "rotate-180")}
+          />
+          <span
+            className={cn(
+              "absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-[#0052B4] transition-opacity",
+              open || active ? "opacity-100" : "opacity-0",
+            )}
+          />
         </Link>
       </div>
-      {dropdown}
+      {panel(
+        <div className={cn("p-2", wide ? "w-[460px]" : "w-[260px]")}>
+          <div className="flex items-center gap-2.5 border-b border-slate-100 px-3 pb-2.5 pt-1.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#F0F7FF] text-[#0052B4]">
+              <Icon className="h-4 w-4" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-[#0B192C]">{group.name}</p>
+              <p className="text-[11px] text-slate-500">{group.blurb}</p>
+            </div>
+          </div>
+          <ul className={cn("grid gap-0.5 py-1.5", wide ? "grid-cols-2" : "grid-cols-1")}>
+            {group.children.map((child) => (
+              <li key={child}>
+                <Link
+                  to="/products"
+                  search={{ category: child } as never}
+                  onClick={close}
+                  className="block rounded-md px-3 py-2 text-[13px] text-slate-600 transition hover:bg-[#F0F7FF] hover:text-[#0052B4]"
+                >
+                  {storeNavLabel(child)}
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <Link
+            to="/products"
+            search={{ category: group.name } as never}
+            onClick={close}
+            className="flex items-center justify-between rounded-md bg-slate-50 px-3 py-2 text-xs font-semibold text-[#0052B4] hover:bg-[#F0F7FF]"
+          >
+            Shop all {group.name}
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>,
+      )}
     </>
   );
 }
 
-function MoreCategoriesDropdown({ depts }: { depts: CategoryNode[] }) {
-  const triggerRef = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState({ right: 0, top: 0 });
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const updatePosition = useCallback(() => {
-    const el = triggerRef.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    setPos({ right: window.innerWidth - rect.right, top: rect.bottom });
-  }, []);
-
-  const show = useCallback(() => {
-    if (timer.current) clearTimeout(timer.current);
-    updatePosition();
-    setOpen(true);
-  }, [updatePosition]);
-
-  const hide = useCallback(() => {
-    timer.current = setTimeout(() => setOpen(false), CLOSE_MS);
-  }, []);
-
-  const cancelHide = useCallback(() => {
-    if (timer.current) clearTimeout(timer.current);
-  }, []);
-
-  const dropdown =
-    open &&
-    typeof document !== "undefined" &&
-    createPortal(
-      <div
-        className="fixed z-[100] pt-1"
-        style={{ right: pos.right, top: pos.top }}
-        onMouseEnter={cancelHide}
-        onMouseLeave={hide}
-      >
-        <div className="rounded-lg border border-slate-200 bg-white text-slate-800 shadow-xl ring-1 ring-black/5 p-5 animate-in fade-in-0 zoom-in-95 duration-150 w-[580px] max-h-[80vh] overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
-          <div className="grid grid-cols-2 gap-6">
-            {depts.map((dept) => {
-              const landing = CATEGORY_LANDING_LINKS[dept.name];
-              const label = landing?.label ?? dept.name;
+function AllCategoriesMenu() {
+  const { triggerRef, open, show, hide, close, panel } = useHoverPanel();
+  return (
+    <>
+      <div ref={triggerRef} className="relative shrink-0 py-1.5" onMouseEnter={show} onMouseLeave={hide}>
+        <Link
+          to="/products"
+          search={{}}
+          onClick={close}
+          className={cn(
+            "inline-flex h-8 items-center gap-2 rounded-lg px-3.5 text-[13px] font-bold text-white shadow-sm transition",
+            open ? "bg-[#004192]" : "bg-[#0052B4] hover:bg-[#004192]",
+          )}
+        >
+          <LayoutGrid className="h-4 w-4" />
+          All Categories
+          <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", open && "rotate-180")} />
+        </Link>
+      </div>
+      {panel(
+        <div className="w-[min(920px,calc(100vw-32px))] p-5">
+          <div className="grid grid-cols-4 gap-6">
+            {STORE_NAV.map((group) => {
+              const Icon = GROUP_ICON[group.name] ?? LayoutGrid;
               return (
-              <div key={dept.name} className="space-y-1.5">
-                {landing ? (
-                  <Link
-                    to={landing.to}
-                    className="block text-xs font-bold text-slate-800 hover:text-primary transition"
-                  >
-                    {label}
-                  </Link>
-                ) : (
+                <div key={group.name}>
                   <Link
                     to="/products"
-                    search={{ category: dept.name } as never}
-                    className="block text-xs font-bold text-slate-800 hover:text-primary transition"
+                    search={{ category: group.name } as never}
+                    onClick={close}
+                    className="group/h mb-2 flex items-center gap-2"
                   >
-                    {label}
+                    <span className="flex h-7 w-7 items-center justify-center rounded-md bg-[#F0F7FF] text-[#0052B4]">
+                      <Icon className="h-3.5 w-3.5" />
+                    </span>
+                    <span className="text-sm font-bold text-[#0B192C] group-hover/h:text-[#0052B4]">
+                      {group.name}
+                    </span>
                   </Link>
-                )}
-                {!landing && dept.children && dept.children.length > 0 && (
-                  <ul className="space-y-1">
-                    {dept.children.slice(0, 5).map((sub) => (
-                      <li key={sub}>
+                  <ul className="space-y-0.5">
+                    {group.children.map((child) => (
+                      <li key={child}>
                         <Link
                           to="/products"
-                          search={{ category: sub } as never}
-                          className="block text-[11px] text-slate-500 hover:text-primary transition"
+                          search={{ category: child } as never}
+                          onClick={close}
+                          className="block rounded px-1 py-1 text-[13px] text-slate-600 hover:text-[#0052B4]"
                         >
-                          {sub}
+                          {storeNavLabel(child)}
                         </Link>
                       </li>
                     ))}
-                    {dept.children.length > 5 && (
-                      <li>
-                        <Link
-                          to="/products"
-                          search={{ category: dept.name } as never}
-                          className="block text-[11px] text-primary hover:underline font-medium"
-                        >
-                          + {dept.children.length - 5} more
-                        </Link>
-                      </li>
-                    )}
                   </ul>
-                )}
-                {landing ? (
-                  <p className="text-[11px] text-slate-500">Design · fab · assembly quotes</p>
-                ) : null}
-              </div>
+                </div>
               );
             })}
           </div>
-        </div>
-      </div>,
-      document.body,
-    );
-
-  return (
-    <>
-      <div ref={triggerRef} className="relative shrink-0" onMouseEnter={show} onMouseLeave={hide}>
-        <button
-          type="button"
-          className={cn(
-            "inline-flex items-center gap-1 px-3 h-10 text-xs font-semibold whitespace-nowrap transition",
-            open
-              ? "text-primary bg-slate-50"
-              : "text-slate-600 hover:text-primary hover:bg-slate-50",
-          )}
-        >
-          More Categories
-          <ChevronDown
-            className={cn(
-              "h-3 w-3 opacity-70 transition-transform duration-200",
-              open && "rotate-180",
-            )}
-          />
-        </button>
-      </div>
-      {dropdown}
+          <div className="mt-5 grid grid-cols-2 gap-3 border-t border-slate-100 pt-4">
+            {STORE_NAV_LINKS.map((l) => {
+              const Icon = LINK_ICON[l.to] ?? LayoutGrid;
+              return (
+                <Link
+                  key={l.to}
+                  to={l.to}
+                  onClick={close}
+                  className="flex items-center gap-3 rounded-lg border border-slate-200 px-3 py-2.5 transition hover:border-[#0052B4]/40 hover:bg-[#F0F7FF]"
+                >
+                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#FF7A00]/10 text-[#FF7A00]">
+                    <Icon className="h-4 w-4" />
+                  </span>
+                  <span>
+                    <span className="block text-sm font-bold text-[#0B192C]">{l.label}</span>
+                    <span className="block text-[11px] text-slate-500">{l.blurb}</span>
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        </div>,
+      )}
     </>
   );
 }
 
 export function CategoryNavBar() {
-  const mainDepts = CATEGORY_CATALOG;
+  const search = useRouterState({ select: (s) => s.location.search as { category?: string } });
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  const activeGroup = path.startsWith("/products") ? getStoreNavGroup(search?.category) : undefined;
 
   return (
     <div className="hidden md:block border-t border-slate-100 bg-white">
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
-        <div className="flex h-10 items-stretch gap-0.5 overflow-x-auto overflow-y-hidden scrollbar-none">
-          <Link
-            to="/products"
-            search={{}}
-            className="inline-flex items-center px-3 text-xs font-semibold text-slate-500 hover:text-primary whitespace-nowrap shrink-0 transition h-10"
-          >
-            All Departments
-          </Link>
-          {mainDepts.map((dept) => (
-            <CategoryNavItem key={dept.name} dept={dept} />
+        <nav aria-label="Shop categories" className="flex h-11 items-center gap-1 overflow-x-auto scrollbar-none">
+          <AllCategoriesMenu />
+          <span className="mx-1.5 h-5 w-px shrink-0 bg-slate-200" aria-hidden />
+          {STORE_NAV.map((group) => (
+            <GroupDropdown key={group.name} group={group} active={activeGroup === group.name} />
           ))}
-        </div>
+          <span className="mx-1.5 h-5 w-px shrink-0 bg-slate-200" aria-hidden />
+          {STORE_NAV_LINKS.map((l) => (
+            <Link
+              key={l.to}
+              to={l.to}
+              className={cn(
+                "inline-flex h-11 shrink-0 items-center px-3 text-[13px] font-semibold whitespace-nowrap transition",
+                path.startsWith(l.to) ? "text-[#FF7A00]" : "text-slate-700 hover:text-[#FF7A00]",
+              )}
+            >
+              {l.label}
+            </Link>
+          ))}
+        </nav>
       </div>
     </div>
   );
