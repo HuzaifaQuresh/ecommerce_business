@@ -2,21 +2,34 @@
 
 Newest first. Record command, result and commit for every task.
 
+## Phase 1 — 2026-12-02 · commits `76d7a6c`, `f6bc076`, `82484ca`
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Unit + DB tests | `npm test` | **43 / 43 pass** |
+| ↳ checkout pricing | `tests/checkout-pricing.test.ts` | 8 pass — browser prices ignored, merging/limits, unavailable & price-on-request rejected, voucher rules, disabled methods rejected, server totals |
+| ↳ payment verification | `tests/payment-verification.test.ts` | 5 pass — paid, duplicate delivery no-op, underpayment / wrong order / wrong intent / currency / method rejected |
+| ↳ SQL migration M1 on PGlite (Postgres 16 in-process) | `tests/create-order-secure.sql.test.ts` | 9 pass — migration runs twice (idempotent); atomic create + reservation; idempotency key; oversell → full rollback; on-demand; tampered totals; voucher max uses; release staff-only & idempotent; stock ≥ 0; customer insert policies removed; anon/customer EXECUTE revoked; `upsert_inventory` staff-only |
+| ↳ PCB file security | `tests/pcb-file-security.test.ts` | 8 pass — unguessable paths, ref parsing/traversal, legacy URL conversion, foreign links dropped, magic bytes, zip bomb, entry limit, nesting depth |
+| ↳ BOM/CPL validation | `tests/bom-cpl-validation.test.ts` | 13 pass — uses `public/pcb-samples` files; duplicates, DNP, non-placement, missing/extra, coordinates, rotation, side, mil/inch, unit hint, qty mismatch |
+| Gerber analysis | `npm run test:gerber` | PASS |
+| BOM / CPL samples | `npm run test:pcb-samples` | ALL PASS |
+| Type-check | `npx tsc --noEmit -p .` | 257 errors vs 258 baseline; no new errors in touched files (only the repo-wide `lucide-react` typing warning in the new `SecurePcbDownload.tsx`) |
+| Lint | `npx eslint <changed files>` | 0 errors (Prettier applied to changed files) |
+| Production build | `npm run build` | Success (client + SSR) |
+
+### Not covered yet
+- True concurrency (two DB sessions buying the last unit) — needs a real Postgres/staging (SEC-08).
+- Stripe webhook end-to-end with the Stripe CLI (`stripe listen --forward-to …/api/stripe-webhook`) —
+  needs Stripe test keys on a non-production environment.
+- Browser e2e of checkout and admin download against a database with M1/M2 applied.
+
 ## Baseline — 2026-12-02 · commit `8959c68`
 
 | Check | Command | Result |
 | --- | --- | --- |
-| Type-check | `npx tsc --noEmit -p .` | **258 errors (pre-existing baseline)** — new work must not add errors in touched files |
-| Gerber analysis | `npm run test:gerber` | PASS — "Detected 2 layer board of 50x80mm" |
-| BOM / CPL | `npm run test:pcb-samples` | PASS — BOM 4 rows, CPL 4 rows, BOM↔CPL PASS |
-| Live DB grants (no-op calls, anon key) | `rpc decrement_inventory([])`, `restore_inventory([])`, `increment_voucher_use('__no_such_code__')` | All **allowed for anon** → confirms SA-04 / SA-06 |
-| Live DB write protection | anon `upsert` into `products` / `site_settings` | Blocked (`42501`) — RLS OK |
-
-Manual verification performed during earlier site work (Playwright against local dev and production):
-storefront home/product/category pages, mega-menu, shop sidebar, admin product save flow (mocked
-writes), IoT Solutions page — no page errors.
-
-### Gaps
-- No unit/e2e test framework in the repo yet (only the two PCB scripts). Minimal Vitest setup is
-  planned inside SEC-03 for order-price computation; Playwright e2e in Phase 5.
-- Lint not part of the baseline yet (`npm run lint` to be recorded with SEC-01).
+| Type-check | `npx tsc --noEmit -p .` | 258 errors (pre-existing baseline) |
+| Gerber analysis | `npm run test:gerber` | PASS |
+| BOM / CPL | `npm run test:pcb-samples` | PASS |
+| Live DB grants (no-op calls, anon key) | `decrement_inventory([])`, `restore_inventory([])`, `increment_voucher_use('__no_such_code__')` | All allowed for anon → SA-04 / SA-06 |
+| Live DB write protection | anon upsert into `products` / `site_settings` | Blocked (`42501`) |

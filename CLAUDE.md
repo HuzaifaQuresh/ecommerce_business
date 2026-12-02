@@ -48,6 +48,14 @@ files; shared components live in `src/components`.
   `/api/lcsc-match`, `/api/inbox-notify`) and `createServerFn` functions in `src/api/*`.
 - **PCB:** `src/routes/pcb.tsx`, `src/routes/quote.tsx`, `src/components/pcb/*`, `src/lib/gerber-*`,
   `bom-parse.ts`, `cpl-parse.ts`, `bom-cpl-validate.ts`, `pcb-pricing.ts`, `lcsc-*`. See `docs/PCB_WORKFLOW.md`.
+- **Checkout (Phase 1):** browser → `placeOrder` (`src/api/orders.ts`) → server fn `placeOrderSecure`
+  (`src/api/checkout.ts`, pricing in `src/lib/checkout-pricing.ts`) → SQL `create_order_secure()`
+  (service role only). Card: `createPaymentIntent({ order_id })` → Stripe → `/api/stripe-webhook`.
+  Never let the browser send prices or mark orders paid.
+- **Server auth:** `requireUser()` / `requireStaff()` in `src/lib/server-auth.ts` for every non-public
+  server function or `/api` route.
+- **PCB files:** private bucket `pcb-files`; store `pcb-file://` refs (`src/lib/pcb-file-ref.ts`); staff
+  download via `getPcbFileDownloadUrl` (signed, 10 min).
 - **HTTP caching:** `src/lib/http-cache.ts` (public HTML: 20 s edge TTL; admin/account: no-store).
 
 ## Commands
@@ -56,6 +64,7 @@ files; shared components live in `src/components`.
 npm run dev                 # local dev server (Vite)
 npx tsc --noEmit -p .       # type-check (baseline: 258 pre-existing errors — compare, don't regress)
 npm run lint
+npm test                    # unit + SQL (PGlite) tests in tests/*.test.ts
 npm run test:gerber         # Gerber analysis smoke test
 npm run test:pcb-samples    # BOM / CPL parsing + cross-check
 npm run build               # production build (also regenerates sitemap)
@@ -70,3 +79,7 @@ new** errors in the files it touches (compare against `docs/TEST_REPORT.md`).
 - Money is integer PKR (`price_pkr`). Never trust prices or totals sent from the browser.
 - Every server function that reads or changes private data must verify the caller server-side.
 - Windows dev machine; Git Bash quirks: leading `/` args become Windows paths; `sleep` is blocked.
+
+## Environment (server secrets — set in Cloudflare, never commit)
+`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (orders, PCB files, staff checks),
+`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` (card payments), Resend / LCSC keys as in `.env.example`.

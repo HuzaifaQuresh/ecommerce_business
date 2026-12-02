@@ -2,6 +2,42 @@
 
 Newest first. Each entry: date · task · author · summary · commits · open issues.
 
+## 2026-12-02 · Phase 1 tasks 1–5 · Claude
+Commits on `feature/smartzone-improvements`: `76d7a6c`, `f6bc076`, `82484ca`, plus this docs commit.
+Nothing deployed; no production migration run.
+
+**Task 1 — Stripe (SEC-04).** Payment amount from the server-priced order; ownership, currency, status
+checks; one intent per order (DB + Stripe idempotency key); signed webhook is the only path to "paid".
+Files: `src/api/stripe.ts`, `src/lib/stripe-webhook-api.ts`, `src/lib/payment-verification.ts`,
+`src/components/checkout/StripePaymentWrapper.tsx`, `StripeCheckoutForm.tsx`, `src/server.ts`, `src/start.ts`.
+
+**Task 2 — Orders & inventory (SEC-03/SEC-02).** `placeOrderSecure` re-prices on the server;
+`create_order_secure()` writes order + items + stock + voucher in one transaction with row locks,
+non-negative stock, idempotency; `release_order_stock()` for cancel/delete; public RPC grants revoked;
+customer insert policies dropped. Files: `src/api/checkout.ts`, `src/lib/checkout-pricing.ts`,
+`src/lib/server-auth.ts`, `src/api/orders.ts`, `src/routes/checkout.tsx`, `src/lib/inventory.ts`,
+`src/integrations/supabase/types.ts`, migration M1.
+
+**Task 3 — PCB file security (SEC-06 + SEC-01).** Private bucket, no public fallback, random paths,
+magic-byte checks, signed staff downloads, legacy-link compatibility, migration script, zip limits,
+staff guard on admin server functions, product-images writes limited to admin/vendor.
+Files: `src/lib/pcb-upload-api.ts`, `src/lib/pcb-file-ref.ts`, `src/api/pcb-files.ts`,
+`src/components/admin/SecurePcbDownload.tsx`, `src/lib/inbox.ts`, `src/lib/inbox-submit-api.ts`,
+`src/lib/pcb-inbox-record.ts`, `src/routes/admin.pcb.tsx`, `src/routes/admin.inbox.tsx`,
+`src/lib/zip-archive.ts`, `src/api/{inbox,lcsc-admin,traffic,server-products}.ts`,
+`src/lib/pcb-pricing-store.ts`, `scripts/migrate-pcb-files.mjs`, migration M2.
+
+**Task 4 — PCB validation (PCB-VAL).** Duplicate BOM refs fail; DNP / non-placement handling;
+invalid coordinates, rotation, side; unit conversion; qty vs refs. Files: `src/lib/bom-parse.ts`,
+`src/lib/cpl-parse.ts`, `src/lib/bom-cpl-validate.ts`, `src/lib/pcba-markers.ts`,
+`src/components/pcb/CplValidationReport.tsx`, `src/lib/lcsc-analyze-api.ts`.
+
+**Tests.** New `npm test` (Node test runner via `tsx`): 43 tests incl. the SQL migration on PGlite.
+Dev dependencies added: `tsx`, `@electric-sql/pglite`.
+
+**Open issues.** SEC-05, SEC-07, SEC-08 (see `docs/TASKS.md`); owner release checklist; repository is
+public — security docs not pushed until it is private.
+
 ## 2026-12-02 · COORD-01 · Claude
 - Synced `feature/smartzone-improvements` with the latest site work (fast-forward to `8959c68`, pushed).
   This branch now matches the code currently deployed to smartzone.pk (deploy `27c92530`).

@@ -8,6 +8,8 @@ stock / permission decision made on the server.
 
 ## Phase 1 — Payment security, transactions, auth & permissions  ← current
 Goal: close Critical/High findings in `docs/SECURITY_AUDIT.md`.
+Status 2026-12-02: SEC-01/02/03/04/06 + PCB-VAL implemented and tested (ready for review; migrations
+M1/M2 and deploy await owner). Remaining: SEC-05, SEC-07, SEC-08.
 - SEC-01 Server-side staff guard on all private server functions (SA-03, SA-11..13).
 - SEC-02 Lock down inventory and voucher RPC grants (SA-04..06) — after SEC-03 ships.
 - SEC-03 Server-side order creation in one DB transaction (SA-02, SA-06, SA-08).

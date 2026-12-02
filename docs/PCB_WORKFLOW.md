@@ -18,8 +18,9 @@ Initial inventory by Claude, 2026-12-02. Phases 6–9 build on this; extend thes
      `src/lib/bom-cpl-validate.ts` (`CplValidationReport.tsx`); LCSC part matching
      `POST /api/lcsc-match` (`src/lib/lcsc-analyze-api.ts`, `src/lib/lcsc-api.ts`, `BomLcscTable.tsx`).
    - Price breakdown `PcbQuoteBreakdown.tsx`.
-3. **Submit:** files → `POST /api/pcb-upload` (`src/lib/pcb-upload-api.ts`) into Supabase Storage bucket
-   `pcb-files` (**public**, SA-09) → lead stored in the Cloudflare KV inbox
+3. **Submit:** files → `POST /api/pcb-upload` (`src/lib/pcb-upload-api.ts`) into the **private** Supabase
+   Storage bucket `pcb-files` (random path, magic-byte check; returns a `pcb-file://` reference — Phase 1)
+   → lead stored in the Cloudflare KV inbox
    (`src/lib/pcb-inbox-record.ts`, `inbox-store.ts`) + staff email notification
    (`/api/inbox-notify`, `workers/inbox.ts`).
 4. **Staff:** Admin → PCB quotes (`src/routes/admin.pcb.tsx`), Quotations (`admin.quotations.tsx`,
@@ -37,7 +38,9 @@ cross-check) — both pass at `8959c68`. Sample files: `public/pcb-samples/`.
 - No quote record with status/versions — leads live in KV, not Postgres (Phase 8/9).
 - No production states, QC records or customer tracking (Phase 9).
 - Design services (schematic/layout) have no intake workflow beyond the generic lead (Phase 6).
-- Customer files are public (SA-09) and uploads are not rate-limited (SA-10).
+- Uploads are not rate-limited yet (SA-10). Files are private since Phase 1 (staff use signed URLs).
+- BOM/CPL validation now covers duplicates, DNP, fiducials/test points, coordinates, rotation, side
+  and mil/inch units (`src/lib/bom-cpl-validate.ts`, `src/lib/pcba-markers.ts`).
 
 ## Target lifecycle (to be refined by the architect)
 `draft quote → submitted → files reviewed (DFM) → quote approved by customer → paid → fabrication →

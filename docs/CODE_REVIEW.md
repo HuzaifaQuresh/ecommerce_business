@@ -40,3 +40,38 @@ Entry template:
     orders, or compute prices in the Worker and pass verified lines to a service-role-only
     `create_order` function?
   - SEC-04: Stripe account currency — confirm PKR card payments are actually enabled on the account.
+
+---
+
+## Phase 1 — Tasks 1–4 (SEC-04, SEC-03, SEC-02, SEC-01, SEC-06, PCB-VAL)
+- Commits: `c0e56e8..82484ca` (+ docs commit) on `feature/smartzone-improvements`.
+- Migrations (not run): M1 `20261202010000_secure_checkout_payments_inventory.sql`,
+  M2 `20261202020000_private_pcb_files.sql`.
+- Tests: `npm test` 43/43, `test:gerber`, `test:pcb-samples`, build OK, lint clean on changed files
+  (details `docs/TEST_REPORT.md`).
+- Architect question from COORD-01 answered by implementation: prices are computed in the Worker
+  (catalogue = built-in TS list + DB) and passed to a **service-role-only** SQL function that re-checks
+  arithmetic, locks rows and writes atomically. Moving the built-in catalogue into Postgres is a
+  later option, not required for integrity.
+
+**Please review in particular**
+1. `create_order_secure()` (M1): lock order (voucher row, then inventory rows sorted by slug), the
+   on-demand rule (stock 0 → order accepted without reservation; 0 < stock < qty → reject), idempotency
+   lookup before locks, `SECURITY DEFINER` + `search_path`, grants.
+2. Trust boundary in `src/api/checkout.ts`: catalogue lookup via `fetchProducts()` (storefront-visible
+   products only), DB-only vouchers, totals via `computeServerTotals`. Is re-checking totals in SQL
+   sufficient given the function is service-role only?
+3. Stripe (`src/api/stripe.ts`): intent reuse rules, idempotency key includes amount, cancel of a losing
+   concurrent intent; webhook decision table (`src/lib/payment-verification.ts`). Should `amount_received`
+   vs `amount` matter for partial captures? (We only use automatic capture.)
+4. `requireStaff()` vs `requireCustomerEmailActor()` — two similar helpers; OK to keep both for now?
+5. PCB refs (`src/lib/pcb-file-ref.ts`): accepting legacy `…/object/public/<bucket>/pcb-quotes/…`
+   URLs from the public form (converted to refs) — acceptable, or reject outright?
+6. Validation semantics (PCB-VAL): qty ≠ designator count now fails; missing side column = warning
+   (assume top); `NC` treated as DNP value.
+
+**Known gaps / risks**
+- Deploy + M1 must happen together (old checkout breaks after M1; new checkout needs M1).
+- `release_order_stock()` uses `auth.role()`; verify on Supabase that service-role calls report `service_role`.
+- No rate limiting yet (SEC-07); vouchers list still public (SA-18, SEC-05).
+- Concurrency verified by design only (single-connection PGlite) — SEC-08.

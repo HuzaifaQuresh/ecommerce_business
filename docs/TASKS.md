@@ -7,84 +7,34 @@ Lifecycle and rules: `AGENTS.md`. Findings: `docs/SECURITY_AUDIT.md`.
 
 | ID | Task | Status |
 | --- | --- | --- |
-| COORD-01 | Inspect repository; create coordination files (CLAUDE.md, AGENTS.md, docs/*) | Ready for review |
+| COORD-01 | Inspect repository; create coordination files | Ready for review (`c0e56e8`) |
 
 ## Phase 1 — Payment security, transactions, auth & permissions
 
-| ID | Task | Fixes | Depends on | Status |
+| ID | Task | Fixes | Commit | Status |
 | --- | --- | --- | --- | --- |
-| **SEC-01** | Server-side staff guard on all private server functions | SA-03, SA-11, SA-12, SA-13 | — | **Planned — next** |
-| SEC-03 | Server-side order creation in one DB transaction | SA-02, SA-06, SA-08 | SEC-01 | Planned |
-| SEC-02 | Revoke public inventory/voucher RPC grants | SA-04, SA-05, SA-06 | SEC-03 | Planned |
-| SEC-04 | Stripe PaymentIntent from order id + signed webhook | SA-01, SA-07 | SEC-03 | Planned |
-| SEC-05 | Permission matrix review (admin / super_admin / vendor; server + RLS) | SA-14 | SEC-01 | Planned |
-| SEC-06 | Private PCB file bucket + signed URLs for staff | SA-09 | SEC-01 | Planned |
+| SEC-03 | Server-priced, atomic order creation + stock reservation | SA-02, SA-06, SA-08 | `76d7a6c` | Ready for review → **Awaiting owner: run M1** |
+| SEC-02 | Revoke public inventory/voucher RPCs; staff-only stock edits | SA-04, SA-05, SA-06 | `76d7a6c` (M1) | Ready for review → **Awaiting owner: run M1** |
+| SEC-04 | Stripe intent from order + signed webhook, no duplicate charges | SA-01, SA-07 | `76d7a6c` | Ready for review → **Awaiting owner: webhook secret** |
+| SEC-01 | Staff guard on private server functions | SA-03, SA-11..13 | `f6bc076` | Ready for review |
+| SEC-06 | Private PCB files, signed URLs, upload validation, zip limits | SA-09, SA-15..17 | `f6bc076` (M2) | Ready for review → **Awaiting owner: run M2 + file move** |
+| PCB-VAL | BOM/CPL validation fixes (duplicates, DNP, coords, rotation, side, units) | — | `82484ca` | Ready for review |
+| SEC-05 | Permission matrix review incl. vendor scope; hide voucher list | SA-14, SA-18 | — | Planned |
 | SEC-07 | Rate limiting / Turnstile on public endpoints | SA-10 | — | Planned |
+| SEC-08 | Two-session concurrency test of last-unit checkout on staging DB | — | — | Planned |
 
-Phases 2–10: see `docs/IMPLEMENTATION_PLAN.md`; tasks are broken down when Phase 1 exits.
+M1 = `supabase/migrations/20261202010000_secure_checkout_payments_inventory.sql`
+M2 = `supabase/migrations/20261202020000_private_pcb_files.sql`
 
----
+### Release checklist for Phase 1 (owner)
+1. Supabase → SQL Editor: run **M1**, then **M2** (both idempotent).
+2. Cloudflare Worker secrets: confirm `SUPABASE_SERVICE_ROLE_KEY`; add `STRIPE_WEBHOOK_SECRET`
+   (only if card payments are enabled).
+3. Stripe Dashboard → Webhooks → `https://smartzone.pk/api/stripe-webhook`, events
+   `payment_intent.succeeded`, `payment_intent.payment_failed`, `charge.refunded`.
+4. `node scripts/migrate-pcb-files.mjs` (dry run) → `--apply`.
+5. Approve deploy. **Deploy the code and run M1 together**: the new checkout needs M1, and the old
+   live checkout breaks once M1 revokes the browser's stock/voucher functions.
+6. Smoke test: COD order, card order (test mode), cancel → stock restored, PCB upload → admin download.
 
-## SEC-01 — Server-side staff guard on private server functions (prepared)
-
-**Problem.** Several `createServerFn` functions return or change private data without checking the
-caller. The browser attaches the Supabase bearer token to every server-function call
-(`src/integrations/supabase/auth-attacher.ts`, registered in `src/start.ts:74`), but most handlers
-never verify it. Most serious: anyone can list, update or delete inbox messages (customer PII).
-
-**Approach.** Generalise the existing, correct pattern in `src/lib/staff-email-actor.ts` instead of
-adding a new auth module:
-
-1. In `src/lib/staff-email-actor.ts` extract the token/role lookup into
-   `requireStaff(opts?: { superAdminOnly?: boolean }): Promise<StaffActor>`
-   - read `Authorization: Bearer …` via `getRequest()`;
-   - `supabaseAdmin.auth.getUser(token)` → reject if invalid/expired;
-   - load `user_roles`; allow `admin` or `super_admin` (or only `super_admin` when `superAdminOnly`);
-   - throw a typed error with a generic message (`"Not authorised"`) — no role/user details leaked.
-   Keep `requireCustomerEmailActor()` as `requireStaff()` + the existing `can_send_customer_email` check.
-2. Apply the guard:
-
-| Function | File | Guard |
-| --- | --- | --- |
-| `fetchInboxMessages` | `src/api/inbox.ts:162` | `requireStaff()` |
-| `updateInboxStatus` | `src/api/inbox.ts:169` | `requireStaff()` |
-| `deleteInboxMessageFn` | `src/api/inbox.ts:179` | `requireStaff()` |
-| `updateSiteSurveyFn` | `src/api/inbox.ts:243` | `requireStaff()` |
-| `fetchOutboundMailHealth` | `src/api/inbox.ts:157` | `requireStaff()` |
-| `getLcscIntegrationStatus` | `src/api/lcsc-admin.ts:12` | `requireStaff()` |
-| `fetchTrafficStats` | `src/api/traffic.ts:19` | `requireStaff()` |
-| `savePcbPricingRates` | `src/lib/pcb-pricing-store.ts:18` | `requireStaff()` (was email permission — SA-11) |
-| `saveServerProductFn` / `deleteServerProductFn` | `src/api/server-products.ts:42,58` | `requireStaff()` |
-
-   Stay public (by design): `submitInboxLead`, `recordVisit`, `getServerProductsFn`,
-   `fetchSiteSettingsFn`, `getPcbPricingRates`, `sendSmartZoneRecoveryEmail`, `sendSmartZoneSignupEmail`
-   (rate-limited in SEC-07). `createPaymentIntent` is replaced in SEC-04.
-   Already guarded: `replyInboxMessageFn`, `forwardSiteSurveyFn`, `sendLcsc*Email`.
-3. Admin UI: on "Not authorised" show "Your login expired — sign in again" instead of an empty list
-   (`src/routes/admin.inbox.tsx`, `admin.site-survey.tsx`, `admin.analytics.tsx`, `admin.pcb.tsx`,
-   `admin.index.tsx`, `src/components/admin/LcscIntegrationCard.tsx`).
-
-**Out of scope.** RLS changes, orders/payments (SEC-03/04), rate limiting (SEC-07).
-
-**Risks.**
-- Server-rendered calls carry no bearer token. Confirm none of the guarded functions run in an SSR
-  loader (admin routes are client-rendered; HTML for `/admin/*` is `no-store`).
-- Requires `SUPABASE_SERVICE_ROLE_KEY` on the Worker (already needed by `replyInboxMessageFn`).
-
-**Acceptance criteria.**
-1. Calling each guarded function with no token, an invalid token, or a customer token → rejected.
-2. Admin and super_admin can still use Inbox, Site surveys, Analytics, PCB pricing, LCSC card.
-3. `submitInboxLead` (contact form, quote form, PCB quote) still works for anonymous visitors.
-4. No new TypeScript errors in touched files; `npm run test:gerber` and `test:pcb-samples` pass.
-
-**Tests.**
-- New script `scripts/test-server-fn-auth.mjs`: POST/GET each `/_serverFn/<id>` without a token and
-  with the anon key as bearer → expect error responses (run against local dev).
-- Manual (Playwright with a test admin session): inbox list loads, status change, delete, site
-  survey update, analytics traffic card, PCB pricing save.
-
-**Files expected to change.** `src/lib/staff-email-actor.ts`, `src/api/inbox.ts`,
-`src/api/lcsc-admin.ts`, `src/api/traffic.ts`, `src/lib/pcb-pricing-store.ts`,
-`src/api/server-products.ts`, the admin pages listed in step 3, `scripts/test-server-fn-auth.mjs`, docs.
-
-**Deploy note.** Code-only change, no migration. Needs owner approval to deploy.
+Phases 2–10: see `docs/IMPLEMENTATION_PLAN.md`.
