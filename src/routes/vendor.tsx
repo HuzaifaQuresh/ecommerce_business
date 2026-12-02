@@ -5,6 +5,7 @@ import { LayoutDashboard, Package, ShoppingBag, BarChart3, Store } from "lucide-
 import type { AppRole } from "@/types/commerce";
 import { isPublicVendorPath } from "@/lib/vendor-onboarding";
 import { loadUserRoles } from "@/lib/auth-roles";
+import { buildPageHead } from "@/lib/seo";
 
 export type VendorLayoutContext = {
   vendorId: string | null;
@@ -15,6 +16,14 @@ export type VendorLayoutContext = {
 };
 
 export const Route = createFileRoute("/vendor")({
+  head: () =>
+    buildPageHead({
+      title: "Vendor Workspace — SmartZone",
+      description: "SmartZone vendor account workspace.",
+      path: "/vendor",
+      noindex: true,
+      nofollow: true,
+    }),
   beforeLoad: async ({ location }): Promise<VendorLayoutContext> => {
     const publicPortal = isPublicVendorPath(location.pathname);
     if (typeof window === "undefined" || publicPortal) {

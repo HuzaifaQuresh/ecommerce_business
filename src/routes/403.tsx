@@ -4,8 +4,17 @@ import { Button } from "@/components/ui/button";
 import { PageContainer, SectionCard } from "@/components/site/PageLayout";
 import { ShieldAlert, ArrowLeft, Home } from "lucide-react";
 import { RoleBadge } from "@/components/dashboard/RoleBadge";
+import { buildPageHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/403")({
+  head: () =>
+    buildPageHead({
+      title: "Access Forbidden — SmartZone",
+      description: "You do not have permission to view this page.",
+      path: "/403",
+      noindex: true,
+      nofollow: true,
+    }),
   component: ForbiddenPage,
 });
 

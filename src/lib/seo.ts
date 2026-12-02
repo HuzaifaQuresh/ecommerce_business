@@ -367,6 +367,7 @@ export function productJsonLd(input: {
   const ratingValue = reviews > 0 && input.rating ? Number(input.rating).toFixed(1) : null;
 
   const rawPrice = Math.max(0, Math.round(Number(input.price_pkr) || 0));
+  const hasOffer = rawPrice > 0 && input.availability !== "obsolete";
 
   return {
     "@context": "https://schema.org",
@@ -398,33 +399,37 @@ export function productJsonLd(input: {
           },
         }
       : {}),
-    offers: {
-      "@type": "Offer",
-      url,
-      priceCurrency: "PKR",
-      price: String(rawPrice),
-      priceValidUntil: "2027-12-31",
-      itemCondition: "https://schema.org/NewCondition",
-      availability,
-      seller: { "@type": "Organization", name: SITE_NAME },
-      shippingDetails: {
-        "@type": "OfferShippingDetails",
-        shippingRate: {
-          "@type": "MonetaryAmount",
-          value: "250",
-          currency: "PKR",
-        },
-        deliveryTime: {
-          "@type": "ShippingDeliveryTime",
-          transitTime: {
-            "@type": "QuantitativeValue",
-            minValue: 1,
-            maxValue: 3,
-            unitCode: "DAY",
+    ...(hasOffer
+      ? {
+          offers: {
+            "@type": "Offer",
+            url,
+            priceCurrency: "PKR",
+            price: String(rawPrice),
+            priceValidUntil: "2027-12-31",
+            itemCondition: "https://schema.org/NewCondition",
+            availability,
+            seller: { "@type": "Organization", name: SITE_NAME },
+            shippingDetails: {
+              "@type": "OfferShippingDetails",
+              shippingRate: {
+                "@type": "MonetaryAmount",
+                value: "250",
+                currency: "PKR",
+              },
+              deliveryTime: {
+                "@type": "ShippingDeliveryTime",
+                transitTime: {
+                  "@type": "QuantitativeValue",
+                  minValue: 1,
+                  maxValue: 3,
+                  unitCode: "DAY",
+                },
+              },
+            },
           },
-        },
-      },
-    },
+        }
+      : {}),
   };
 }
 
@@ -563,7 +568,7 @@ export function buildPageHead(input: PageSeoInput) {
   const image = input.ogImage?.trim() || DEFAULT_OG_IMAGE;
   const ogTitle = clipMeta((input.ogTitle || input.title).trim(), 95);
   const ogDescription = clipMeta((input.ogDescription || input.description).trim(), 200);
-  const canonical = input.canonicalUrl?.trim();
+  const canonical = input.canonicalUrl?.trim() ? absoluteUrl(input.canonicalUrl.trim()) : null;
   const robots = input.noindex
     ? input.nofollow
       ? "noindex,nofollow"

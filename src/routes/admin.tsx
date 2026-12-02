@@ -23,7 +23,16 @@ import {
   CircuitBoard,
   PanelsTopLeft,
 } from "lucide-react";
+import { buildPageHead } from "@/lib/seo";
 export const Route = createFileRoute("/admin")({
+  head: () =>
+    buildPageHead({
+      title: "Admin Dashboard — SmartZone",
+      description: "SmartZone staff administration dashboard.",
+      path: "/admin",
+      noindex: true,
+      nofollow: true,
+    }),
   component: AdminLayout,
 });
 

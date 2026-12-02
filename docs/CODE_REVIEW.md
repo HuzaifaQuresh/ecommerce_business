@@ -100,3 +100,11 @@ Entry template:
   2. Voucher and order views provide loading and empty states.
   3. Existing mobile card and desktop table patterns remain intact.
 - Tests: changed dashboard lint passes; `npm run build` passes; `npm test` 44/44.
+
+---
+
+## SEO hardening
+- Changed public SEO metadata, private-route indexing, sitemap generation, discovery files, and tests.
+- Review: private routes must remain `noindex,nofollow`; canonical links must remain on `smartzone.pk`;
+  quote-only products must not emit `Offer` JSON-LD; sitemap must exclude filter-only redirect URLs.
+- Tests: 6 SEO tests pass; full suite 50/50; production build passes.

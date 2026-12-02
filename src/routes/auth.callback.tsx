@@ -14,13 +14,25 @@ import { Button } from "@/components/ui/button";
 import { consumeAuthNext, safeInternalPath } from "@/lib/auth-redirect";
 import { ensureAuthProfile } from "@/lib/auth-profile";
 import { googleAuthError } from "@/lib/google-auth";
-import { establishSessionFromUrl, isRecoveryRedirect, markPasswordRecovery } from "@/lib/password-recovery";
+import {
+  establishSessionFromUrl,
+  isRecoveryRedirect,
+  markPasswordRecovery,
+} from "@/lib/password-recovery";
 import { clearPendingVerification, readPendingVerification } from "@/lib/verify-email";
 import { getBootAuthParams } from "@/lib/auth-url-snapshot";
 import { loginIntentFromPath, resolvePostLoginPath } from "@/lib/post-login";
+import { buildPageHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/auth/callback")({
-  head: () => ({ meta: [{ title: "Signing you in… — SmartZone" }] }),
+  head: () =>
+    buildPageHead({
+      title: "Signing you in — SmartZone",
+      description: "Completing secure SmartZone account authentication.",
+      path: "/auth/callback",
+      noindex: true,
+      nofollow: true,
+    }),
   component: AuthCallback,
 });
 
@@ -53,7 +65,9 @@ function AuthCallback() {
         return;
       }
       setMessage(
-        oauthReturn ? "Google connected — opening your account…" : "Email verified — signing you in…",
+        oauthReturn
+          ? "Google connected — opening your account…"
+          : "Email verified — signing you in…",
       );
       setStatus("done");
       clearPendingVerification();
@@ -124,7 +138,11 @@ function AuthCallback() {
           <>
             <Loader2 className="h-12 w-12 mx-auto text-primary animate-spin mb-4" />
             <p className="font-semibold text-lg">
-              {oauthReturn ? "Google sign-in" : recoveryFlow ? "Reset verification" : "Email verification"}
+              {oauthReturn
+                ? "Google sign-in"
+                : recoveryFlow
+                  ? "Reset verification"
+                  : "Email verification"}
             </p>
             <p className="text-sm text-muted-foreground mt-2">{message}</p>
           </>
@@ -145,7 +163,10 @@ function AuthCallback() {
               <Button onClick={() => navigate({ to: "/auth", search: { tab: "signin" } })}>
                 Back to Sign In
               </Button>
-              <Button variant="outline" onClick={() => navigate({ to: "/auth", search: { tab: "signup" } })}>
+              <Button
+                variant="outline"
+                onClick={() => navigate({ to: "/auth", search: { tab: "signup" } })}
+              >
                 Create an account
               </Button>
             </div>

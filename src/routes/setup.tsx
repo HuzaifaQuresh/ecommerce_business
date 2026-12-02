@@ -8,9 +8,17 @@ import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
 import { isPlatformOwnerEmail } from "@/lib/auth-roles";
 import { Button } from "@/components/ui/button";
 import { Crown, CheckCircle2, Loader2, ArrowRight, Shield, Store } from "lucide-react";
+import { buildPageHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/setup")({
-  head: () => ({ meta: [{ title: "Platform Setup — SmartZone" }] }),
+  head: () =>
+    buildPageHead({
+      title: "Platform Setup — SmartZone",
+      description: "SmartZone owner account setup.",
+      path: "/setup",
+      noindex: true,
+      nofollow: true,
+    }),
   component: Setup,
 });
 
@@ -38,7 +46,12 @@ function Setup() {
           /* ignore */
         }
       }
-      if (demoRole === "super_admin" || demoRole === "admin" || localRole === "super_admin" || localRole === "admin") {
+      if (
+        demoRole === "super_admin" ||
+        demoRole === "admin" ||
+        localRole === "super_admin" ||
+        localRole === "admin"
+      ) {
         setEmail(localEmail);
         setPhase("done");
         return;
@@ -63,7 +76,10 @@ function Setup() {
       return;
     }
     setEmail(session.user.email ?? "");
-    const { data: roles } = await supabase.from("user_roles").select("role").eq("user_id", session.user.id);
+    const { data: roles } = await supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", session.user.id);
     const list = (roles ?? []).map((r: { role: string }) => r.role);
     if (list.includes("super_admin") || list.includes("admin")) {
       setPhase("done");
@@ -139,10 +155,13 @@ function Setup() {
         <CheckCircle2 className="mx-auto h-14 w-14 text-emerald-500" />
         <h1 className="mt-4 text-2xl font-bold">Workspace ready</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Signed in as <strong className="text-foreground">{email}</strong>. Staff access is
-          already active.
+          Signed in as <strong className="text-foreground">{email}</strong>. Staff access is already
+          active.
         </p>
-        <Button className="mt-6 w-full min-h-[48px] bg-[#0B192C] hover:bg-[#0F2C59]" onClick={() => navigate({ to: "/admin" })}>
+        <Button
+          className="mt-6 w-full min-h-[48px] bg-[#0B192C] hover:bg-[#0F2C59]"
+          onClick={() => navigate({ to: "/admin" })}
+        >
           Open Admin Console <ArrowRight className="ml-2 h-4 w-4" />
         </Button>
       </Shell>

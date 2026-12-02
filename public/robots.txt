@@ -12,6 +12,12 @@ Disallow: /checkout
 Disallow: /cart
 Disallow: /setup
 Disallow: /403
+Disallow: /404
+Disallow: /setup/
+Disallow: /auth/callback
+Disallow: /auth/forgot-password
+Disallow: /auth/reset-password
+Disallow: /auth/verify-email
 
 # GEO / AEO — allow Google Search + AI Overviews + major answer engines
 User-agent: Googlebot

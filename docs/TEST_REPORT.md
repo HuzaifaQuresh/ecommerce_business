@@ -2,6 +2,16 @@
 
 Newest first. Record command, result and commit for every task.
 
+## SEO hardening — 2026-12-02
+
+| Check | Command | Result |
+| --- | --- | --- |
+| SEO focused tests | `npx tsx --test tests/seo.test.ts` | 6 / 6 PASS |
+| Full unit + SQL suite | `npm test` | 50 / 50 PASS |
+| Changed SEO lint | `npx eslint ...SEO files...` | PASS |
+| Production build | `npm run build` | PASS |
+| Sitemap generation | `node scripts/generate-sitemap.mjs` | PASS — 457 URLs, 445 products |
+
 ## Production release — 2026-12-02
 
 | Check | Command / action | Result |

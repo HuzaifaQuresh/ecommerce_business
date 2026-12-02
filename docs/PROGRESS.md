@@ -2,6 +2,14 @@
 
 Newest first. Each entry: date · task · author · summary · commits · open issues.
 
+## 2026-12-02 · SEO hardening · Claude
+- Added `noindex,nofollow` metadata to Admin, Vendor, Account, Setup, 403, and auth callback routes.
+- Removed redirecting category query URLs from the build-time sitemap.
+- Fixed quote-only and obsolete product JSON-LD so it does not emit invalid zero-price offers.
+- Normalized canonical URLs to the production origin.
+- Added `llms-full.txt` discovery file and kept private paths out of crawler discovery.
+- Verification: 6 SEO tests pass; full suite is 50/50; production build succeeds.
+
 ## 2026-12-02 · Production release preparation · Claude
 - GitHub push completed after browser/account credential authorization.
 - Deployed the verified build to Cloudflare Workers for `smartzone.pk`; homepage and `/admin` return HTTP 200.

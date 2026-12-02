@@ -105,10 +105,6 @@ const entries = [
   urlEntry(`${SITE}/automations`, "0.95", "weekly"),
 ];
 
-for (const category of TOP_LEVEL_CATEGORIES) {
-  const qs = new URLSearchParams({ category });
-  entries.push(urlEntry(`${SITE}/products?${qs.toString()}`, "0.7"));
-}
 
 const slugFiles = [
   join(root, "src/lib/tuya-catalog-data.ts"),
