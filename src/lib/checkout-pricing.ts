@@ -46,13 +46,17 @@ export type PricedLine = {
 /** Merge duplicate slugs and validate quantities. */
 export function normaliseCartLines(lines: unknown): CartRequestLine[] {
   if (!Array.isArray(lines) || lines.length === 0) throw new CheckoutError("Your cart is empty.");
-  if (lines.length > MAX_CART_LINES) throw new CheckoutError("Too many different items in one order.");
+  if (lines.length > MAX_CART_LINES)
+    throw new CheckoutError("Too many different items in one order.");
   const merged = new Map<string, number>();
   for (const raw of lines) {
-    const slug = String((raw as CartRequestLine)?.slug ?? "").trim().toLowerCase();
+    const slug = String((raw as CartRequestLine)?.slug ?? "")
+      .trim()
+      .toLowerCase();
     const qty = Number((raw as CartRequestLine)?.quantity);
     if (!slug || slug.length > 200) throw new CheckoutError("A product in your cart is invalid.");
-    if (!Number.isInteger(qty) || qty < 1) throw new CheckoutError("Invalid quantity in your cart.");
+    if (!Number.isInteger(qty) || qty < 1)
+      throw new CheckoutError("Invalid quantity in your cart.");
     merged.set(slug, (merged.get(slug) ?? 0) + qty);
   }
   return [...merged.entries()].map(([slug, quantity]) => {
@@ -99,13 +103,20 @@ export function subtotalOf(lines: Pick<PricedLine, "price_pkr" | "quantity">[]):
 export function voucherDiscount(
   v: Pick<
     Voucher,
-    "expires_at" | "max_uses" | "used_count" | "min_order_pkr" | "discount_flat_pkr" | "discount_pct" | "is_active"
+    | "expires_at"
+    | "max_uses"
+    | "used_count"
+    | "min_order_pkr"
+    | "discount_flat_pkr"
+    | "discount_pct"
+    | "is_active"
   >,
   subtotal: number,
   now = new Date(),
 ): { ok: true; discount: number } | { ok: false; message: string } {
   if (!v.is_active) return { ok: false, message: "Invalid voucher code" };
-  if (v.expires_at && new Date(v.expires_at) < now) return { ok: false, message: "Voucher expired" };
+  if (v.expires_at && new Date(v.expires_at) < now)
+    return { ok: false, message: "Voucher expired" };
   if (v.max_uses != null && v.used_count >= v.max_uses) {
     return { ok: false, message: "Voucher fully redeemed" };
   }
@@ -131,7 +142,9 @@ export function computeServerTotals(input: {
   config: CheckoutConfig;
 }): CheckoutTotals & { delivery_method: string; payment_method: string } {
   const { config } = input;
-  const delivery = config.delivery_methods.find((d) => d.id === input.deliveryMethodId && d.enabled);
+  const delivery = config.delivery_methods.find(
+    (d) => d.id === input.deliveryMethodId && d.enabled,
+  );
   if (!delivery) throw new CheckoutError("Please choose an available delivery option.");
   const payment = config.payment_methods.find((p) => p.id === input.paymentMethodId && p.enabled);
   if (!payment) throw new CheckoutError("Please choose an available payment method.");
@@ -159,6 +172,7 @@ export function describeOrderDbError(message: string): string {
   if (m.includes("VOUCHER_MIN_ORDER")) return "Your order is below the voucher's minimum amount.";
   if (m.includes("VOUCHER_INVALID")) return "Invalid voucher code.";
   if (m.includes("EMPTY_CART")) return "Your cart is empty.";
-  if (m.includes("TOTAL_MISMATCH")) return "Prices changed while you were checking out. Please review your cart.";
+  if (m.includes("TOTAL_MISMATCH"))
+    return "Prices changed while you were checking out. Please review your cart.";
   return "Could not place your order. Please try again.";
 }

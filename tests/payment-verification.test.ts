@@ -39,7 +39,10 @@ test("intent for another order is rejected", () => {
     decideIntentSucceeded(order, { ...intent, metadata: { order_id: "other" } }).action,
     "reject",
   );
-  assert.equal(decideIntentSucceeded({ ...order, stripe_payment_intent_id: "pi_other" }, intent).action, "reject");
+  assert.equal(
+    decideIntentSucceeded({ ...order, stripe_payment_intent_id: "pi_other" }, intent).action,
+    "reject",
+  );
 });
 
 test("wrong currency or non-card order is rejected", () => {

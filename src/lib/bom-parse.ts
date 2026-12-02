@@ -2,9 +2,17 @@
  * BOM spreadsheet extraction (CSV / future XLSX). Column auto-map + manual override support.
  */
 
+import { dnpFromFlagColumns, isDnpValue, mentionsDnp } from "@/lib/pcba-markers";
+
 export type BomRow = {
   designator: string;
+  /** Individual references from the designator cell ("R1,R2 R3" → R1, R2, R3). */
+  refs: string[];
   qty: number;
+  /** Quantity column as written was missing / unreadable (qty then falls back to refs count or 1). */
+  qtyMissing: boolean;
+  /** Do-not-place line: flagged column, DNP/NC value, "do not place" text, or quantity 0. */
+  dnp: boolean;
   mpn: string;
   manufacturer: string;
   description: string;
@@ -20,7 +28,10 @@ export type BomParseResult = {
   warnings: string[];
 };
 
-const HEADER_ALIASES: Record<keyof Omit<BomRow, "raw" | "qty">, string[]> = {
+const HEADER_ALIASES: Record<
+  keyof Omit<BomRow, "raw" | "qty" | "refs" | "qtyMissing" | "dnp">,
+  string[]
+> = {
   designator: ["designator", "reference", "ref", "refdes", "refs", "part ref"],
   mpn: ["mpn", "manufacturer part number", "part number", "mfr part", "part no", "pn"],
   manufacturer: ["manufacturer", "mfr", "brand", "vendor"],
@@ -30,7 +41,10 @@ const HEADER_ALIASES: Record<keyof Omit<BomRow, "raw" | "qty">, string[]> = {
 };
 
 function normHeader(h: string): string {
-  return h.trim().toLowerCase().replace(/[_\s]+/g, " ");
+  return h
+    .trim()
+    .toLowerCase()
+    .replace(/[_\s]+/g, " ");
 }
 
 function detectMapping(headers: string[]): Record<string, string> {
@@ -68,8 +82,56 @@ function parseCsvLine(line: string): string[] {
   return out;
 }
 
-export function parseBomCsv(text: string, mappingOverride?: Record<string, string>): BomParseResult {
-  const lines = text.replace(/\r\n/g, "\n").split("\n").filter((l) => l.trim());
+/** Expand "R1,R2" / "R1 R2" / "R1;R2" into individual references (upper-cased). */
+export function splitDesignators(raw: string): string[] {
+  return raw
+    .split(/[,;\s]+/)
+    .map((s) => s.trim().toUpperCase())
+    .filter(Boolean);
+}
+
+function makeRow(
+  raw: Record<string, string>,
+  pick: (key: string) => string,
+  fallbackRef: string,
+): BomRow {
+  const designator = pick("designator") || fallbackRef;
+  const refs = splitDesignators(designator);
+  const qtyRaw = pick("qty").trim();
+  const qtyNum = qtyRaw === "" ? NaN : Number(qtyRaw.replace(/[^\d.]/g, ""));
+  const qtyMissing = !Number.isFinite(qtyNum);
+  const qty = qtyMissing ? Math.max(1, refs.length) : Math.max(0, Math.round(qtyNum));
+  const value = pick("value");
+  const description = pick("description");
+  const dnp =
+    (!qtyMissing && qty === 0) ||
+    dnpFromFlagColumns(raw) ||
+    isDnpValue(value) ||
+    isDnpValue(pick("mpn")) ||
+    mentionsDnp(description);
+  return {
+    designator,
+    refs,
+    qty,
+    qtyMissing,
+    dnp,
+    mpn: pick("mpn"),
+    manufacturer: pick("manufacturer"),
+    description,
+    footprint: pick("footprint"),
+    value,
+    raw,
+  };
+}
+
+export function parseBomCsv(
+  text: string,
+  mappingOverride?: Record<string, string>,
+): BomParseResult {
+  const lines = text
+    .replace(/\r\n/g, "\n")
+    .split("\n")
+    .filter((l) => l.trim());
   const warnings: string[] = [];
   if (lines.length < 2) {
     return { rows: [], headers: [], mapping: {}, warnings: ["BOM file has no data rows."] };
@@ -78,7 +140,8 @@ export function parseBomCsv(text: string, mappingOverride?: Record<string, strin
   const headers = parseCsvLine(lines[0]);
   const mapping = { ...detectMapping(headers), ...mappingOverride };
   if (!mapping.designator) warnings.push("Could not detect a Reference/Designator column.");
-  if (!mapping.mpn && !mapping.value) warnings.push("No MPN or Value column — LCSC matching will be limited.");
+  if (!mapping.mpn && !mapping.value)
+    warnings.push("No MPN or Value column — LCSC matching will be limited.");
 
   const rows: BomRow[] = [];
   for (let i = 1; i < lines.length; i += 1) {
@@ -88,21 +151,8 @@ export function parseBomCsv(text: string, mappingOverride?: Record<string, strin
     headers.forEach((h, idx) => {
       raw[h] = cells[idx] ?? "";
     });
-    const pick = (key: string) => (mapping[key] ? raw[mapping[key]]?.trim() ?? "" : "");
-
-    const qtyRaw = pick("qty");
-    const qty = Math.max(1, Math.round(Number(qtyRaw.replace(/[^\d.]/g, "")) || 1));
-
-    rows.push({
-      designator: pick("designator") || `LINE${i}`,
-      qty,
-      mpn: pick("mpn"),
-      manufacturer: pick("manufacturer"),
-      description: pick("description"),
-      footprint: pick("footprint"),
-      value: pick("value"),
-      raw,
-    });
+    const pick = (key: string) => (mapping[key] ? (raw[mapping[key]]?.trim() ?? "") : "");
+    rows.push(makeRow(raw, pick, `LINE${i}`));
   }
 
   return { rows, headers, mapping, warnings };
@@ -112,7 +162,8 @@ function buildBomFromTable(headers: string[], dataRows: string[][]): BomParseRes
   const warnings: string[] = [];
   const mapping = detectMapping(headers);
   if (!mapping.designator) warnings.push("Could not detect a Reference/Designator column.");
-  if (!mapping.mpn && !mapping.value) warnings.push("No MPN or Value column — LCSC matching will be limited.");
+  if (!mapping.mpn && !mapping.value)
+    warnings.push("No MPN or Value column — LCSC matching will be limited.");
 
   const rows: BomRow[] = [];
   dataRows.forEach((cells, i) => {
@@ -121,25 +172,17 @@ function buildBomFromTable(headers: string[], dataRows: string[][]): BomParseRes
     headers.forEach((h, idx) => {
       raw[h] = String(cells[idx] ?? "").trim();
     });
-    const pick = (key: string) => (mapping[key] ? raw[mapping[key]] ?? "" : "");
-    const qtyRaw = pick("qty");
-    const qty = Math.max(1, Math.round(Number(qtyRaw.replace(/[^\d.]/g, "")) || 1));
-    rows.push({
-      designator: pick("designator") || `LINE${i + 2}`,
-      qty,
-      mpn: pick("mpn"),
-      manufacturer: pick("manufacturer"),
-      description: pick("description"),
-      footprint: pick("footprint"),
-      value: pick("value"),
-      raw,
-    });
+    const pick = (key: string) => (mapping[key] ? (raw[mapping[key]] ?? "") : "");
+    rows.push(makeRow(raw, pick, `LINE${i + 2}`));
   });
 
   return { rows, headers, mapping, warnings };
 }
 
-export async function parseBomBytes(buffer: ArrayBuffer, fileName: string): Promise<BomParseResult> {
+export async function parseBomBytes(
+  buffer: ArrayBuffer,
+  fileName: string,
+): Promise<BomParseResult> {
   const lower = fileName.toLowerCase();
   if (lower.endsWith(".csv") || lower.endsWith(".txt")) {
     return parseBomCsv(new TextDecoder().decode(buffer));
@@ -162,5 +205,10 @@ export async function parseBomBytes(buffer: ArrayBuffer, fileName: string): Prom
     const dataRows = grid.slice(1).map((row) => row.map((c) => String(c).trim()));
     return buildBomFromTable(headers, dataRows);
   }
-  return { rows: [], headers: [], mapping: {}, warnings: ["Unsupported BOM format. Use .csv or .xlsx."] };
+  return {
+    rows: [],
+    headers: [],
+    mapping: {},
+    warnings: ["Unsupported BOM format. Use .csv or .xlsx."],
+  };
 }

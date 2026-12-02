@@ -51,7 +51,9 @@ export async function handleStripeWebhook(request: Request): Promise<Response> {
   const loadOrderByIntent = async (intentId: string) => {
     const { data } = await supabaseAdmin
       .from("orders")
-      .select("id, total_pkr, currency, payment_method, payment_status, status, stripe_payment_intent_id")
+      .select(
+        "id, total_pkr, currency, payment_method, payment_status, status, stripe_payment_intent_id",
+      )
       .eq("stripe_payment_intent_id", intentId)
       .maybeSingle();
     return data as unknown as (OrderPaymentView & { status: string }) | null;
@@ -70,7 +72,9 @@ export async function handleStripeWebhook(request: Request): Promise<Response> {
         console.error("[stripe-webhook] payment not applied:", order.id, decision.reason);
         await supabaseAdmin
           .from("orders")
-          .update({ admin_notes: `Payment check failed (${decision.reason}) — review in Stripe.` } as never)
+          .update({
+            admin_notes: `Payment check failed (${decision.reason}) — review in Stripe.`,
+          } as never)
           .eq("id", order.id);
         return json(200, { received: true, applied: false });
       }

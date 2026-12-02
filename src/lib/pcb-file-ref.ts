@@ -29,7 +29,11 @@ export function safePcbFileName(name: string): string {
 }
 
 /** New object path: unguessable (random UUID), grouped by month. */
-export function newPcbObjectPath(fileName: string, now = new Date(), id = crypto.randomUUID()): string {
+export function newPcbObjectPath(
+  fileName: string,
+  now = new Date(),
+  id = crypto.randomUUID(),
+): string {
   const month = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
   return `pcb-quotes/${month}/${id}-${safePcbFileName(fileName)}`;
 }
@@ -105,7 +109,9 @@ export function sniffMatchesExtension(name: string, head: Uint8Array): boolean {
     // Text: no NUL bytes and not an HTML/script document.
     if (head.includes(0)) return false;
     const start = new TextDecoder().decode(head).trimStart().toLowerCase();
-    return !start.startsWith("<!doctype") && !start.startsWith("<html") && !start.startsWith("<script");
+    return (
+      !start.startsWith("<!doctype") && !start.startsWith("<html") && !start.startsWith("<script")
+    );
   }
   return false;
 }

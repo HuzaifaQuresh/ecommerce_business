@@ -12,14 +12,21 @@ import {
 import { loadGerberZipEntriesFromBuffer, ZIP_LIMITS, ZipLimitError } from "../src/lib/zip-archive";
 
 test("new object paths are unguessable and stay under pcb-quotes/", () => {
-  const p = newPcbObjectPath("My Board (v2).ZIP", new Date("2026-12-02T00:00:00Z"), "0b7c2c1e-0000-4000-8000-000000000001");
+  const p = newPcbObjectPath(
+    "My Board (v2).ZIP",
+    new Date("2026-12-02T00:00:00Z"),
+    "0b7c2c1e-0000-4000-8000-000000000001",
+  );
   assert.equal(p, "pcb-quotes/2026-12/0b7c2c1e-0000-4000-8000-000000000001-my-board-v2-.zip");
   assert.notEqual(newPcbObjectPath("a.zip"), newPcbObjectPath("a.zip"));
 });
 
 test("refs round-trip; traversal and foreign buckets are rejected", () => {
   const ref = toPcbRef("pcb-quotes/2026-12/abc-board.zip");
-  assert.deepEqual(parsePcbRef(ref), { bucket: "pcb-files", path: "pcb-quotes/2026-12/abc-board.zip" });
+  assert.deepEqual(parsePcbRef(ref), {
+    bucket: "pcb-files",
+    path: "pcb-quotes/2026-12/abc-board.zip",
+  });
   assert.equal(parsePcbRef("pcb-file://pcb-files/pcb-quotes/../secrets.txt"), null);
   assert.equal(parsePcbRef("pcb-file://avatars/pcb-quotes/x.zip"), null);
   assert.equal(parsePcbRef("pcb-file://pcb-files/other/x.zip"), null);
@@ -33,12 +40,14 @@ test("legacy public URLs to our buckets become refs; other links are dropped", (
     "https://abcd.supabase.co/storage/v1/object/public/product-images/pcb-quotes/1789-board.zip";
   assert.equal(parsePcbRef(fallback)?.bucket, "product-images");
   assert.equal(sanitizeAttachmentRef("https://evil.example.com/pcb-quotes/x.zip"), null);
-  assert.equal(sanitizeAttachmentRef("http://abcd.supabase.co/storage/v1/object/public/pcb-files/pcb-quotes/x.zip"), null);
-  assert.equal(sanitizeAttachmentRef("javascript:alert(1)"), null);
   assert.equal(
-    sanitizeAttachmentRef(legacy),
-    "pcb-file://pcb-files/pcb-quotes/1789-board.zip",
+    sanitizeAttachmentRef(
+      "http://abcd.supabase.co/storage/v1/object/public/pcb-files/pcb-quotes/x.zip",
+    ),
+    null,
   );
+  assert.equal(sanitizeAttachmentRef("javascript:alert(1)"), null);
+  assert.equal(sanitizeAttachmentRef(legacy), "pcb-file://pcb-files/pcb-quotes/1789-board.zip");
 });
 
 test("message parsing ignores customer-typed links and finds our file", () => {

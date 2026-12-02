@@ -82,11 +82,7 @@ export function StripePaymentWrapper({
 
   return (
     <StripeProvider clientSecret={clientSecret}>
-      <CheckoutForm
-        clientSecret={clientSecret}
-        amountLabel={amountLabel}
-        onSuccess={onSuccess}
-      />
+      <CheckoutForm clientSecret={clientSecret} amountLabel={amountLabel} onSuccess={onSuccess} />
     </StripeProvider>
   );
 }

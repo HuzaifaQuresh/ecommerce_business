@@ -78,7 +78,10 @@ export async function handlePcbUpload(request: Request): Promise<Response> {
     return json(400, { ok: false, error: "Choose a .ZIP, .RAR, .XLSX, .CSV, or .TXT file" });
   }
   if (!PCB_UPLOAD_EXT.test(file.name)) {
-    return json(400, { ok: false, error: "Only .ZIP, .RAR, .XLSX, .CSV, or .TXT files are accepted" });
+    return json(400, {
+      ok: false,
+      error: "Only .ZIP, .RAR, .XLSX, .CSV, or .TXT files are accepted",
+    });
   }
   if (file.size <= 0) return json(400, { ok: false, error: "File is empty" });
   if (file.size > PCB_UPLOAD_MAX_BYTES) {
@@ -88,10 +91,16 @@ export async function handlePcbUpload(request: Request): Promise<Response> {
   const uploadType = String(form.get("upload_type") || "");
   const head = new Uint8Array(await file.slice(0, 8).arrayBuffer());
   if (uploadType === "gerber" && !/\.zip$/i.test(file.name)) {
-    return json(400, { ok: false, error: "Gerber uploads must be a .zip archive (standard PCB fab export)." });
+    return json(400, {
+      ok: false,
+      error: "Gerber uploads must be a .zip archive (standard PCB fab export).",
+    });
   }
   if (!sniffMatchesExtension(file.name, head)) {
-    return json(400, { ok: false, error: "The file content does not match its type. Please export it again." });
+    return json(400, {
+      ok: false,
+      error: "The file content does not match its type. Please export it again.",
+    });
   }
 
   try {

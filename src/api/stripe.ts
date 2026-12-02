@@ -40,7 +40,9 @@ export const createPaymentIntent = createServerFn({ method: "POST" })
 
     const { data: order, error } = await supabaseAdmin
       .from("orders")
-      .select("id, user_id, total_pkr, currency, payment_method, payment_status, status, stripe_payment_intent_id")
+      .select(
+        "id, user_id, total_pkr, currency, payment_method, payment_status, status, stripe_payment_intent_id",
+      )
       .eq("id", data.order_id)
       .eq("user_id", user.userId)
       .maybeSingle();

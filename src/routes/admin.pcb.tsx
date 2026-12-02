@@ -111,7 +111,8 @@ function AdminPcbQuotes() {
   });
 
   const update = useMutation({
-    mutationFn: (payload: { id: string; status: InboxStatus }) => updateInboxStatus({ data: payload }),
+    mutationFn: (payload: { id: string; status: InboxStatus }) =>
+      updateInboxStatus({ data: payload }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["admin-inbox"] }),
     onError: (error: Error) => {
       if (/message not found/i.test(error.message)) return;
@@ -303,9 +304,7 @@ function AdminPcbQuotes() {
             </ul>
           </SectionCard>
 
-          <SectionCard
-            className={`space-y-4 ${mobilePane === "list" ? "hidden lg:block" : ""}`}
-          >
+          <SectionCard className={`space-y-4 ${mobilePane === "list" ? "hidden lg:block" : ""}`}>
             {!selected ? (
               <p className="text-sm text-muted-foreground">Select a quote to view details.</p>
             ) : (
@@ -327,9 +326,7 @@ function AdminPcbQuotes() {
                     </p>
                     <div className="mt-2 flex flex-wrap gap-2">
                       <Badge variant="outline">{selected.status}</Badge>
-                      <Badge variant="secondary">
-                        {surveyStageLabel(surveyStageOf(selected))}
-                      </Badge>
+                      <Badge variant="secondary">{surveyStageLabel(surveyStageOf(selected))}</Badge>
                       {selected.meta?.solution ? (
                         <Badge variant="outline">{selected.meta.solution}</Badge>
                       ) : null}
@@ -408,7 +405,10 @@ function AdminPcbQuotes() {
                               {attachment.fileName || "Gerber Archive (.ZIP / .RAR)"}
                             </span>
                             {attachment.size ? (
-                              <Badge variant="secondary" className="bg-white border text-[11px] font-semibold text-slate-700">
+                              <Badge
+                                variant="secondary"
+                                className="bg-white border text-[11px] font-semibold text-slate-700"
+                              >
                                 {attachment.size}
                               </Badge>
                             ) : null}

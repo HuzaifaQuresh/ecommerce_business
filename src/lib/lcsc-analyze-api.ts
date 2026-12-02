@@ -1,5 +1,10 @@
 import { parseBomBytes, parseBomCsv } from "@/lib/bom-parse";
-import { getLcscApiStatus, searchLcscByMpn, unitPriceForQty, type LcscSearchResult } from "@/lib/lcsc-api";
+import {
+  getLcscApiStatus,
+  searchLcscByMpn,
+  unitPriceForQty,
+  type LcscSearchResult,
+} from "@/lib/lcsc-api";
 
 function json(status: number, body: Record<string, unknown>) {
   return new Response(JSON.stringify(body), {
@@ -34,7 +39,8 @@ export async function handleLcscMatch(request: Request): Promise<Response> {
   }
   const matches: Array<{ row: (typeof parsed.rows)[0]; lcsc: LcscSearchResult | null }> = [];
 
-  for (const row of parsed.rows.slice(0, 80)) {
+  // Do-not-place lines are not bought or priced.
+  for (const row of parsed.rows.filter((r) => !r.dnp).slice(0, 80)) {
     let lcsc: LcscSearchResult | null = null;
     if (status.configured && row.mpn) {
       lcsc = await searchLcscByMpn(row.mpn);

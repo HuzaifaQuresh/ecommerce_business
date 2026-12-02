@@ -18,7 +18,9 @@ export async function isZipArchive(file: File): Promise<boolean> {
 
 export async function assertZipArchive(file: File): Promise<void> {
   if (!(await isZipArchive(file))) {
-    throw new Error("Please upload a Gerber package as .zip (PCB fab export). RAR is not supported for auto preview.");
+    throw new Error(
+      "Please upload a Gerber package as .zip (PCB fab export). RAR is not supported for auto preview.",
+    );
   }
 }
 
@@ -127,7 +129,12 @@ async function readEntriesFromZipBuffer(
   }
 
   for (const nested of nestedZipBuffers) {
-    const inner = await readEntriesFromZipBuffer(nested.buffer, `${nested.name}/`, depth + 1, budget);
+    const inner = await readEntriesFromZipBuffer(
+      nested.buffer,
+      `${nested.name}/`,
+      depth + 1,
+      budget,
+    );
     entries.push(...inner);
   }
 
@@ -138,7 +145,9 @@ async function readEntriesFromZipBuffer(
 export async function loadGerberZipEntriesFromBuffer(buffer: ArrayBuffer): Promise<ZipEntry[]> {
   const entries = await readEntriesFromZipBuffer(buffer);
   if (entries.length) return entries;
-  throw new Error("ZIP opened but no Gerber layer files found inside. Export all copper/mask/outline layers into one .zip.");
+  throw new Error(
+    "ZIP opened but no Gerber layer files found inside. Export all copper/mask/outline layers into one .zip.",
+  );
 }
 
 /** Unzip outer .zip and any nested Gerber .zip inside (common fab export pattern). */

@@ -40,7 +40,16 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
-import { AlertTriangle, Inbox, Mail, RefreshCw, Reply, Send, Trash2, FileArchive } from "lucide-react";
+import {
+  AlertTriangle,
+  Inbox,
+  Mail,
+  RefreshCw,
+  Reply,
+  Send,
+  Trash2,
+  FileArchive,
+} from "lucide-react";
 import { buildGmailComposeUrl } from "@/lib/gmail-compose";
 
 export const Route = createFileRoute("/admin/inbox")({
@@ -68,7 +77,8 @@ function AdminInbox() {
   });
 
   const update = useMutation({
-    mutationFn: (payload: { id: string; status: InboxStatus }) => updateInboxStatus({ data: payload }),
+    mutationFn: (payload: { id: string; status: InboxStatus }) =>
+      updateInboxStatus({ data: payload }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["admin-inbox"] });
     },
@@ -130,10 +140,7 @@ function AdminInbox() {
   });
 
   const messages = useMemo(
-    () =>
-      (inbox.data ?? []).filter(
-        (row) => !hiddenIds.has(row.id) && !isPcbQuoteMessage(row),
-      ),
+    () => (inbox.data ?? []).filter((row) => !hiddenIds.has(row.id) && !isPcbQuoteMessage(row)),
     [inbox.data, hiddenIds],
   );
   const threads = useMemo(() => {
@@ -196,8 +203,12 @@ function AdminInbox() {
                 <code className="rounded bg-white/80 px-1 py-0.5 text-[11px]">
                   npx wrangler secret put RESEND_API_KEY
                 </code>{" "}
-                for worker <code className="rounded bg-white/80 px-1 py-0.5 text-[11px]">ecommerce-business</code>
-                , verify <code className="rounded bg-white/80 px-1 py-0.5 text-[11px]">smartzone.pk</code> on
+                for worker{" "}
+                <code className="rounded bg-white/80 px-1 py-0.5 text-[11px]">
+                  ecommerce-business
+                </code>
+                , verify{" "}
+                <code className="rounded bg-white/80 px-1 py-0.5 text-[11px]">smartzone.pk</code> on
                 resend.com, then redeploy. Until then, replies only reach{" "}
                 {mailHealth.data.adminNotifyTarget} (Gmail relay / compose).
               </p>
@@ -250,7 +261,9 @@ function AdminInbox() {
                           <span className="h-2 w-2 rounded-full bg-sky-500 shrink-0" />
                         )}
                       </div>
-                      <p className="text-xs text-muted-foreground truncate mt-0.5">{thread.subject}</p>
+                      <p className="text-xs text-muted-foreground truncate mt-0.5">
+                        {thread.subject}
+                      </p>
                       {thread.messages.some((m) => Boolean(pcbAttachmentFromBody(m.body))) ? (
                         <span className="mt-1 inline-flex items-center gap-1 rounded border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-[#0052B4]">
                           <FileArchive className="h-3 w-3" /> ZIP Attached
@@ -345,7 +358,15 @@ function DeleteMessageButton({
           className={label ? "" : "h-8 px-2"}
         >
           <Trash2 className={`h-3.5 w-3.5 ${label ? "mr-1.5" : ""}`} />
-          {label ? (conversation ? "Delete conversation" : "Delete") : <span className="sr-only">Delete</span>}
+          {label ? (
+            conversation ? (
+              "Delete conversation"
+            ) : (
+              "Delete"
+            )
+          ) : (
+            <span className="sr-only">Delete</span>
+          )}
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
@@ -465,13 +486,16 @@ function ThreadDetail({
         });
 
       if (result.delivered && result.adminRelay) {
-        toast.message("Reply saved. A copy is in your Gmail — open compose to finish delivery to the customer.", {
-          duration: 12_000,
-          action: {
-            label: "Open Gmail",
-            onClick: () => window.open(composeUrl, "_blank", "noopener,noreferrer"),
+        toast.message(
+          "Reply saved. A copy is in your Gmail — open compose to finish delivery to the customer.",
+          {
+            duration: 12_000,
+            action: {
+              label: "Open Gmail",
+              onClick: () => window.open(composeUrl, "_blank", "noopener,noreferrer"),
+            },
           },
-        });
+        );
         window.open(composeUrl, "_blank", "noopener,noreferrer");
         return;
       }

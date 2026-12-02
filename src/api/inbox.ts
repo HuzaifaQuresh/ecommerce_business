@@ -155,8 +155,8 @@ export const submitInboxLead = createServerFn({ method: "POST" })
   });
 
 export const fetchOutboundMailHealth = createServerFn({ method: "GET" }).handler(async () => {
-    const { requireStaff } = await import("@/lib/server-auth");
-    await requireStaff();
+  const { requireStaff } = await import("@/lib/server-auth");
+  await requireStaff();
   const { getOutboundMailHealth } = await import("@/lib/send-admin-email");
   return getOutboundMailHealth();
 });
@@ -357,7 +357,9 @@ export const forwardSiteSurveyFn = createServerFn({ method: "POST" })
       meta: {
         assignee_email: toEmail.toLowerCase(),
         survey_stage: nextStage,
-        ...(note ? { internal_notes: [message.meta?.internal_notes, note].filter(Boolean).join("\n\n") } : {}),
+        ...(note
+          ? { internal_notes: [message.meta?.internal_notes, note].filter(Boolean).join("\n\n") }
+          : {}),
       },
     });
 

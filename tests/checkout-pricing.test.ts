@@ -13,10 +13,42 @@ import {
 import type { CheckoutConfig } from "../src/types/commerce";
 
 const catalog: Record<string, CatalogProduct> = {
-  "tysh-lwd2": { id: "a", slug: "tysh-lwd2", title: "Lock", price_pkr: 29299, availability: "in_stock", stock: 5, image_url: null },
-  "tysh-cm06": { id: "b", slug: "tysh-cm06", title: "Camera", price_pkr: 10999, availability: "on_demand", stock: 0, image_url: null },
-  "quote-only": { id: "c", slug: "quote-only", title: "PLC", price_pkr: 0, availability: "in_stock", stock: 3, image_url: null },
-  "old-item": { id: "d", slug: "old-item", title: "Old", price_pkr: 100, availability: "obsolete", stock: 3, image_url: null },
+  "tysh-lwd2": {
+    id: "a",
+    slug: "tysh-lwd2",
+    title: "Lock",
+    price_pkr: 29299,
+    availability: "in_stock",
+    stock: 5,
+    image_url: null,
+  },
+  "tysh-cm06": {
+    id: "b",
+    slug: "tysh-cm06",
+    title: "Camera",
+    price_pkr: 10999,
+    availability: "on_demand",
+    stock: 0,
+    image_url: null,
+  },
+  "quote-only": {
+    id: "c",
+    slug: "quote-only",
+    title: "PLC",
+    price_pkr: 0,
+    availability: "in_stock",
+    stock: 3,
+    image_url: null,
+  },
+  "old-item": {
+    id: "d",
+    slug: "old-item",
+    title: "Old",
+    price_pkr: 100,
+    availability: "obsolete",
+    stock: 3,
+    image_url: null,
+  },
 };
 const lookup = (s: string) => catalog[s];
 
@@ -97,22 +129,48 @@ test("voucher rules: expiry, usage, minimum and cap at subtotal", () => {
 
 test("totals: disabled delivery / payment methods are rejected", () => {
   assert.throws(
-    () => computeServerTotals({ subtotal: 1000, discount: 0, deliveryMethodId: "express", paymentMethodId: "cod", config }),
+    () =>
+      computeServerTotals({
+        subtotal: 1000,
+        discount: 0,
+        deliveryMethodId: "express",
+        paymentMethodId: "cod",
+        config,
+      }),
     CheckoutError,
   );
   assert.throws(
-    () => computeServerTotals({ subtotal: 1000, discount: 0, deliveryMethodId: "standard", paymentMethodId: "bank", config }),
+    () =>
+      computeServerTotals({
+        subtotal: 1000,
+        discount: 0,
+        deliveryMethodId: "standard",
+        paymentMethodId: "bank",
+        config,
+      }),
     CheckoutError,
   );
 });
 
 test("totals: shipping, tax and card fee computed on the server", () => {
-  const t = computeServerTotals({ subtotal: 10000, discount: 0, deliveryMethodId: "standard", paymentMethodId: "card", config });
+  const t = computeServerTotals({
+    subtotal: 10000,
+    discount: 0,
+    deliveryMethodId: "standard",
+    paymentMethodId: "card",
+    config,
+  });
   assert.equal(t.shipping, 250);
   assert.equal(t.tax, 1700);
   assert.equal(t.payment_fee, 200);
   assert.equal(t.total, 10000 + 250 + 1700 + 200);
-  const free = computeServerTotals({ subtotal: 20000, discount: 0, deliveryMethodId: "standard", paymentMethodId: "cod", config });
+  const free = computeServerTotals({
+    subtotal: 20000,
+    discount: 0,
+    deliveryMethodId: "standard",
+    paymentMethodId: "cod",
+    config,
+  });
   assert.equal(free.shipping, 0);
   // Same arithmetic as public.create_order_secure (subtotal - discount + shipping + tax + fee).
   assert.equal(free.total, 20000 - 0 + 0 + free.tax + free.payment_fee);

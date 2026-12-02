@@ -165,9 +165,13 @@ export const placeOrderSecure = createServerFn({ method: "POST" })
         .eq("id", orderId)
         .eq("user_id", user.userId)
         .single();
-      if (readError || !order) throw new CheckoutError("Order placed, but could not be loaded. Check My orders.");
+      if (readError || !order)
+        throw new CheckoutError("Order placed, but could not be loaded. Check My orders.");
 
-      return { order: order as unknown as OrderRow, existing: Boolean((result as { existing?: boolean }).existing) };
+      return {
+        order: order as unknown as OrderRow,
+        existing: Boolean((result as { existing?: boolean }).existing),
+      };
     } catch (err) {
       if (err instanceof CheckoutError) throw new Error(err.message);
       throw err;

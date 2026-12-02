@@ -15,7 +15,9 @@ export function CplValidationReport({ validation, cplCount, className }: Props) 
     <div
       className={cn(
         "mt-3 rounded-lg border px-3 py-2 text-[11px]",
-        validation.ok ? "border-emerald-200 bg-emerald-50/80 text-emerald-900" : "border-amber-200 bg-amber-50/80 text-amber-950",
+        validation.ok
+          ? "border-emerald-200 bg-emerald-50/80 text-emerald-900"
+          : "border-amber-200 bg-amber-50/80 text-amber-950",
         className,
       )}
     >
@@ -28,20 +30,24 @@ export function CplValidationReport({ validation, cplCount, className }: Props) 
         BOM + CPL validation — {cplCount} placement rows
       </div>
       {validation.ok ? (
-        <p className="mt-1 text-emerald-800">All BOM references match CPL; coordinates within board bounds.</p>
+        <p className="mt-1 text-emerald-800">
+          All placed BOM parts have a position in the CPL, with valid coordinates, rotation and
+          side.
+        </p>
       ) : (
         <ul className="mt-2 list-disc space-y-0.5 pl-4">
           {validation.issues.map((i) => (
             <li key={i}>{i}</li>
           ))}
-          {validation.bomOnly.slice(0, 8).length ? (
-            <li>Missing in CPL: {validation.bomOnly.slice(0, 8).join(", ")}</li>
-          ) : null}
-          {validation.cplOnly.slice(0, 8).length ? (
-            <li>Extra in CPL: {validation.cplOnly.slice(0, 8).join(", ")}</li>
-          ) : null}
         </ul>
       )}
+      {validation.warnings?.length ? (
+        <ul className="mt-2 list-disc space-y-0.5 pl-4 text-slate-600">
+          {validation.warnings.map((w) => (
+            <li key={w}>{w}</li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   );
 }

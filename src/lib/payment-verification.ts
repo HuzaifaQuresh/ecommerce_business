@@ -21,11 +21,12 @@ export type IntentView = {
 };
 
 export type PaymentDecision =
-  | { action: "mark_paid" }
-  | { action: "already_paid" }
-  | { action: "reject"; reason: string };
+  { action: "mark_paid" } | { action: "already_paid" } | { action: "reject"; reason: string };
 
-export function decideIntentSucceeded(order: OrderPaymentView, intent: IntentView): PaymentDecision {
+export function decideIntentSucceeded(
+  order: OrderPaymentView,
+  intent: IntentView,
+): PaymentDecision {
   if (order.payment_status === "paid") return { action: "already_paid" };
   if (intent.status !== "succeeded") return { action: "reject", reason: "intent not succeeded" };
   if (intent.metadata?.order_id && intent.metadata.order_id !== order.id) {
@@ -40,7 +41,10 @@ export function decideIntentSucceeded(order: OrderPaymentView, intent: IntentVie
   }
   const expected = Math.round(Number(order.total_pkr) * 100);
   if (intent.amount_received !== expected) {
-    return { action: "reject", reason: `amount mismatch (expected ${expected}, received ${intent.amount_received})` };
+    return {
+      action: "reject",
+      reason: `amount mismatch (expected ${expected}, received ${intent.amount_received})`,
+    };
   }
   return { action: "mark_paid" };
 }

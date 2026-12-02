@@ -61,9 +61,14 @@ export async function handleInboxSubmit(request: Request): Promise<Response> {
 
   // Only references to files we stored ourselves are accepted — never arbitrary links
   // (they would show up as clickable "attachments" in the staff inbox and emails).
-  const rawAttachments: PcbFileRef[] = Array.isArray(payload.attachments) ? payload.attachments.slice(0, 10) : [];
+  const rawAttachments: PcbFileRef[] = Array.isArray(payload.attachments)
+    ? payload.attachments.slice(0, 10)
+    : [];
   if (payload.attachment_url) {
-    rawAttachments.push({ url: payload.attachment_url, name: payload.attachment_name || "attachment.zip" });
+    rawAttachments.push({
+      url: payload.attachment_url,
+      name: payload.attachment_name || "attachment.zip",
+    });
   }
   const attachments: PcbFileRef[] = [];
   for (const a of rawAttachments) {

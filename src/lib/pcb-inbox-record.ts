@@ -52,7 +52,9 @@ export async function recordPcbInboxMessage(opts: {
     opts.city?.trim() ? `City: ${opts.city.trim()}` : "",
   ].filter(Boolean);
 
-  const attachmentBlock = opts.attachments?.length ? formatPcbAttachmentBlock(opts.attachments) : "";
+  const attachmentBlock = opts.attachments?.length
+    ? formatPcbAttachmentBlock(opts.attachments)
+    : "";
   const body = [extras.join("\n"), message, attachmentBlock].filter(Boolean).join("\n\n");
 
   const meta: InboxLeadMeta = { survey_stage: "new" };

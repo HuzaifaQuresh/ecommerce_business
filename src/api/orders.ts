@@ -3,11 +3,7 @@ import { estimateDeliveryDate } from "@/lib/order-fulfillment";
 import { getMockOrderWithItems, MOCK_ORDERS_WITH_ITEMS, MOCK_ORDERS } from "@/lib/mock-data";
 import type { ItemFulfillmentStatus, OrderStatus } from "@/lib/order-fulfillment";
 import type { OrderItemRow, OrderRow, OrderWithItems } from "@/types/commerce";
-import {
-  decrementInventory,
-  restoreInventory,
-  stockEnforcedLines,
-} from "@/lib/inventory";
+import { decrementInventory, restoreInventory, stockEnforcedLines } from "@/lib/inventory";
 
 function isDemoOrderId(id: string | undefined) {
   return Boolean(id && id.startsWith("mock-order-"));
@@ -17,7 +13,9 @@ function asOrderItems(value: unknown): OrderItemRow[] {
   return Array.isArray(value) ? (value as OrderItemRow[]) : [];
 }
 
-function asOrderWithItems(row: OrderRow & { items?: unknown; order_items?: unknown }): OrderWithItems {
+function asOrderWithItems(
+  row: OrderRow & { items?: unknown; order_items?: unknown },
+): OrderWithItems {
   const { order_items, items, ...order } = row;
   return {
     ...(order as OrderRow),
@@ -339,7 +337,10 @@ async function placeLocalDemoOrder(input: PlaceOrderInput): Promise<OrderRow> {
 
 /** Give reserved stock back for a live order (staff only; safe to call twice). */
 async function releaseOrderStock(orderId: string): Promise<void> {
-  const { error } = await supabase.rpc("release_order_stock" as never, { p_order_id: orderId } as never);
+  const { error } = await supabase.rpc(
+    "release_order_stock" as never,
+    { p_order_id: orderId } as never,
+  );
   if (error) throw new Error(`Could not return stock for this order: ${error.message}`);
 }
 
@@ -559,4 +560,3 @@ export async function deleteOrder(id: string): Promise<void> {
     window.dispatchEvent(new Event("nexus-orders-update"));
   }
 }
-

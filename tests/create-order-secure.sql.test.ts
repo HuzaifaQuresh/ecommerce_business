@@ -64,22 +64,42 @@ const BASE_SCHEMA = `
 `;
 
 async function as(role: string, uid: string | null) {
-  await db.exec(`SELECT set_config('test.role', '${role}', false), set_config('test.uid', '${uid ?? ""}', false)`);
+  await db.exec(
+    `SELECT set_config('test.role', '${role}', false), set_config('test.uid', '${uid ?? ""}', false)`,
+  );
 }
 
-function order(items: { slug: string; price: number; qty: number; track?: boolean; seed?: number }[], extra: Record<string, unknown> = {}) {
+function order(
+  items: { slug: string; price: number; qty: number; track?: boolean; seed?: number }[],
+  extra: Record<string, unknown> = {},
+) {
   const subtotal = items.reduce((s, i) => s + i.price * i.qty, 0);
   const discount = Number(extra.discount_pkr ?? 0);
   return {
     order: {
-      customer_name: "Test", email: "t@example.com", phone: "0300", address: "Street 1", city: "Islamabad",
-      subtotal_pkr: subtotal, discount_pkr: discount, shipping_pkr: 250, tax_pkr: 0, payment_fee_pkr: 0,
-      total_pkr: Math.max(0, subtotal - discount) + 250, delivery_method: "standard", payment_method: "cod",
+      customer_name: "Test",
+      email: "t@example.com",
+      phone: "0300",
+      address: "Street 1",
+      city: "Islamabad",
+      subtotal_pkr: subtotal,
+      discount_pkr: discount,
+      shipping_pkr: 250,
+      tax_pkr: 0,
+      payment_fee_pkr: 0,
+      total_pkr: Math.max(0, subtotal - discount) + 250,
+      delivery_method: "standard",
+      payment_method: "cod",
       ...extra,
     },
     items: items.map((i) => ({
-      product_id: i.slug, slug: i.slug, title: i.slug, price_pkr: i.price, quantity: i.qty,
-      track_stock: i.track ?? true, seed_stock: i.seed ?? 0,
+      product_id: i.slug,
+      slug: i.slug,
+      title: i.slug,
+      price_pkr: i.price,
+      quantity: i.qty,
+      track_stock: i.track ?? true,
+      seed_stock: i.seed ?? 0,
     })),
   };
 }
@@ -93,17 +113,32 @@ async function create(key: string, o: ReturnType<typeof order>, voucher: string 
 }
 
 async function stock(slug: string) {
-  const r = await db.query<{ stock: number }>(`SELECT stock FROM public.product_inventory WHERE slug = $1`, [slug]);
+  const r = await db.query<{ stock: number }>(
+    `SELECT stock FROM public.product_inventory WHERE slug = $1`,
+    [slug],
+  );
   return r.rows[0]?.stock;
 }
 
 before(async () => {
   await db.exec(BASE_SCHEMA);
-  await db.exec(readFileSync("supabase/migrations/20261202010000_secure_checkout_payments_inventory.sql", "utf8"));
+  await db.exec(
+    readFileSync(
+      "supabase/migrations/20261202010000_secure_checkout_payments_inventory.sql",
+      "utf8",
+    ),
+  );
   // Idempotent: running the migration twice must not fail.
-  await db.exec(readFileSync("supabase/migrations/20261202010000_secure_checkout_payments_inventory.sql", "utf8"));
+  await db.exec(
+    readFileSync(
+      "supabase/migrations/20261202010000_secure_checkout_payments_inventory.sql",
+      "utf8",
+    ),
+  );
   await db.exec(`INSERT INTO public.user_roles VALUES ('${ADMIN}', 'admin')`);
-  await db.exec(`INSERT INTO public.vouchers (code, discount_pct, max_uses, used_count) VALUES ('SAVE10', 10, 1, 0)`);
+  await db.exec(
+    `INSERT INTO public.vouchers (code, discount_pct, max_uses, used_count) VALUES ('SAVE10', 10, 1, 0)`,
+  );
   await as("service_role", null);
 });
 
@@ -111,9 +146,15 @@ test("creates order + items and reserves stock in one call (seeded from catalogu
   const r = await create("key-0001", order([{ slug: "lock", price: 1000, qty: 2, seed: 5 }]));
   assert.equal(r.existing, false);
   assert.equal(await stock("lock"), 3);
-  const items = await db.query<{ reserved_qty: number }>(`SELECT reserved_qty FROM public.order_items WHERE order_id = $1`, [r.order_id]);
+  const items = await db.query<{ reserved_qty: number }>(
+    `SELECT reserved_qty FROM public.order_items WHERE order_id = $1`,
+    [r.order_id],
+  );
   assert.equal(items.rows[0].reserved_qty, 2);
-  const o = await db.query<{ stock_adjusted: boolean; payment_status: string }>(`SELECT stock_adjusted, payment_status FROM public.orders WHERE id = $1`, [r.order_id]);
+  const o = await db.query<{ stock_adjusted: boolean; payment_status: string }>(
+    `SELECT stock_adjusted, payment_status FROM public.orders WHERE id = $1`,
+    [r.order_id],
+  );
   assert.equal(o.rows[0].stock_adjusted, true);
   assert.equal(o.rows[0].payment_status, "unpaid");
 });
@@ -129,9 +170,14 @@ test("same idempotency key returns the first order, no second reservation", asyn
 
 test("cannot oversell: fewer units left than requested → whole order rolls back", async () => {
   const left = await stock("lock");
-  await assert.rejects(create("key-over", order([{ slug: "lock", price: 1000, qty: (left ?? 0) + 1 }])), /INSUFFICIENT_STOCK/);
+  await assert.rejects(
+    create("key-over", order([{ slug: "lock", price: 1000, qty: (left ?? 0) + 1 }])),
+    /INSUFFICIENT_STOCK/,
+  );
   assert.equal(await stock("lock"), left);
-  const n = await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM public.orders WHERE idempotency_key = 'key-over'`);
+  const n = await db.query<{ n: number }>(
+    `SELECT count(*)::int AS n FROM public.orders WHERE idempotency_key = 'key-over'`,
+  );
   assert.equal(n.rows[0].n, 0);
 });
 
@@ -139,7 +185,10 @@ test("sold-out item is accepted on demand without touching stock", async () => {
   await db.exec(`INSERT INTO public.product_inventory (slug, stock) VALUES ('cam', 0)`);
   const r = await create("key-ondemand", order([{ slug: "cam", price: 500, qty: 3 }]));
   assert.equal(await stock("cam"), 0);
-  const items = await db.query<{ reserved_qty: number }>(`SELECT reserved_qty FROM public.order_items WHERE order_id = $1`, [r.order_id]);
+  const items = await db.query<{ reserved_qty: number }>(
+    `SELECT reserved_qty FROM public.order_items WHERE order_id = $1`,
+    [r.order_id],
+  );
   assert.equal(items.rows[0].reserved_qty, 0);
 });
 
@@ -150,14 +199,31 @@ test("tampered totals are rejected", async () => {
   const o2 = order([{ slug: "lock", price: 1000, qty: 1 }]);
   o2.order.subtotal_pkr = 10;
   await assert.rejects(create("key-tamper2", o2), /TOTAL_MISMATCH/);
-  await assert.rejects(create("key-tamper3", order([{ slug: "lock", price: 0, qty: 1 }])), /INVALID_PRICE/);
+  await assert.rejects(
+    create("key-tamper3", order([{ slug: "lock", price: 0, qty: 1 }])),
+    /INVALID_PRICE/,
+  );
 });
 
 test("discount without a voucher is rejected; voucher max uses enforced", async () => {
-  await assert.rejects(create("key-disc", order([{ slug: "free", price: 2000, qty: 1, track: false }], { discount_pkr: 200 })), /DISCOUNT_WITHOUT_VOUCHER/);
-  await create("key-v1", order([{ slug: "free", price: 2000, qty: 1, track: false }], { discount_pkr: 200 }), "save10");
   await assert.rejects(
-    create("key-v2", order([{ slug: "free", price: 2000, qty: 1, track: false }], { discount_pkr: 200 }), "SAVE10"),
+    create(
+      "key-disc",
+      order([{ slug: "free", price: 2000, qty: 1, track: false }], { discount_pkr: 200 }),
+    ),
+    /DISCOUNT_WITHOUT_VOUCHER/,
+  );
+  await create(
+    "key-v1",
+    order([{ slug: "free", price: 2000, qty: 1, track: false }], { discount_pkr: 200 }),
+    "save10",
+  );
+  await assert.rejects(
+    create(
+      "key-v2",
+      order([{ slug: "free", price: 2000, qty: 1, track: false }], { discount_pkr: 200 }),
+      "SAVE10",
+    ),
     /VOUCHER_USED_UP/,
   );
 });
@@ -168,7 +234,10 @@ test("release_order_stock: staff only, restores exactly the reserved units once"
   assert.equal(await stock("lock"), 6);
 
   await as("authenticated", USER);
-  await assert.rejects(db.query(`SELECT public.release_order_stock($1)`, [r.order_id]), /NOT_AUTHORISED/);
+  await assert.rejects(
+    db.query(`SELECT public.release_order_stock($1)`, [r.order_id]),
+    /NOT_AUTHORISED/,
+  );
 
   await as("authenticated", ADMIN);
   await db.query(`SELECT public.release_order_stock($1)`, [r.order_id]);
@@ -179,7 +248,10 @@ test("release_order_stock: staff only, restores exactly the reserved units once"
 });
 
 test("stock can never be negative; customer insert policies removed; grants locked down", async () => {
-  await assert.rejects(db.exec(`UPDATE public.product_inventory SET stock = -1 WHERE slug = 'lock'`), /product_inventory_stock_nonnegative/);
+  await assert.rejects(
+    db.exec(`UPDATE public.product_inventory SET stock = -1 WHERE slug = 'lock'`),
+    /product_inventory_stock_nonnegative/,
+  );
   const pol = await db.query<{ n: number }>(
     `SELECT count(*)::int AS n FROM pg_policies WHERE policyname IN ('customers insert own orders','customers insert own order items')`,
   );

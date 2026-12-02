@@ -1,11 +1,7 @@
 import { findPcbRefInText } from "@/lib/pcb-file-ref";
 
 export type InboxSource =
-  | "inbound_email"
-  | "contact_form"
-  | "iot_lead"
-  | "site_survey"
-  | "pcb_quote";
+  "inbound_email" | "contact_form" | "iot_lead" | "site_survey" | "pcb_quote";
 export type InboxStatus = "unread" | "read" | "archived";
 
 export type InboxReply = {
@@ -40,13 +36,7 @@ export function inboxReplyAttribution(
 
 /** Field-job pipeline for Site Survey (stored on message.meta). */
 export type SurveyStage =
-  | "new"
-  | "contacted"
-  | "scheduled"
-  | "on_site"
-  | "quote_sent"
-  | "won"
-  | "lost";
+  "new" | "contacted" | "scheduled" | "on_site" | "quote_sent" | "won" | "lost";
 
 export const SURVEY_STAGES: { value: SurveyStage; label: string }[] = [
   { value: "new", label: "New" },
@@ -133,7 +123,10 @@ export function groupInboxThreads(rows: InboxMessage[]): InboxThread[] {
     const messages = [...list].sort((a, b) => a.created_at.localeCompare(b.created_at));
     const latest = messages[messages.length - 1];
     const name =
-      [...messages].reverse().find((row) => row.from_name.trim())?.from_name.trim() || latest.from_email;
+      [...messages]
+        .reverse()
+        .find((row) => row.from_name.trim())
+        ?.from_name.trim() || latest.from_email;
     threads.push({
       key,
       email: latest.from_email,
@@ -179,7 +172,9 @@ export function pcbAttachmentFromBody(body: string): {
   const found = findPcbRefInText(body);
   if (!found) return null;
 
-  const nameMatch = body.match(/(?:Attachment|Gerber File|BOM File|CPL File):\s*(.+?)\s*(?:\(|\n|$)/i);
+  const nameMatch = body.match(
+    /(?:Attachment|Gerber File|BOM File|CPL File):\s*(.+?)\s*(?:\(|\n|$)/i,
+  );
   let fileName = nameMatch?.[1]?.trim();
   if (!fileName || /^(pcb-file:\/\/|https?:\/\/)/i.test(fileName)) {
     const lastSeg = found.ref.path.split("/").pop() ?? "";
