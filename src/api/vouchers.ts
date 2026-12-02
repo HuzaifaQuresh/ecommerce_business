@@ -1,35 +1,5 @@
-import { supabase } from "@/integrations/supabase/client";
-import { MOCK_VOUCHERS } from "@/lib/mock-data";
+import { createServerFn } from "@tanstack/react-start";
 import type { Voucher } from "@/types/commerce";
-
-function withTimeout<T>(promise: PromiseLike<T>, ms = 12000): Promise<T> {
-  let timeoutId: any;
-  const timeoutPromise = new Promise<never>((_, reject) => {
-    timeoutId = setTimeout(() => {
-      reject(new Error(`Timeout of ${ms}ms exceeded`));
-    }, ms);
-  });
-  return Promise.race([promise, timeoutPromise]).finally(() => {
-    clearTimeout(timeoutId);
-  });
-}
-
-export async function fetchActiveVouchers() {
-  try {
-    const { data, error } = await withTimeout(
-      supabase
-        .from("vouchers")
-        .select("*")
-        .eq("is_active", true)
-        .order("created_at", { ascending: false }),
-    );
-    if (error) throw error;
-    if (data?.length) return data as Voucher[];
-  } catch {
-    /* demo */
-  }
-  return MOCK_VOUCHERS.filter((v) => v.is_active);
-}
 
 function applyVoucher(
   v: Voucher,
@@ -55,25 +25,37 @@ export async function validateVoucher(
   code: string,
   subtotal: number,
 ): Promise<{ ok: true; discount: number; voucher: Voucher } | { ok: false; message: string }> {
-  const normalized = code.toUpperCase().trim();
-  try {
-    const { data, error } = await withTimeout(
-      supabase
-        .from("vouchers")
-        .select("*")
-        .eq("code", normalized)
-        .eq("is_active", true)
-        .maybeSingle(),
-    );
-    if (error) throw error;
-    if (data) return applyVoucher(data as Voucher, subtotal);
-  } catch {
-    /* demo */
-  }
-  const mock = MOCK_VOUCHERS.find((v) => v.code === normalized && v.is_active);
-  if (!mock) return { ok: false, message: "Invalid voucher code" };
-  return applyVoucher(mock, subtotal);
+  return validatePublicVoucher({ code, subtotal });
 }
+
+export const validatePublicVoucher = createServerFn({ method: "POST" })
+  .validator((d: { code: string; subtotal: number }) => ({
+    code: String(d?.code ?? "")
+      .toUpperCase()
+      .trim()
+      .slice(0, 80),
+    subtotal: Number(d?.subtotal),
+  }))
+  .handler(async ({ data }) => {
+    if (!Number.isFinite(data.subtotal) || data.subtotal < 0) {
+      return { ok: false as const, message: "Invalid order amount" };
+    }
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: voucher, error } = await supabaseAdmin
+      .from("vouchers")
+      .select("*")
+      .eq("code", data.code)
+      .eq("is_active", true)
+      .maybeSingle();
+    if (error) {
+      throw new Error("Could not check the voucher. Please try again.");
+    }
+    if (!voucher) {
+      return { ok: false as const, message: "Invalid voucher code" };
+    }
+    return applyVoucher(voucher as Voucher, data.subtotal);
+  });
 
 export function calcVoucherDiscount(v: Voucher, subtotal: number) {
   let discount = Number(v.discount_flat_pkr);

@@ -75,3 +75,16 @@ Entry template:
 - `release_order_stock()` uses `auth.role()`; verify on Supabase that service-role calls report `service_role`.
 - No rate limiting yet (SEC-07); vouchers list still public (SA-18, SEC-05).
 - Concurrency verified by design only (single-connection PGlite) — SEC-08.
+
+---
+
+## SEC-05 — Permission matrix and voucher privacy
+- Changed files: `src/api/vouchers.ts`, `src/routes/products.$slug.tsx`,
+  `supabase/migrations/20261202180000_sec05_permission_matrix.sql`,
+  `tests/sec05-permissions.sql.test.ts`, `docs/*`.
+- What to review:
+  1. Public voucher enumeration is removed; checkout validation is a server function.
+  2. Migration removes public voucher table privileges and replaces public/staff policies.
+  3. Vendor RLS limits product, order, and order-item access to the vendor's own shop.
+- Tests: `npm test` 44/44; focused SEC-05 migration test passes twice; changed TypeScript lint passes.
+- Known gaps: migration and deployment await owner approval; SEC-07 and SEC-08 remain open.

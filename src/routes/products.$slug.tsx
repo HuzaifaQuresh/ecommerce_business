@@ -1,6 +1,4 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import { fetchActiveVouchers } from "@/api/vouchers";
 import { fetchProductBySlug } from "@/api/products";
 import { catalogProductKey } from "@/lib/catalog-version";
 import { useProduct } from "@/hooks/useProduct";
@@ -133,12 +131,6 @@ function ProductDetailPage() {
   const slug = params?.slug || "";
   const { product, reviews, related } = useProduct(slug, loaderData);
 
-  const { data: vouchers } = useQuery({
-    queryKey: ["vouchers-public"],
-    queryFn: fetchActiveVouchers,
-    staleTime: 120_000,
-  });
-
   const productData = product.data ?? loaderData;
 
   if (!productData && (product.isLoading || product.isPending)) {
@@ -166,7 +158,6 @@ function ProductDetailPage() {
   const data = productData;
   const gallery = buildProductGalleryImages(data.image_url, data.gallery_urls);
 
-  const promoVoucher = vouchers?.[0] ?? null;
   const editorial = normalizeProductEditorial(data.editorial);
   const showQuote = editorial.content.showQuoteForm || !(Number(data.price_pkr) > 0);
 
@@ -191,7 +182,6 @@ function ProductDetailPage() {
         <div className="min-w-0">
           <ProductPurchasePanel
             product={data}
-            activeVoucher={promoVoucher}
             kicker={editorial.card.kicker}
             badge={editorial.card.badge}
             quoteButtonText={showQuote ? editorial.card.quoteButtonText : undefined}

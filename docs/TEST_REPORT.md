@@ -2,6 +2,15 @@
 
 Newest first. Record command, result and commit for every task.
 
+## SEC-05 — 2026-12-02
+
+| Check | Command | Result |
+| --- | --- | --- |
+| SEC-05 SQL migration | `npx tsx --test tests/sec05-permissions.sql.test.ts` | PASS — migration ran twice and created voucher/vendor/order policies |
+| Full unit + SQL suite | `npm test` | 44 / 44 PASS |
+| Changed TypeScript lint | `npx eslint src/api/vouchers.ts tests/sec05-permissions.sql.test.ts` | PASS |
+| Type-check | `npx tsc --noEmit -p .` | Repository baseline remains; no separate pass result captured for touched files |
+
 ## Phase 1 — 2026-12-02 · commits `76d7a6c`, `f6bc076`, `82484ca`
 
 | Check | Command | Result |

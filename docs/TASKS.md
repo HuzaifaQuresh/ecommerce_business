@@ -19,7 +19,7 @@ Lifecycle and rules: `AGENTS.md`. Findings: `docs/SECURITY_AUDIT.md`.
 | SEC-01 | Staff guard on private server functions | SA-03, SA-11..13 | `f6bc076` | Ready for review |
 | SEC-06 | Private PCB files, signed URLs, upload validation, zip limits | SA-09, SA-15..17 | `f6bc076` (M2) | Ready for review → **Awaiting owner: run M2 + file move** |
 | PCB-VAL | BOM/CPL validation fixes (duplicates, DNP, coords, rotation, side, units) | — | `82484ca` | Ready for review |
-| SEC-05 | Permission matrix review incl. vendor scope; hide voucher list | SA-14, SA-18 | — | Planned |
+| SEC-05 | Permission matrix review incl. vendor scope; hide voucher list | SA-14, SA-18 | — | Ready for review |
 | SEC-07 | Rate limiting / Turnstile on public endpoints | SA-10 | — | Planned |
 | SEC-08 | Two-session concurrency test of last-unit checkout on staging DB | — | — | Planned |
 

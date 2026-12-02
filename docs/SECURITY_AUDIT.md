@@ -29,11 +29,11 @@ Status: Open → Fixed in code (migration pending) → Fixed (pending review) �
 | SA-11 | Medium | Permissions | PCB pricing save used the email-send permission | Fixed (pending review) | `f6bc076` |
 | SA-12 | Low | Info | LCSC status, traffic stats, mail health readable without auth | Fixed (pending review) | `f6bc076` |
 | SA-13 | Low | Legacy | File-backed product store save/delete without auth | Fixed (pending review) | `f6bc076` |
-| SA-14 | Low | Auth | Client-only route guards; every server fn must self-check | Partly fixed — review all fns in SEC-05 | SEC-05 |
+| SA-14 | Low | Auth | Client-only route guards; every server fn must self-check | Fixed in code — review complete in SEC-05 | SEC-05 |
 | SA-15 | **High** | Storage | Any signed-in customer could upload/overwrite/delete product images | Fixed in code — migration pending | M2 |
 | SA-16 | Medium | Phishing | Public quote form accepted any URL as an "attachment" (shown as Download button + in staff email) | Fixed (pending review) | `f6bc076` |
 | SA-17 | Medium | DoS | Gerber ZIP extraction unbounded (zip bomb, recursive nesting) | Fixed (pending review) | `f6bc076` |
-| SA-18 | Low | Info | Active voucher codes readable by anyone (`vouchers` SELECT policy) | **Open** | SEC-05 |
+| SA-18 | Low | Info | Active voucher codes readable by anyone (`vouchers` SELECT policy) | Fixed in code — migration pending | SEC-05 |
 
 M1 = `supabase/migrations/20261202010000_secure_checkout_payments_inventory.sql`
 M2 = `supabase/migrations/20261202020000_private_pcb_files.sql`

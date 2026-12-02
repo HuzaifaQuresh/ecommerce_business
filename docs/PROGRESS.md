@@ -2,6 +2,15 @@
 
 Newest first. Each entry: date · task · author · summary · commits · open issues.
 
+## 2026-12-02 · SEC-05 · Claude
+- Added migration `20261202180000_sec05_permission_matrix.sql` to remove public voucher SELECT access,
+  retain staff voucher management, and add vendor-scoped products, orders, and order-item RLS.
+- Removed public voucher listing from the product route and moved checkout voucher lookup behind a
+  server function backed by the service role.
+- Focused migration test passes twice; full suite is 44/44.
+- Not deployed or migrated; owner release approval is still required.
+- Open: SEC-07 and SEC-08.
+
 ## 2026-12-02 · Phase 1 tasks 1–5 · Claude
 Commits on `feature/smartzone-improvements`: `76d7a6c`, `f6bc076`, `82484ca`, plus this docs commit.
 Nothing deployed; no production migration run.
