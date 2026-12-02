@@ -2,6 +2,20 @@
 
 Newest first. Record command, result and commit for every task.
 
+## Production release — 2026-12-02
+
+| Check | Command / action | Result |
+| --- | --- | --- |
+| Production deploy | `npm run deploy` | PASS — Cloudflare deployment created |
+| Homepage | `curl -I https://smartzone.pk/` | PASS — HTTP 200 |
+| Admin route | `curl -I https://smartzone.pk/admin` | PASS — HTTP 200 |
+| M1 checkout migration | Supabase SQL Editor | PASS — no rows returned |
+| M2 PCB storage migration | Supabase SQL Editor | PASS — no rows returned |
+| M3 permission migration | Supabase SQL Editor | PASS — no rows returned |
+| Private bucket | Supabase verification query | PASS — `pcb-files`, public `false`, 52428800 bytes |
+| SEC-05 policies | Supabase verification query | PASS — 5 voucher/vendor/product/order policies found |
+| GitHub push | `git push origin feature/smartzone-improvements` | PASS — development branch synchronized |
+
 ## Dashboard UX — 2026-12-02
 
 | Check | Command | Result |

@@ -2,6 +2,16 @@
 
 Newest first. Each entry: date · task · author · summary · commits · open issues.
 
+## 2026-12-02 · Production release preparation · Claude
+- GitHub push completed after browser/account credential authorization.
+- Deployed the verified build to Cloudflare Workers for `smartzone.pk`; homepage and `/admin` return HTTP 200.
+- Supabase owner session ran M1, M2, and M3 in the SQL Editor.
+- M1 applied secure checkout, atomic order creation, stock reservation, and public RPC lockdown.
+- M2 created private `pcb-files` storage with a 50 MB limit and restricted product-image writes.
+- M3 applied staff voucher management and vendor-scoped order/product RLS.
+- Verification confirmed `pcb-files.public = false` and all SEC-05 policies exist.
+- GitHub push remains blocked by missing Git credential authentication.
+
 ## 2026-12-02 · Dashboard UX polish · Claude
 - Added shared loading placeholders for dashboard KPI cards and data tables.
 - Added clear no-voucher state and loading state to Admin → Vouchers.
