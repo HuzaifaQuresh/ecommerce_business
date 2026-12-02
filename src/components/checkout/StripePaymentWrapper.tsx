@@ -3,7 +3,6 @@ import { PaymentElement, useStripe, useElements } from "@stripe/react-stripe-js"
 import { createPaymentIntent } from "@/api/stripe";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { updateOrderStatus } from "@/api/orders";
 import { StripeProvider } from "./StripeProvider";
 
 function CheckoutForm({
@@ -33,7 +32,8 @@ function CheckoutForm({
       toast.error(error.message ?? "Payment failed");
       setIsProcessing(false);
     } else {
-      toast.success("Payment successful!");
+      // The order is marked paid by the signed Stripe webhook, not by the browser.
+      toast.success("Payment received — we'll confirm your order by email.");
       onSuccess();
     }
   };
@@ -50,27 +50,27 @@ function CheckoutForm({
 
 export function StripePaymentWrapper({
   orderId,
-  amountPkr,
   onSuccess,
   amountLabel,
 }: {
   orderId: string;
-  amountPkr: number;
+  /** Display only; the charged amount always comes from the server-priced order. */
+  amountPkr?: number;
   onSuccess: () => void;
   amountLabel: string;
 }) {
   const [clientSecret, setClientSecret] = useState<string | null>(null);
 
   useEffect(() => {
-    createPaymentIntent({ data: { amount_pkr: amountPkr } })
+    createPaymentIntent({ data: { order_id: orderId } })
       .then((res) => {
         setClientSecret(res.clientSecret);
       })
       .catch((err) => {
         console.error(err);
-        toast.error("Failed to initialize payment");
+        toast.error(err instanceof Error ? err.message : "Failed to initialize payment");
       });
-  }, [amountPkr]);
+  }, [orderId]);
 
   if (!clientSecret) {
     return (
@@ -85,11 +85,7 @@ export function StripePaymentWrapper({
       <CheckoutForm
         clientSecret={clientSecret}
         amountLabel={amountLabel}
-        onSuccess={async () => {
-          // Optimistically update order status
-          await updateOrderStatus(orderId, "processing").catch(() => {});
-          onSuccess();
-        }}
+        onSuccess={onSuccess}
       />
     </StripeProvider>
   );

@@ -99,6 +99,7 @@ export type Database = {
           price_pkr: number;
           product_id: string | null;
           quantity: number;
+          reserved_qty: number;
           title: string;
           fulfillment_status: string;
           expected_delivery_at: string | null;
@@ -125,6 +126,7 @@ export type Database = {
           price_pkr?: number;
           product_id?: string | null;
           quantity?: number;
+          reserved_qty?: number;
           title?: string;
           fulfillment_status?: string;
           expected_delivery_at?: string | null;
@@ -176,6 +178,11 @@ export type Database = {
           user_id: string | null;
           voucher_code: string | null;
           stock_adjusted: boolean;
+          payment_status: string;
+          stripe_payment_intent_id: string | null;
+          paid_at: string | null;
+          currency: string;
+          idempotency_key: string | null;
         };
         Insert: {
           address: string;
@@ -203,6 +210,11 @@ export type Database = {
           user_id?: string | null;
           voucher_code?: string | null;
           stock_adjusted?: boolean;
+          payment_status?: string;
+          stripe_payment_intent_id?: string | null;
+          paid_at?: string | null;
+          currency?: string;
+          idempotency_key?: string | null;
         };
         Update: {
           address?: string;
@@ -230,6 +242,11 @@ export type Database = {
           user_id?: string | null;
           voucher_code?: string | null;
           stock_adjusted?: boolean;
+          payment_status?: string;
+          stripe_payment_intent_id?: string | null;
+          paid_at?: string | null;
+          currency?: string;
+          idempotency_key?: string | null;
         };
         Relationships: [];
       };

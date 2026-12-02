@@ -25,15 +25,6 @@ function asOrderWithItems(row: OrderRow & { items?: unknown; order_items?: unkno
   };
 }
 
-function toErrorMessage(err: unknown, fallback: string) {
-  if (err && typeof err === "object" && "message" in err) {
-    const message = String((err as { message?: string }).message || "").trim();
-    if (message) return message;
-  }
-  if (err instanceof Error && err.message) return err.message;
-  return fallback;
-}
-
 // Helper functions for Local Storage persistence fallback
 function getLocalOrders(): OrderWithItems[] {
   if (typeof window === "undefined") return [];
@@ -219,14 +210,9 @@ export async function fetchOrdersWithItems(opts?: {
   }
 }
 
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-function isUUID(val: any): boolean {
-  if (typeof val !== "string") return false;
-  return UUID_REGEX.test(val);
-}
-
-export async function placeOrder(input: {
+export type PlaceOrderInput = {
+  /** Stable per checkout attempt — the same key never creates two orders. */
+  idempotency_key: string;
   customer_name: string;
   email: string;
   phone: string;
@@ -235,192 +221,107 @@ export async function placeOrder(input: {
   province?: string;
   postal_code?: string;
   landmark?: string;
-  total_pkr: number;
-  subtotal_pkr?: number;
-  shipping_pkr?: number;
-  tax_pkr?: number;
-  payment_fee_pkr?: number;
-  delivery_method?: string;
-  discount_pkr?: number;
   voucher_code?: string | null;
+  delivery_method: string;
   payment_method: string;
-  user_id?: string | null;
+  /** Display-only figures used by the offline demo store; the live store recomputes everything. */
+  display_totals?: {
+    subtotal: number;
+    discount: number;
+    shipping: number;
+    tax: number;
+    payment_fee: number;
+    total: number;
+  };
   items: {
     product_id: string;
+    product_slug: string;
     title: string;
     price_pkr: number;
     quantity: number;
     image_url?: string | null;
-    product_slug?: string;
   }[];
-}) {
-  const { items, delivery_method, ...order } = input;
+};
+
+/**
+ * Place an order.
+ * Live store: the server re-prices the cart and writes order + items + stock + voucher in one
+ * transaction (src/api/checkout.ts → public.create_order_secure). Prices sent from the browser
+ * are ignored.
+ */
+export async function placeOrder(input: PlaceOrderInput): Promise<OrderRow> {
+  if (isSupabaseConfigured()) {
+    const { placeOrderSecure } = await import("@/api/checkout");
+    const { order } = await placeOrderSecure({
+      data: {
+        idempotency_key: input.idempotency_key,
+        customer: {
+          customer_name: input.customer_name,
+          email: input.email,
+          phone: input.phone,
+          address: input.address,
+          city: input.city,
+          province: input.province,
+          postal_code: input.postal_code,
+          landmark: input.landmark,
+        },
+        items: input.items.map((i) => ({ slug: i.product_slug, quantity: i.quantity })),
+        voucher_code: input.voucher_code ?? null,
+        delivery_method: input.delivery_method,
+        payment_method: input.payment_method,
+      },
+    });
+    return order;
+  }
+  return placeLocalDemoOrder(input);
+}
+
+/** Offline demo store only (no Supabase configured): order kept in this browser. */
+async function placeLocalDemoOrder(input: PlaceOrderInput): Promise<OrderRow> {
   const orderedAt = new Date();
-  const expected = estimateDeliveryDate(delivery_method ?? "standard", orderedAt);
-
-  const {
-    data: { user: sessionUser },
-  } = await supabase.auth.getUser();
-  if (!sessionUser) {
-    throw new Error("Sign in is required to complete your order.");
-  }
-  const sanitizedUserId = isUUID(sessionUser.id) ? sessionUser.id : null;
-  if (!sanitizedUserId) {
-    throw new Error("Sign in is required to complete your order.");
-  }
-
+  const expected = estimateDeliveryDate(input.delivery_method ?? "standard", orderedAt);
+  const t = input.display_totals ?? {
+    subtotal: input.items.reduce((s, i) => s + i.price_pkr * i.quantity, 0),
+    discount: 0,
+    shipping: 0,
+    tax: 0,
+    payment_fee: 0,
+    total: input.items.reduce((s, i) => s + i.price_pkr * i.quantity, 0),
+  };
   const stockLines = stockEnforcedLines(
-    items.map((i) => ({
-      product_slug: i.product_slug,
-      quantity: i.quantity,
-    })),
+    input.items.map((i) => ({ product_slug: i.product_slug, quantity: i.quantity })),
   );
+  if (stockLines.length) await decrementInventory(stockLines);
 
-  let stockReserved = false;
-  try {
-    if (stockLines.length) {
-      await decrementInventory(stockLines);
-      stockReserved = true;
-    }
-
-    const { data: created, error } = await supabase
-      .from("orders")
-      .insert({
-        customer_name: order.customer_name,
-        email: order.email,
-        phone: order.phone,
-        address: order.address,
-        city: order.city,
-        province: order.province ?? null,
-        postal_code: order.postal_code ?? null,
-        landmark: order.landmark ?? null,
-        total_pkr: order.total_pkr,
-        subtotal_pkr: order.subtotal_pkr ?? order.total_pkr,
-        shipping_pkr: order.shipping_pkr ?? 0,
-        tax_pkr: order.tax_pkr ?? 0,
-        payment_fee_pkr: order.payment_fee_pkr ?? 0,
-        delivery_method: delivery_method ?? "standard",
-        discount_pkr: order.discount_pkr ?? 0,
-        voucher_code: order.voucher_code ?? null,
-        payment_method: order.payment_method,
-        user_id: sanitizedUserId,
-        expected_delivery_at: expected.toISOString(),
-        status: "pending",
-        stock_adjusted: stockReserved,
-      })
-      .select()
-      .single();
-    if (error) throw error;
-
-    const { error: e2 } = await supabase.from("order_items").insert(
-      items.map((i) => ({
-        product_id: i.product_id || null,
-        title: i.title,
-        price_pkr: i.price_pkr,
-        quantity: i.quantity,
-        order_id: created.id,
-        fulfillment_status: "pending",
-        expected_delivery_at: expected.toISOString(),
-        image_url: i.image_url ?? null,
-        product_slug: i.product_slug ?? null,
-      })),
-    );
-    if (e2) throw e2;
-
-    if (input.voucher_code) {
-      await supabase
-        .rpc("increment_voucher_use", { voucher_code: input.voucher_code })
-        .catch(() => {
-          supabase
-            .from("vouchers")
-            .select("id, used_count")
-            .eq("code", input.voucher_code!)
-            .maybeSingle()
-            .then(({ data: v }) => {
-              if (v)
-                supabase
-                  .from("vouchers")
-                  .update({ used_count: (v.used_count ?? 0) + 1 })
-                  .eq("id", v.id);
-            });
-        });
-    }
-
-    const fullOrder: OrderWithItems = {
-      ...(created as OrderRow),
-      stock_adjusted: stockReserved,
-      items: items.map((i, index) => ({
-        id: `item-${created.id}-${index}`,
-        order_id: created.id,
-        product_id: i.product_id || null,
-        title: i.title,
-        price_pkr: i.price_pkr,
-        quantity: i.quantity,
-        fulfillment_status: "pending" as ItemFulfillmentStatus,
-        expected_delivery_at: expected.toISOString(),
-        image_url: i.image_url ?? null,
-        product_slug: i.product_slug ?? null,
-      })),
-    };
-    saveLocalOrder(fullOrder);
-
-    return created as OrderRow;
-  } catch (err) {
-    if (stockReserved && stockLines.length) {
-      try {
-        await restoreInventory(stockLines);
-      } catch (restoreErr) {
-        console.error("Failed to restore stock after order error:", restoreErr);
-      }
-      stockReserved = false;
-    }
-
-    // Stock / validation errors should surface even when Supabase is configured
-    const message = toErrorMessage(err, "Could not place your order. Please try again.");
-    if (/out of stock|insufficient stock|only \d+ left/i.test(message)) {
-      throw new Error(message);
-    }
-
-    if (isSupabaseConfigured()) {
-      console.error("placeOrder failed:", err);
-      throw new Error(message);
-    }
-    console.warn("Supabase placeOrder failed, falling back to local storage:", err);
-
-    if (stockLines.length) {
-      await decrementInventory(stockLines);
-      stockReserved = true;
-    }
-
-    const createdId = "ord-" + Math.random().toString(36).substring(2, 11).toUpperCase();
-
-    const createdOrder: OrderRow = {
-      id: createdId,
-      customer_name: order.customer_name,
-      email: order.email,
-      phone: order.phone,
-      address: order.address,
-      city: order.city,
-      province: order.province ?? null,
-      postal_code: order.postal_code ?? null,
-      landmark: order.landmark ?? null,
-      total_pkr: order.total_pkr,
-      subtotal_pkr: order.subtotal_pkr ?? order.total_pkr,
-      shipping_pkr: order.shipping_pkr ?? 0,
-      tax_pkr: order.tax_pkr ?? 0,
-      payment_fee_pkr: order.payment_fee_pkr ?? 0,
-      delivery_method: delivery_method ?? "standard",
-      discount_pkr: order.discount_pkr ?? 0,
-      voucher_code: order.voucher_code ?? null,
-      payment_method: order.payment_method,
-      user_id: sanitizedUserId,
-      expected_delivery_at: expected.toISOString(),
-      status: "pending",
-      created_at: orderedAt.toISOString(),
-      stock_adjusted: stockReserved,
-    };
-
-    const createdItems = items.map((i, index) => ({
+  const createdId = "ord-" + Math.random().toString(36).substring(2, 11).toUpperCase();
+  const createdOrder: OrderRow = {
+    id: createdId,
+    customer_name: input.customer_name,
+    email: input.email,
+    phone: input.phone,
+    address: input.address,
+    city: input.city,
+    province: input.province ?? null,
+    postal_code: input.postal_code ?? null,
+    landmark: input.landmark ?? null,
+    total_pkr: t.total,
+    subtotal_pkr: t.subtotal,
+    shipping_pkr: t.shipping,
+    tax_pkr: t.tax,
+    payment_fee_pkr: t.payment_fee,
+    delivery_method: input.delivery_method ?? "standard",
+    discount_pkr: t.discount,
+    voucher_code: input.voucher_code ?? null,
+    payment_method: input.payment_method,
+    user_id: null,
+    expected_delivery_at: expected.toISOString(),
+    status: "pending",
+    created_at: orderedAt.toISOString(),
+    stock_adjusted: stockLines.length > 0,
+  };
+  saveLocalOrder({
+    ...createdOrder,
+    items: input.items.map((i, index) => ({
       id: `item-${createdId}-${index}`,
       order_id: createdId,
       product_id: i.product_id || null,
@@ -431,17 +332,15 @@ export async function placeOrder(input: {
       expected_delivery_at: expected.toISOString(),
       image_url: i.image_url ?? null,
       product_slug: i.product_slug ?? null,
-    }));
+    })),
+  });
+  return createdOrder;
+}
 
-    const orderWithItems: OrderWithItems = {
-      ...createdOrder,
-      items: createdItems,
-    };
-
-    saveLocalOrder(orderWithItems);
-
-    return createdOrder;
-  }
+/** Give reserved stock back for a live order (staff only; safe to call twice). */
+async function releaseOrderStock(orderId: string): Promise<void> {
+  const { error } = await supabase.rpc("release_order_stock" as never, { p_order_id: orderId } as never);
+  if (error) throw new Error(`Could not return stock for this order: ${error.message}`);
 }
 
 export async function updateOrderStatus(id: string, status: OrderStatus) {
@@ -491,23 +390,11 @@ export async function updateOrderStatus(id: string, status: OrderStatus) {
   if (status === "cancelled") {
     const { data: orderRow } = await supabase
       .from("orders")
-      .select("id, status, stock_adjusted")
+      .select("id, status")
       .eq("id", id)
       .maybeSingle();
-    if (orderRow && orderRow.status !== "cancelled" && orderRow.stock_adjusted !== false) {
-      const { data: itemRows } = await supabase
-        .from("order_items")
-        .select("product_slug, quantity")
-        .eq("order_id", id);
-      const lines = stockEnforcedLines(
-        (itemRows ?? []).map((i) => ({
-          product_slug: i.product_slug,
-          quantity: i.quantity,
-        })),
-      );
-      if (lines.length) await restoreInventory(lines);
-      await supabase.from("orders").update({ status, stock_adjusted: false }).eq("id", id);
-      return;
+    if (orderRow && orderRow.status !== "cancelled") {
+      await releaseOrderStock(id);
     }
   }
 
@@ -638,18 +525,8 @@ export async function deleteOrder(id: string): Promise<void> {
   if (fetchErr) throw fetchErr;
   if (!orderRow) throw new Error("Order not found");
 
-  if (orderRow.status !== "cancelled" && orderRow.stock_adjusted !== false) {
-    const { data: itemRows } = await supabase
-      .from("order_items")
-      .select("product_slug, quantity")
-      .eq("order_id", cleanId);
-    const lines = stockEnforcedLines(
-      (itemRows ?? []).map((i) => ({
-        product_slug: i.product_slug,
-        quantity: i.quantity,
-      })),
-    );
-    if (lines.length) await restoreInventory(lines);
+  if (orderRow.status !== "cancelled") {
+    await releaseOrderStock(cleanId);
   }
 
   // Cascade deletes order_items via FK

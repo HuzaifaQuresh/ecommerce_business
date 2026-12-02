@@ -18,6 +18,7 @@ import { handleInboxSubmit } from "./lib/inbox-submit-api";
 import { handleGerberAnalyze } from "./lib/gerber-analyze-api";
 import { handleLcscMatch } from "./lib/lcsc-analyze-api";
 import { handlePcbUpload } from "./lib/pcb-upload-api";
+import { handleStripeWebhook } from "./lib/stripe-webhook-api";
 
 type ServerEntry = { fetch: RequestHandler<Register> };
 
@@ -95,6 +96,7 @@ export default createServerEntry({
       if (pathname === "/api/pcb-upload") return handlePcbUpload(request);
       if (pathname === "/api/gerber-analyze") return handleGerberAnalyze(request);
       if (pathname === "/api/lcsc-match") return handleLcscMatch(request);
+      if (pathname === "/api/stripe-webhook") return handleStripeWebhook(request);
       if (pathname === "/sitemap.xml" || pathname === "/sitemap.xml/") {
         return applyHttpCachePolicy(request, await serveSitemap());
       }

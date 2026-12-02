@@ -68,34 +68,18 @@ export async function fetchInventoryMap(slugs?: string[]): Promise<Map<string, n
   return map;
 }
 
-/** Seed missing inventory rows from catalog so first-come decrement has a baseline. */
+/**
+ * Seed missing inventory rows from catalog so first-come decrement has a baseline.
+ *
+ * Disabled for live databases: anonymous seeding let any visitor create stock rows
+ * (SA-04). Rows are now created inside public.create_order_secure() on the first order,
+ * using the catalogue stock; until then the catalogue stock is shown. Admin "set stock"
+ * (upsertInventoryStock) creates rows as staff.
+ */
 export async function ensureInventoryForProducts(
-  products: { slug: string; stock: number; availability?: string }[],
+  _products: { slug: string; stock: number; availability?: string }[],
 ): Promise<void> {
-  if (!isSupabaseConfigured()) return;
-  const candidates = products.filter(
-    (p) => p.slug && (p.availability ?? "in_stock") === "in_stock",
-  );
-  if (!candidates.length) return;
-
-  const existing = await fetchInventoryMap(candidates.map((p) => p.slug));
-  const missing = candidates.filter((p) => !existing.has(p.slug));
-  if (!missing.length) return;
-
-  // Cap burst size to avoid flooding RPC on cold start
-  const batch = missing.slice(0, 80);
-  await Promise.all(
-    batch.map((p) =>
-      supabase
-        .rpc("ensure_inventory_row", {
-          p_slug: p.slug,
-          p_stock: Math.max(0, Number(p.stock) || 0),
-        })
-        .then(({ error }) => {
-          if (error) console.warn("ensure_inventory_row", p.slug, error.message);
-        }),
-    ),
-  );
+  // Intentionally a no-op (see comment above).
 }
 
 export function applyInventoryToProduct<

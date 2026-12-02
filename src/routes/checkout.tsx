@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useState, useCallback } from "react";
+import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { useCart } from "@/contexts/CartContext";
@@ -43,6 +43,12 @@ import { optimizeProductImageUrl } from "@/lib/product-image";
 import { StripePaymentWrapper } from "@/components/checkout/StripePaymentWrapper";
 
 import { buildPageHead } from "@/lib/seo";
+
+function newCheckoutKey(): string {
+  const c = typeof globalThis !== "undefined" ? globalThis.crypto : undefined;
+  if (c?.randomUUID) return c.randomUUID();
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+}
 
 export const Route = createFileRoute("/checkout")({
   head: () =>
@@ -118,6 +124,8 @@ function Checkout() {
         }));
       });
   }, [user]);
+  /** One key per checkout attempt: a double-click or retry never creates a second order. */
+  const checkoutKey = useRef(newCheckoutKey());
   const [voucherCode, setVoucherCode] = useState("");
   const [discount, setDiscount] = useState(0);
   const [appliedCode, setAppliedCode] = useState<string | null>(null);
@@ -375,18 +383,21 @@ function Checkout() {
         adjusted.push({ ...item, maxStock: available });
       }
 
+      // Prices/totals below are for display only — the server re-prices the order.
       const order = await placeOrder({
         ...parsed.data,
-        subtotal_pkr: totals.subtotal,
-        shipping_pkr: totals.shipping,
-        tax_pkr: totals.tax,
-        payment_fee_pkr: totals.payment_fee,
+        idempotency_key: checkoutKey.current,
+        display_totals: {
+          subtotal: totals.subtotal,
+          discount,
+          shipping: totals.shipping,
+          tax: totals.tax,
+          payment_fee: totals.payment_fee,
+          total: totals.total,
+        },
         delivery_method: deliveryMethod,
-        total_pkr: totals.total,
-        discount_pkr: discount,
         voucher_code: appliedCode,
         payment_method: paymentMethod,
-        user_id: authUser.id,
         province: parsed.data.province,
         postal_code: parsed.data.postal_code || undefined,
         landmark: parsed.data.landmark || undefined,
@@ -406,6 +417,7 @@ function Checkout() {
         image_url: i.image_url,
       }));
       clear();
+      checkoutKey.current = newCheckoutKey();
       qc.invalidateQueries({ queryKey: ["admin-orders"] });
       qc.invalidateQueries({ queryKey: ["orders"] });
       qc.invalidateQueries({ queryKey: ["products"] });
@@ -414,7 +426,7 @@ function Checkout() {
         setPendingOrder({
           id: order.id,
           payment: paymentMethod,
-          total: totals.total,
+          total: Number(order.total_pkr),
           expectedAt: order.expected_delivery_at ?? expectedDeliveryAt,
           deliveryLabel,
           snapshot: parsed.data,
@@ -425,7 +437,7 @@ function Checkout() {
         setDone({
           id: order.id,
           payment: paymentMethod,
-          total: totals.total,
+          total: Number(order.total_pkr),
           expectedAt: order.expected_delivery_at ?? expectedDeliveryAt,
           deliveryLabel,
           snapshot: parsed.data,

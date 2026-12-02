@@ -4,7 +4,6 @@ import { Elements, PaymentElement, useStripe, useElements } from "@stripe/react-
 import { createPaymentIntent } from "@/api/stripe";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { updateOrderStatus } from "@/api/orders";
 
 const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PUBLIC_KEY || "pk_test_placeholder");
 
@@ -52,19 +51,19 @@ function InnerStripeCheckoutForm({
 
 export function StripeCheckoutForm({
   orderId,
-  amountPkr,
   onSuccess,
   amountLabel,
 }: {
   orderId: string;
-  amountPkr: number;
+  /** Display only; the charged amount always comes from the server-priced order. */
+  amountPkr?: number;
   onSuccess: () => void;
   amountLabel: string;
 }) {
   const [clientSecret, setClientSecret] = useState<string | null>(null);
 
   useEffect(() => {
-    createPaymentIntent({ data: { amount_pkr: amountPkr } })
+    createPaymentIntent({ data: { order_id: orderId } })
       .then((res) => {
         setClientSecret(res.clientSecret);
       })
@@ -72,7 +71,7 @@ export function StripeCheckoutForm({
         console.error(err);
         toast.error("Failed to initialize payment gateway");
       });
-  }, [amountPkr]);
+  }, [orderId]);
 
   if (!clientSecret) {
     return (
@@ -87,10 +86,7 @@ export function StripeCheckoutForm({
       <InnerStripeCheckoutForm
         clientSecret={clientSecret}
         amountLabel={amountLabel}
-        onSuccess={async () => {
-          await updateOrderStatus(orderId, "processing").catch(() => {});
-          onSuccess();
-        }}
+        onSuccess={onSuccess}
       />
     </Elements>
   );
