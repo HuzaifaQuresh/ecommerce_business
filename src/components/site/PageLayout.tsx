@@ -197,6 +197,22 @@ export function ResponsiveScroll({
   );
 }
 
+export function DashboardLoadingState({
+  className,
+  rows = 5,
+}: {
+  className?: string;
+  rows?: number;
+}) {
+  return (
+    <div className={cn("rounded-xl border bg-card p-4 space-y-3", className)} aria-label="Loading">
+      {Array.from({ length: rows }).map((_, index) => (
+        <div key={index} className="h-12 animate-pulse rounded-lg bg-muted" aria-hidden="true" />
+      ))}
+    </div>
+  );
+}
+
 export function DashboardPageHeader({
   title,
   description,

@@ -88,3 +88,15 @@ Entry template:
   3. Vendor RLS limits product, order, and order-item access to the vendor's own shop.
 - Tests: `npm test` 44/44; focused SEC-05 migration test passes twice; changed TypeScript lint passes.
 - Known gaps: migration and deployment await owner approval; SEC-07 and SEC-08 remain open.
+
+---
+
+## Dashboard UX polish
+- Changed files: `src/components/dashboard/StatCard.tsx`, `src/components/site/PageLayout.tsx`,
+  `src/routes/admin.index.tsx`, `src/routes/admin.orders.index.tsx`,
+  `src/routes/admin.vouchers.tsx`, `src/routes/vendor.index.tsx`, `docs/*`.
+- What to review:
+  1. KPI cards show explicit loading placeholders instead of zero values.
+  2. Voucher and order views provide loading and empty states.
+  3. Existing mobile card and desktop table patterns remain intact.
+- Tests: changed dashboard lint passes; `npm run build` passes; `npm test` 44/44.

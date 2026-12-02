@@ -6,7 +6,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { fmtPKR } from "@/lib/format";
 import { formatDeliveryDate, type OrderStatus } from "@/lib/order-fulfillment";
 import { paymentMethodLabel, recalculateOrderTotal } from "@/lib/order-payment";
-import { DashboardPageHeader, ResponsiveScroll } from "@/components/site/PageLayout";
+import {
+  DashboardLoadingState,
+  DashboardPageHeader,
+  ResponsiveScroll,
+} from "@/components/site/PageLayout";
 import { OrderStatusSelect } from "@/components/orders/OrderStatusSelect";
 import { Eye, Search, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -76,7 +80,7 @@ function Orders() {
     };
   }, [queryClient]);
 
-  const { data } = useQuery({
+  const { data, isLoading } = useQuery({
     queryKey: ["admin-orders"],
     queryFn: () => fetchOrders(),
     staleTime: 0,
@@ -165,192 +169,206 @@ function Orders() {
         </Select>
       </div>
 
-      <div className="block md:hidden space-y-4">
-        {filtered.map((o) => {
-          const calc = recalculateOrderTotal(o);
-          return (
-            <div key={o.id} className="bg-card border rounded-xl p-4 shadow-xs space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-xs font-semibold text-muted-foreground">
-                  #{o.id.slice(0, 8).toUpperCase()}
-                </span>
-                <OrderStatusSelect
-                  value={o.status}
-                  disabled={savingId === o.id}
-                  onChange={(status) => changeStatus(o.id, status)}
-                />
-              </div>
-              <div>
-                <div className="font-medium text-foreground">{o.customer_name}</div>
-                <div className="text-xs text-muted-foreground">{o.phone}</div>
-                <div className="text-[11px] text-muted-foreground mt-1">
-                  Pay: {paymentMethodLabel(o.payment_method)}
-                  {Number(o.payment_fee_pkr) > 0
-                    ? ` · fee ${fmtPKR(Number(o.payment_fee_pkr))}`
-                    : ""}
-                </div>
-              </div>
-              <div className="text-xs text-muted-foreground border-t pt-2 space-y-1">
-                <div>
-                  <span className="font-medium text-foreground">Ship to:</span> {o.address}, {o.city}
-                </div>
-                <div>
-                  <span className="font-medium text-foreground">Est. Delivery:</span>{" "}
-                  {formatDeliveryDate((o as any).expected_delivery_at, (o as any).delivery_method)}
-                </div>
-              </div>
-              <div className="flex items-center justify-between pt-2 border-t gap-2">
-                <div>
-                  <span className="text-xs text-muted-foreground">Total:</span>{" "}
-                  <span className="font-semibold text-foreground">{fmtPKR(calc.stored)}</span>
-                  {!calc.matches ? (
-                    <span className="block text-[10px] text-amber-700">
-                      Calc {fmtPKR(calc.expected)}
+      {isLoading ? (
+        <DashboardLoadingState rows={4} />
+      ) : (
+        <>
+          <div className="block md:hidden space-y-4">
+            {filtered.map((o) => {
+              const calc = recalculateOrderTotal(o);
+              return (
+                <div key={o.id} className="bg-card border rounded-xl p-4 shadow-xs space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-xs font-semibold text-muted-foreground">
+                      #{o.id.slice(0, 8).toUpperCase()}
                     </span>
-                  ) : null}
-                </div>
-                <div className="flex gap-1.5">
-                  <Button asChild variant="outline" size="sm">
-                    <Link to="/admin/orders/$orderId" params={{ orderId: o.id }}>
-                      <Eye className="h-3.5 w-3.5 mr-1" />
-                      Details
-                    </Link>
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="text-destructive border-destructive/40"
-                    disabled={remove.isPending}
-                    onClick={() =>
-                      setPendingDelete({
-                        id: o.id,
-                        name: o.customer_name,
-                        total: Number(o.total_pkr),
-                      })
-                    }
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
-                </div>
-              </div>
-            </div>
-          );
-        })}
-        {!filtered.length && (
-          <div className="p-10 text-center text-muted-foreground bg-card border rounded-xl">
-            {search || filterStatus !== "all" ? "No orders match your filters." : "No orders yet."}
-          </div>
-        )}
-      </div>
-
-      <div className="hidden md:block">
-        <ResponsiveScroll>
-          <table className="w-full text-sm min-w-[1040px]">
-            <thead className="bg-muted/60 text-left">
-              <tr>
-                <th className="p-3 font-semibold">Order</th>
-                <th className="p-3 font-semibold">Customer</th>
-                <th className="p-3 font-semibold">Ship to</th>
-                <th className="p-3 font-semibold">Payment</th>
-                <th className="p-3 font-semibold">Est. delivery</th>
-                <th className="p-3 font-semibold">Total</th>
-                <th className="p-3 font-semibold">Status</th>
-                <th className="p-3 font-semibold text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((o) => {
-                const calc = recalculateOrderTotal(o);
-                return (
-                  <tr key={o.id} className="border-t hover:bg-muted/20 transition-colors">
-                    <td className="p-3 font-mono text-xs">{o.id.slice(0, 8).toUpperCase()}</td>
-                    <td className="p-3">
-                      <div className="font-medium">{o.customer_name}</div>
-                      <div className="text-xs text-muted-foreground">{o.phone}</div>
-                    </td>
-                    <td className="p-3 text-xs max-w-[200px]">
-                      <div className="line-clamp-2">{o.address}</div>
-                      <div className="text-muted-foreground">
-                        {o.city}
-                        {(o as any).province ? `, ${(o as any).province}` : ""}
-                      </div>
-                    </td>
-                    <td className="p-3 text-xs">
-                      <div className="font-medium text-foreground">
-                        {paymentMethodLabel(o.payment_method)}
-                      </div>
-                      <div className="text-muted-foreground mt-0.5 space-y-0.5">
-                        {Number(o.tax_pkr) > 0 ? <div>Tax {fmtPKR(Number(o.tax_pkr))}</div> : null}
-                        {Number(o.payment_fee_pkr) > 0 ? (
-                          <div>Fee {fmtPKR(Number(o.payment_fee_pkr))}</div>
-                        ) : null}
-                        {Number(o.discount_pkr) > 0 ? (
-                          <div>−{fmtPKR(Number(o.discount_pkr))} disc.</div>
-                        ) : null}
-                      </div>
-                    </td>
-                    <td className="p-3 text-xs whitespace-nowrap">
+                    <OrderStatusSelect
+                      value={o.status}
+                      disabled={savingId === o.id}
+                      onChange={(status) => changeStatus(o.id, status)}
+                    />
+                  </div>
+                  <div>
+                    <div className="font-medium text-foreground">{o.customer_name}</div>
+                    <div className="text-xs text-muted-foreground">{o.phone}</div>
+                    <div className="text-[11px] text-muted-foreground mt-1">
+                      Pay: {paymentMethodLabel(o.payment_method)}
+                      {Number(o.payment_fee_pkr) > 0
+                        ? ` · fee ${fmtPKR(Number(o.payment_fee_pkr))}`
+                        : ""}
+                    </div>
+                  </div>
+                  <div className="text-xs text-muted-foreground border-t pt-2 space-y-1">
+                    <div>
+                      <span className="font-medium text-foreground">Ship to:</span> {o.address},{" "}
+                      {o.city}
+                    </div>
+                    <div>
+                      <span className="font-medium text-foreground">Est. Delivery:</span>{" "}
                       {formatDeliveryDate(
                         (o as any).expected_delivery_at,
                         (o as any).delivery_method,
                       )}
-                    </td>
-                    <td className="p-3 font-semibold tabular-nums">
-                      <div>{fmtPKR(calc.stored)}</div>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between pt-2 border-t gap-2">
+                    <div>
+                      <span className="text-xs text-muted-foreground">Total:</span>{" "}
+                      <span className="font-semibold text-foreground">{fmtPKR(calc.stored)}</span>
                       {!calc.matches ? (
-                        <div className="text-[10px] font-normal text-amber-700">
-                          Expected {fmtPKR(calc.expected)}
-                        </div>
+                        <span className="block text-[10px] text-amber-700">
+                          Calc {fmtPKR(calc.expected)}
+                        </span>
                       ) : null}
-                    </td>
-                    <td className="p-3">
-                      <OrderStatusSelect
-                        value={o.status}
-                        disabled={savingId === o.id}
-                        onChange={(status) => changeStatus(o.id, status)}
-                      />
-                    </td>
-                    <td className="p-3">
-                      <div className="flex justify-end gap-1.5">
-                        <Button asChild variant="outline" size="sm">
-                          <Link to="/admin/orders/$orderId" params={{ orderId: o.id }}>
-                            <Eye className="h-3.5 w-3.5 mr-1" />
-                            Details
-                          </Link>
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="text-destructive border-destructive/40 hover:bg-destructive/10"
-                          disabled={remove.isPending}
-                          onClick={() =>
-                            setPendingDelete({
-                              id: o.id,
-                              name: o.customer_name,
-                              total: Number(o.total_pkr),
-                            })
-                          }
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-                      </div>
-                    </td>
+                    </div>
+                    <div className="flex gap-1.5">
+                      <Button asChild variant="outline" size="sm">
+                        <Link to="/admin/orders/$orderId" params={{ orderId: o.id }}>
+                          <Eye className="h-3.5 w-3.5 mr-1" />
+                          Details
+                        </Link>
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="text-destructive border-destructive/40"
+                        disabled={remove.isPending}
+                        onClick={() =>
+                          setPendingDelete({
+                            id: o.id,
+                            name: o.customer_name,
+                            total: Number(o.total_pkr),
+                          })
+                        }
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+            {!filtered.length && (
+              <div className="p-10 text-center text-muted-foreground bg-card border rounded-xl">
+                {search || filterStatus !== "all"
+                  ? "No orders match your filters."
+                  : "No orders yet."}
+              </div>
+            )}
+          </div>
+
+          <div className="hidden md:block">
+            <ResponsiveScroll>
+              <table className="w-full text-sm min-w-[1040px]">
+                <thead className="bg-muted/60 text-left">
+                  <tr>
+                    <th className="p-3 font-semibold">Order</th>
+                    <th className="p-3 font-semibold">Customer</th>
+                    <th className="p-3 font-semibold">Ship to</th>
+                    <th className="p-3 font-semibold">Payment</th>
+                    <th className="p-3 font-semibold">Est. delivery</th>
+                    <th className="p-3 font-semibold">Total</th>
+                    <th className="p-3 font-semibold">Status</th>
+                    <th className="p-3 font-semibold text-right">Actions</th>
                   </tr>
-                );
-              })}
-              {!filtered.length && (
-                <tr>
-                  <td colSpan={8} className="p-10 text-center text-muted-foreground">
-                    {search || filterStatus !== "all"
-                      ? "No orders match your filters."
-                      : "No orders yet."}
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </ResponsiveScroll>
-      </div>
+                </thead>
+                <tbody>
+                  {filtered.map((o) => {
+                    const calc = recalculateOrderTotal(o);
+                    return (
+                      <tr key={o.id} className="border-t hover:bg-muted/20 transition-colors">
+                        <td className="p-3 font-mono text-xs">{o.id.slice(0, 8).toUpperCase()}</td>
+                        <td className="p-3">
+                          <div className="font-medium">{o.customer_name}</div>
+                          <div className="text-xs text-muted-foreground">{o.phone}</div>
+                        </td>
+                        <td className="p-3 text-xs max-w-[200px]">
+                          <div className="line-clamp-2">{o.address}</div>
+                          <div className="text-muted-foreground">
+                            {o.city}
+                            {(o as any).province ? `, ${(o as any).province}` : ""}
+                          </div>
+                        </td>
+                        <td className="p-3 text-xs">
+                          <div className="font-medium text-foreground">
+                            {paymentMethodLabel(o.payment_method)}
+                          </div>
+                          <div className="text-muted-foreground mt-0.5 space-y-0.5">
+                            {Number(o.tax_pkr) > 0 ? (
+                              <div>Tax {fmtPKR(Number(o.tax_pkr))}</div>
+                            ) : null}
+                            {Number(o.payment_fee_pkr) > 0 ? (
+                              <div>Fee {fmtPKR(Number(o.payment_fee_pkr))}</div>
+                            ) : null}
+                            {Number(o.discount_pkr) > 0 ? (
+                              <div>−{fmtPKR(Number(o.discount_pkr))} disc.</div>
+                            ) : null}
+                          </div>
+                        </td>
+                        <td className="p-3 text-xs whitespace-nowrap">
+                          {formatDeliveryDate(
+                            (o as any).expected_delivery_at,
+                            (o as any).delivery_method,
+                          )}
+                        </td>
+                        <td className="p-3 font-semibold tabular-nums">
+                          <div>{fmtPKR(calc.stored)}</div>
+                          {!calc.matches ? (
+                            <div className="text-[10px] font-normal text-amber-700">
+                              Expected {fmtPKR(calc.expected)}
+                            </div>
+                          ) : null}
+                        </td>
+                        <td className="p-3">
+                          <OrderStatusSelect
+                            value={o.status}
+                            disabled={savingId === o.id}
+                            onChange={(status) => changeStatus(o.id, status)}
+                          />
+                        </td>
+                        <td className="p-3">
+                          <div className="flex justify-end gap-1.5">
+                            <Button asChild variant="outline" size="sm">
+                              <Link to="/admin/orders/$orderId" params={{ orderId: o.id }}>
+                                <Eye className="h-3.5 w-3.5 mr-1" />
+                                Details
+                              </Link>
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="text-destructive border-destructive/40 hover:bg-destructive/10"
+                              disabled={remove.isPending}
+                              onClick={() =>
+                                setPendingDelete({
+                                  id: o.id,
+                                  name: o.customer_name,
+                                  total: Number(o.total_pkr),
+                                })
+                              }
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {!filtered.length && (
+                    <tr>
+                      <td colSpan={8} className="p-10 text-center text-muted-foreground">
+                        {search || filterStatus !== "all"
+                          ? "No orders match your filters."
+                          : "No orders yet."}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </ResponsiveScroll>
+          </div>
+        </>
+      )}
 
       <AlertDialog open={!!pendingDelete} onOpenChange={(open) => !open && setPendingDelete(null)}>
         <AlertDialogContent>

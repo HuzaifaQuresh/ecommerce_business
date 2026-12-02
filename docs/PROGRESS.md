@@ -2,6 +2,14 @@
 
 Newest first. Each entry: date · task · author · summary · commits · open issues.
 
+## 2026-12-02 · Dashboard UX polish · Claude
+- Added shared loading placeholders for dashboard KPI cards and data tables.
+- Added clear no-voucher state and loading state to Admin → Vouchers.
+- Added loading state to Admin → Orders while preserving mobile cards and desktop table views.
+- Preserved the existing dashboard navigation and route structure while making loading feedback consistent.
+- Verification: changed dashboard files lint clean; production build succeeds; `npm test` is 44/44.
+- Deployment not started. Push and migration/deploy actions still require owner approval.
+
 ## 2026-12-02 · SEC-05 · Claude
 - Added migration `20261202180000_sec05_permission_matrix.sql` to remove public voucher SELECT access,
   retain staff voucher management, and add vendor-scoped products, orders, and order-item RLS.

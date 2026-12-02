@@ -28,7 +28,7 @@ function VendorDashboard() {
   const { roles } = useAuth();
   const theme = DASHBOARD_THEME.vendor;
 
-  const { data } = useQuery({
+  const { data, isPending } = useQuery({
     queryKey: ["vendor-stats", vendorId],
     queryFn: async () => {
       const vid = vendorId ?? DEMO_VENDOR_ID;
@@ -103,6 +103,7 @@ function VendorDashboard() {
         <StatCard
           label="My SKUs"
           value={data?.count ?? 0}
+          loading={isPending}
           icon={Package}
           accentClass={`bg-primary/10 ${theme.kpiIcon}`}
           hint="Assigned products"
@@ -110,6 +111,7 @@ function VendorDashboard() {
         <StatCard
           label="Inventory value"
           value={fmtPKR(data?.inventoryValue ?? 0)}
+          loading={isPending}
           icon={DollarSign}
           accentClass={`bg-primary/10 ${theme.kpiIcon}`}
           hint="PKR at list price"
@@ -117,6 +119,7 @@ function VendorDashboard() {
         <StatCard
           label="Low stock"
           value={data?.low.length ?? 0}
+          loading={isPending}
           icon={AlertTriangle}
           accentClass="bg-amber-500/10 text-amber-600"
           hint="Under 15 units"
@@ -124,6 +127,7 @@ function VendorDashboard() {
         <StatCard
           label="Orders"
           value={data?.orderCount ?? "—"}
+          loading={isPending}
           icon={ShoppingBag}
           accentClass={`bg-primary/10 ${theme.kpiIcon}`}
           hint="Containing your products"

@@ -8,6 +8,7 @@ export function StatCard({
   hint,
   accentClass,
   trend,
+  loading = false,
 }: {
   label: string;
   value: string | number;
@@ -15,6 +16,7 @@ export function StatCard({
   hint?: string;
   accentClass?: string;
   trend?: { label: string; positive?: boolean };
+  loading?: boolean;
 }) {
   return (
     <div className="rounded-xl border bg-card p-4 sm:p-5 shadow-[var(--shadow-card)] hover:border-primary/20 transition-colors">
@@ -28,8 +30,18 @@ export function StatCard({
           <Icon className={cn("h-4 w-4 text-primary", accentClass && "text-inherit")} />
         </div>
       </div>
-      <div className="mt-3 text-2xl sm:text-3xl font-bold tabular-nums tracking-tight">{value}</div>
-      {hint && <p className="text-xs text-muted-foreground mt-1">{hint}</p>}
+      {loading ? (
+        <div className="mt-3 h-8 w-20 animate-pulse rounded-md bg-muted" aria-label="Loading" />
+      ) : (
+        <div className="mt-3 text-2xl sm:text-3xl font-bold tabular-nums tracking-tight">
+          {value}
+        </div>
+      )}
+      {loading ? (
+        <div className="mt-2 h-3 w-28 animate-pulse rounded bg-muted" />
+      ) : (
+        hint && <p className="text-xs text-muted-foreground mt-1">{hint}</p>
+      )}
       {trend && (
         <p
           className={cn(

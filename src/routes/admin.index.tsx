@@ -20,7 +20,9 @@ import {
   Eye,
   ClipboardList,
   ScrollText,
-  CircuitBoard, PanelsTopLeft } from "lucide-react";
+  CircuitBoard,
+  PanelsTopLeft,
+} from "lucide-react";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { QuickActionCard } from "@/components/dashboard/QuickActionCard";
 import { fetchProducts } from "@/api/products";
@@ -72,14 +74,14 @@ function Dashboard() {
     };
   }, [queryClient]);
 
-  const { data: traffic } = useQuery({
+  const { data: traffic, isPending: trafficLoading } = useQuery({
     queryKey: ["admin-traffic"],
     queryFn: () => fetchTrafficStats(),
     staleTime: 30_000,
     retry: 1,
   });
 
-  const { data: stats } = useQuery({
+  const { data: stats, isPending: statsLoading } = useQuery({
     queryKey: ["admin-stats"],
     queryFn: async () => {
       // First, get all orders including local fallback
@@ -149,6 +151,7 @@ function Dashboard() {
         <StatCard
           label="Visitors today"
           value={traffic?.today.uniques ?? 0}
+          loading={trafficLoading}
           icon={Eye}
           accentClass="bg-[#FF7A00]/10 text-[#FF7A00]"
           hint={`${traffic?.today.pageviews ?? 0} page views today`}
@@ -156,6 +159,7 @@ function Dashboard() {
         <StatCard
           label="Total page views"
           value={traffic?.allTime.pageviews ?? 0}
+          loading={trafficLoading}
           icon={Users}
           accentClass={`bg-primary/10 ${theme.kpiIcon}`}
           hint={`${traffic?.allTime.uniques ?? 0} visits in total`}
@@ -163,6 +167,7 @@ function Dashboard() {
         <StatCard
           label="Products"
           value={stats?.products ?? 0}
+          loading={statsLoading}
           icon={Package}
           accentClass={`bg-primary/10 ${theme.kpiIcon}`}
           hint="On the website"
@@ -170,6 +175,7 @@ function Dashboard() {
         <StatCard
           label="Orders"
           value={stats?.orders ?? 0}
+          loading={statsLoading}
           icon={ShoppingBag}
           accentClass={`bg-primary/10 ${theme.kpiIcon}`}
           hint="All statuses"
@@ -177,6 +183,7 @@ function Dashboard() {
         <StatCard
           label="Sales"
           value={fmtPKR(stats?.revenue ?? 0)}
+          loading={statsLoading}
           icon={DollarSign}
           accentClass={`bg-primary/10 ${theme.kpiIcon}`}
           hint="All orders, in PKR"
@@ -184,6 +191,7 @@ function Dashboard() {
         <StatCard
           label="Low stock"
           value={stats?.low.length ?? 0}
+          loading={statsLoading}
           icon={AlertTriangle}
           accentClass="bg-amber-500/10 text-amber-600"
           hint="Below 15 units"

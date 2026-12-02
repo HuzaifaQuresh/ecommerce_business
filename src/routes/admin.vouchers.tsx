@@ -14,8 +14,13 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { DashboardPageHeader, ResponsiveScroll } from "@/components/site/PageLayout";
-import { Plus, Trash2, Pencil } from "lucide-react";
+import {
+  DashboardPageHeader,
+  DashboardLoadingState,
+  EmptyState,
+  ResponsiveScroll,
+} from "@/components/site/PageLayout";
+import { Plus, Trash2, Pencil, Ticket } from "lucide-react";
 import { toast } from "sonner";
 import { MOCK_VOUCHERS } from "@/lib/mock-data";
 import { fmtPKR } from "@/lib/format";
@@ -39,7 +44,7 @@ function AdminVouchers() {
   const [editTarget, setEditTarget] = useState<(typeof EMPTY_FORM & { id: string }) | null>(null);
   const [form, setForm] = useState<VoucherForm>(EMPTY_FORM);
 
-  const { data } = useQuery({
+  const { data, isLoading } = useQuery({
     queryKey: ["admin-vouchers"],
     queryFn: async () => {
       try {
@@ -218,89 +223,101 @@ function AdminVouchers() {
         }
       />
 
-      <ResponsiveScroll>
-        <table className="w-full text-sm min-w-[760px]">
-          <thead className="bg-muted/60 text-left">
-            <tr>
-              <th className="p-3 font-semibold">Code</th>
-              <th className="p-3 font-semibold">Discount</th>
-              <th className="p-3 font-semibold">Min order</th>
-              <th className="p-3 font-semibold">Uses</th>
-              <th className="p-3 font-semibold">Expires</th>
-              <th className="p-3 font-semibold">Active</th>
-              <th className="p-3 font-semibold text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data?.map((v) => (
-              <tr key={v.id} className="border-t hover:bg-muted/20 transition-colors">
-                <td className="p-3">
-                  <span className="font-mono font-semibold">{v.code}</span>
-                  {v.label && <div className="text-xs text-muted-foreground">{v.label}</div>}
-                </td>
-                <td className="p-3">
-                  {Number(v.discount_pct) > 0 && <span>{v.discount_pct}%</span>}
-                  {Number(v.discount_pct) > 0 && Number(v.discount_flat_pkr) > 0 && (
-                    <span className="text-muted-foreground"> + </span>
-                  )}
-                  {Number(v.discount_flat_pkr) > 0 && (
-                    <span>{fmtPKR(Number(v.discount_flat_pkr))}</span>
-                  )}
-                </td>
-                <td className="p-3 tabular-nums">{fmtPKR(Number(v.min_order_pkr))}</td>
-                <td className="p-3 tabular-nums">
-                  {v.used_count ?? 0}
-                  {v.max_uses != null ? ` / ${v.max_uses}` : ""}
-                </td>
-                <td className="p-3 text-sm text-muted-foreground">
-                  {v.expires_at ? new Date(v.expires_at).toLocaleDateString("en-PK") : "—"}
-                </td>
-                <td className="p-3">
-                  <Switch
-                    checked={!!v.is_active}
-                    onCheckedChange={() => toggleActive(v.id, !!v.is_active)}
-                  />
-                </td>
-                <td className="p-3">
-                  <div className="flex items-center gap-1 justify-end">
-                    <Dialog
-                      open={editTarget?.id === v.id}
-                      onOpenChange={(o) => {
-                        if (!o) setEditTarget(null);
-                      }}
-                    >
-                      <DialogTrigger asChild>
-                        <Button size="icon" variant="ghost" onClick={() => openEdit(v)}>
-                          <Pencil className="h-3.5 w-3.5" />
-                        </Button>
-                      </DialogTrigger>
-                      <DialogContent className="max-w-lg">
-                        <DialogHeader>
-                          <DialogTitle>Edit voucher — {v.code}</DialogTitle>
-                        </DialogHeader>
-                        <FormFields />
-                        <Button className="w-full mt-2" onClick={update}>
-                          Save changes
-                        </Button>
-                      </DialogContent>
-                    </Dialog>
-                    <Button size="icon" variant="ghost" onClick={() => del(v.id)}>
-                      <Trash2 className="h-3.5 w-3.5 text-destructive" />
-                    </Button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-            {!data?.length && (
+      {isLoading ? (
+        <DashboardLoadingState rows={5} />
+      ) : !data?.length ? (
+        <div className="rounded-xl border bg-card">
+          <EmptyState
+            icon={Ticket}
+            title="No vouchers yet"
+            description="Create a voucher for customers to use at checkout."
+          />
+        </div>
+      ) : (
+        <ResponsiveScroll>
+          <table className="w-full text-sm min-w-[760px]">
+            <thead className="bg-muted/60 text-left">
               <tr>
-                <td colSpan={7} className="p-10 text-center text-muted-foreground">
-                  No vouchers yet. Create your first promotional code above.
-                </td>
+                <th className="p-3 font-semibold">Code</th>
+                <th className="p-3 font-semibold">Discount</th>
+                <th className="p-3 font-semibold">Min order</th>
+                <th className="p-3 font-semibold">Uses</th>
+                <th className="p-3 font-semibold">Expires</th>
+                <th className="p-3 font-semibold">Active</th>
+                <th className="p-3 font-semibold text-right">Actions</th>
               </tr>
-            )}
-          </tbody>
-        </table>
-      </ResponsiveScroll>
+            </thead>
+            <tbody>
+              {data?.map((v) => (
+                <tr key={v.id} className="border-t hover:bg-muted/20 transition-colors">
+                  <td className="p-3">
+                    <span className="font-mono font-semibold">{v.code}</span>
+                    {v.label && <div className="text-xs text-muted-foreground">{v.label}</div>}
+                  </td>
+                  <td className="p-3">
+                    {Number(v.discount_pct) > 0 && <span>{v.discount_pct}%</span>}
+                    {Number(v.discount_pct) > 0 && Number(v.discount_flat_pkr) > 0 && (
+                      <span className="text-muted-foreground"> + </span>
+                    )}
+                    {Number(v.discount_flat_pkr) > 0 && (
+                      <span>{fmtPKR(Number(v.discount_flat_pkr))}</span>
+                    )}
+                  </td>
+                  <td className="p-3 tabular-nums">{fmtPKR(Number(v.min_order_pkr))}</td>
+                  <td className="p-3 tabular-nums">
+                    {v.used_count ?? 0}
+                    {v.max_uses != null ? ` / ${v.max_uses}` : ""}
+                  </td>
+                  <td className="p-3 text-sm text-muted-foreground">
+                    {v.expires_at ? new Date(v.expires_at).toLocaleDateString("en-PK") : "—"}
+                  </td>
+                  <td className="p-3">
+                    <Switch
+                      checked={!!v.is_active}
+                      onCheckedChange={() => toggleActive(v.id, !!v.is_active)}
+                    />
+                  </td>
+                  <td className="p-3">
+                    <div className="flex items-center gap-1 justify-end">
+                      <Dialog
+                        open={editTarget?.id === v.id}
+                        onOpenChange={(o) => {
+                          if (!o) setEditTarget(null);
+                        }}
+                      >
+                        <DialogTrigger asChild>
+                          <Button size="icon" variant="ghost" onClick={() => openEdit(v)}>
+                            <Pencil className="h-3.5 w-3.5" />
+                          </Button>
+                        </DialogTrigger>
+                        <DialogContent className="max-w-lg">
+                          <DialogHeader>
+                            <DialogTitle>Edit voucher — {v.code}</DialogTitle>
+                          </DialogHeader>
+                          <FormFields />
+                          <Button className="w-full mt-2" onClick={update}>
+                            Save changes
+                          </Button>
+                        </DialogContent>
+                      </Dialog>
+                      <Button size="icon" variant="ghost" onClick={() => del(v.id)}>
+                        <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                      </Button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+              {!data?.length && (
+                <tr>
+                  <td colSpan={7} className="p-10 text-center text-muted-foreground">
+                    No vouchers yet. Create your first promotional code above.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </ResponsiveScroll>
+      )}
     </div>
   );
 }

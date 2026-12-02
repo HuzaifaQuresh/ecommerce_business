@@ -2,6 +2,14 @@
 
 Newest first. Record command, result and commit for every task.
 
+## Dashboard UX — 2026-12-02
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Changed dashboard lint | `npx eslint ...dashboard UX files...` | PASS |
+| Production build | `npm run build` | PASS |
+| Full unit + SQL suite | `npm test` | 44 / 44 PASS |
+
 ## SEC-05 — 2026-12-02
 
 | Check | Command | Result |
