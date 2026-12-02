@@ -13,13 +13,13 @@ import {
 import { HomeHeroSlider } from "@/components/site/HomeHeroSlider";
 import { HomePromoPair } from "@/components/site/HomePromoPair";
 import { HomeSolutionsStrip } from "@/components/site/HomeSolutionsStrip";
-import { HomeSectionHeader, homeViewAllClass } from "@/components/site/HomeSectionHeader";
+import { HomeSectionHeader } from "@/components/site/HomeSectionHeader";
 import { fetchProducts } from "@/api/products";
 import { fetchSiteSettings, SITE_SETTINGS_QUERY_KEY, SITE_SETTINGS_STALE_MS } from "@/api/settings";
 import { catalogHomeKey } from "@/lib/catalog-version";
-import { pickHotSelling } from "@/lib/home-showcase";
 import { buildPageHead, DEFAULT_META, ldJsonScript, websiteJsonLd } from "@/lib/seo";
 import { BRAND_ENTITY, speakableWebPageJsonLd } from "@/lib/geo-aeo";
+import { ChevronRight } from "lucide-react";
 
 export const Route = createFileRoute("/")({
   loader: async ({ context: { queryClient } }) => {
@@ -34,7 +34,7 @@ export const Route = createFileRoute("/")({
         staleTime: 60_000,
         queryFn: async () => {
           try {
-            return (await fetchHomeProducts(24)) as Product[];
+            return (await fetchHomeProducts(16)) as Product[];
           } catch {
             return [] as Product[];
           }
@@ -84,7 +84,7 @@ function Index() {
     queryKey: catalogHomeKey(),
     queryFn: async () => {
       try {
-        return (await fetchHomeProducts(24)) as Product[];
+        return (await fetchHomeProducts(16)) as Product[];
       } catch {
         return [] as Product[];
       }
@@ -101,15 +101,9 @@ function Index() {
   ).filter((p): p is Product =>
     Boolean(p && typeof p === "object" && typeof p.id === "string" && p.id),
   );
-  // Three product sections, never showing the same product twice on the page.
   const featuredProducts = list.slice(0, 8);
   // Different products from "Featured" — never repeat the same 8 cards twice on one page.
-  const featuredIds = new Set(featuredProducts.map((p) => p.id));
-  const hotSellingProducts = pickHotSelling(list, 6 + featuredIds.size)
-    .filter((p) => !featuredIds.has(p.id))
-    .slice(0, 6);
-  const shownIds = new Set([...featuredIds, ...hotSellingProducts.map((p) => p.id)]);
-  const justForYouProducts = list.filter((p) => !shownIds.has(p.id)).slice(0, 8);
+  const justForYouProducts = list.slice(8, 16);
 
   return (
     <div className="bg-[#F8FAFC] min-h-screen pb-12">
@@ -132,57 +126,60 @@ function Index() {
 
       <HomeShopByCategories products={list} />
 
+      <HomePromoPair />
+
       {featuredProducts.length > 0 ? (
-        <section className="mx-auto mt-8 max-w-7xl px-4 sm:mt-10 sm:px-6">
+        <section className="mx-auto max-w-7xl px-4 sm:px-6 mt-6">
           <HomeSectionHeader
-            align="start"
-            title="Featured products"
+            className="px-0 pt-0 pb-3 sm:pb-4"
+            title="Featured Products"
             subtitle="Ready to ship across Pakistan."
             action={
-              <Link to="/products" className={homeViewAllClass}>
-                View all →
+              <Link
+                to="/products"
+                className="text-xs font-bold text-[#0052B4] hover:underline inline-flex items-center gap-1"
+              >
+                Shop all <ChevronRight className="h-4 w-4" />
               </Link>
             }
           />
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
             {featuredProducts.map((p, idx) => (
-              // Phones show 4 cards (two rows) to keep the page short; "View all" has the rest.
-              <div key={p.id} className={idx >= 4 ? "hidden sm:block" : undefined}>
-                <ProductCard p={p} priority={idx === 0} />
-              </div>
+              <ProductCard key={p.id} p={p} priority={idx === 0} />
             ))}
           </div>
         </section>
       ) : null}
 
-      <HomePromoPair />
+      <HomeHotSelling products={list} />
+      <HomeTopBrands products={list} />
 
-      <HomeHotSelling items={hotSellingProducts} />
-
+      {/* Just For You (Main Catalog Recommendation Section) */}
       {justForYouProducts.length >= 4 ? (
-        <section className="mx-auto mt-8 max-w-7xl px-4 sm:mt-10 sm:px-6">
+        <section className="mx-auto max-w-7xl px-4 sm:px-6 mt-6">
           <HomeSectionHeader
-            align="start"
-            title="Just for you"
-            subtitle="Popular picks from across the store."
+            className="px-0 pt-0 pb-4"
+            title="Just For You"
+            subtitle="Based on popular demand in Pakistan."
             action={
-              <Link to="/products" className={homeViewAllClass}>
-                View all →
+              <Link
+                to="/products"
+                className="text-xs font-bold text-[#0052B4] hover:underline inline-flex items-center gap-1"
+              >
+                See All Catalog <ChevronRight className="h-4 w-4" />
               </Link>
             }
           />
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
-            {justForYouProducts.map((p, idx) => (
-              <div key={p.id} className={idx >= 4 ? "hidden sm:block" : undefined}>
-                <ProductCard p={p} />
-              </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+            {justForYouProducts.map((p) => (
+              <ProductCard key={p.id} p={p} />
             ))}
           </div>
         </section>
       ) : null}
 
       <HomeSolutionsStrip />
-      <HomeTopBrands products={list} />
     </div>
   );
 }
