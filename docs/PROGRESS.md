@@ -4,6 +4,7 @@ Newest first. Each entry: date · task · author · summary · commits · open i
 
 ## 2026-12-02 · GEO brand authority · Claude
 - Added a dedicated `/smartzone` SmartZone Pakistan brand page.
+- Deployed to Cloudflare at 16:21 UTC and verified `/smartzone`, `/sitemap.xml`, and `/llms-full.txt` with HTTP 200.
 - Added exact brand, Islamabad, Pakistan, IoT, and PCB entity facts with Organization, FAQ, and breadcrumb JSON-LD.
 - Added `/smartzone` to sitemap and AI discovery files.
 - Verification: full suite 50/50; focused SEO suite 6/6; production build passed.
