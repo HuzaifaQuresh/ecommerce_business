@@ -34,7 +34,6 @@ import {
   absoluteUrl,
   ldJsonScript,
   organizationJsonLd,
-  websiteJsonLd,
 } from "@/lib/seo";
 import {
   contactEmailFromSettings,
@@ -198,7 +197,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           sameAs: visibleSocials(socialLinksFromSettings(loaderData)).map((item) => item.href),
         }),
       ),
-      ldJsonScript(websiteJsonLd()),
     ],
   }),
   shellComponent: RootShell,

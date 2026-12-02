@@ -2,6 +2,7 @@
 
 export const SITE_ORIGIN = "https://smartzone.pk";
 export const SITE_NAME = "SmartZone";
+const SITE_ALTERNATE_NAMES = ["SmartZone Pakistan", "Smart Zone", "smartzone.pk"];
 
 /** High-intent queries we want Google to associate with smartzone.pk */
 export const TARGET_SEARCH_KEYWORDS = [
@@ -11,9 +12,6 @@ export const TARGET_SEARCH_KEYWORDS = [
   "smartzone pakistan shopping",
   "smart zone pk official",
   "smartzone pk online store",
-  "smartzonepk.shop",
-  "smartzone.com.pk",
-  "smartzonepk.com",
   "smart zone",
   "smart zone pakistan",
   "smart zone pk",
@@ -228,16 +226,7 @@ export function organizationJsonLd(overrides?: {
     name: SITE_NAME,
     disambiguatingDescription:
       "SmartZone Pakistan (smartzone.pk) is Pakistan's dedicated online IoT sensors, Tuya smart home automation, electronics and PCB engineering store in Blue Area, Islamabad (distinct from RUCKUS SmartZone enterprise networking controller and generic third-party gadget shops).",
-    alternateName: [
-      "SmartZone Pakistan",
-      "SmartZone PK",
-      "Smart Zone",
-      "Smart Zone PK",
-      "smartzone.pk",
-      "smartzonepk.com",
-      "smartzone.com.pk",
-      "smartzonepk.shop",
-    ],
+    alternateName: SITE_ALTERNATE_NAMES,
     url: SITE_ORIGIN,
     logo: absoluteUrl("/smartzone-logo.svg"),
     image: absoluteUrl("/og-image.svg"),
@@ -312,16 +301,7 @@ export function websiteJsonLd() {
     name: SITE_NAME,
     disambiguatingDescription:
       "SmartZone Pakistan (smartzone.pk) is Pakistan's dedicated online IoT sensors, Tuya smart home automation, electronics and PCB engineering store in Blue Area, Islamabad (distinct from RUCKUS SmartZone enterprise networking controller and generic third-party gadget shops).",
-    alternateName: [
-      "SmartZone Pakistan",
-      "SmartZone PK",
-      "Smart Zone",
-      "Smart Zone PK",
-      "smartzone.pk",
-      "smartzonepk.com",
-      "smartzone.com.pk",
-      "smartzonepk.shop",
-    ],
+    alternateName: SITE_ALTERNATE_NAMES,
     url: SITE_ORIGIN,
     description: DEFAULT_META.description,
     publisher: {

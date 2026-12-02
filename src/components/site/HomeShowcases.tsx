@@ -2,8 +2,6 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { fetchProducts } from "@/api/products";
-import { Flame, Sparkles } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { InfiniteMarquee } from "@/components/site/InfiniteMarquee";
 import { ProductCard, type Product } from "@/components/site/ProductCard";
 import { useSiteSettings } from "@/hooks/useSiteSettings";
@@ -13,13 +11,13 @@ import {
   mergeShopCategories,
   mergeTopBrands,
   parseMerchOverrides,
-  pickHotSelling,
   type ShopByCategoryItem,
   type ShopByCategoryOverride,
   type TopBrandOverride,
 } from "@/lib/home-showcase";
 import { optimizeProductImageUrl } from "@/lib/product-image";
-import { HomeSectionBadge, HomeSectionHeader } from "@/components/site/HomeSectionHeader";
+import { HomeSectionHeader, homeViewAllClass } from "@/components/site/HomeSectionHeader";
+import { cn } from "@/lib/utils";
 
 function ShowcaseSectionSkeleton({ chips = 8 }: { chips?: number }) {
   return (
@@ -92,19 +90,27 @@ export function HomeShopByCategories({ products }: { products: Product[] }) {
     return mergeShopCategories(admin, catalogImages);
   }, [settings?.home_shop_categories, catalogImages, isPending]);
 
+  const header = (
+    <HomeSectionHeader
+      align="start"
+      title="Shop by category"
+      subtitle="Smart home, security and electronics — delivered across Pakistan."
+      action={
+        <Link to="/products" className={homeViewAllClass}>
+          View all →
+        </Link>
+      }
+    />
+  );
+
   if (!items.length && isPending) {
     return (
-      <section className="mx-auto max-w-7xl px-4 sm:px-6 mt-6">
-        <div className="bg-white rounded-lg border border-[#E2E8F0] shadow-xs overflow-hidden min-w-0">
-          <HomeSectionHeader
-            badge={
-              <HomeSectionBadge>
-                <Sparkles className="h-3 w-3" /> Tuya Smart Catalog
-              </HomeSectionBadge>
-            }
-            title="Shop By Categories"
-          />
-          <ShowcaseSectionSkeleton />
+      <section className="mx-auto mt-8 max-w-7xl px-4 sm:mt-10 sm:px-6">
+        {header}
+        <div className="grid grid-cols-4 gap-2.5 sm:grid-cols-6 sm:gap-3 lg:grid-cols-8">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <div key={i} className="aspect-[4/5] animate-pulse rounded-xl bg-slate-100" />
+          ))}
         </div>
       </section>
     );
@@ -112,88 +118,60 @@ export function HomeShopByCategories({ products }: { products: Product[] }) {
 
   if (!items.length) return null;
 
+  // Static grid (no auto-scrolling marquee): every category is visible and nothing is cut off.
   return (
-    <section className="mx-auto max-w-7xl px-4 sm:px-6 mt-6">
-      <div className="bg-white rounded-lg border border-[#E2E8F0] shadow-xs overflow-hidden min-w-0">
-        <HomeSectionHeader
-          badge={
-            <HomeSectionBadge>
-              <Sparkles className="h-3 w-3" /> Tuya Smart Catalog
-            </HomeSectionBadge>
-          }
-          title="Shop By Categories"
-          action={
-            <Button
-              asChild
-              variant="ghost"
-              size="sm"
-              className="text-[#0052B4] hover:text-[#0052B4]/80 hover:bg-blue-50 text-xs font-bold"
+    <section className="mx-auto mt-8 max-w-7xl px-4 sm:mt-10 sm:px-6">
+      {header}
+      <div className="grid grid-cols-4 gap-2.5 sm:grid-cols-6 sm:gap-3 lg:grid-cols-8">
+        {items.slice(0, 16).map((item, idx) => {
+          const Icon = item.icon;
+          return (
+            <Link
+              key={`${item.label}::${item.category}`}
+              to="/products"
+              search={{ category: item.category } as never}
+              className={cn(
+                "group flex flex-col items-center gap-2 rounded-xl border border-slate-200/80 bg-white p-2 text-center shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:-translate-y-0.5 hover:border-[#0052B4]/30 hover:shadow-md sm:p-3",
+                idx >= 8 && "hidden sm:flex",
+              )}
             >
-              <Link to="/products">View All →</Link>
-            </Button>
-          }
-        />
-
-        <InfiniteMarquee
-          items={items}
-          getKey={(item) => `${item.label}::${item.category}::${item.image_url ?? ""}`}
-          speed={56}
-          className="pb-4 sm:pb-5"
-          renderItem={(item) => {
-            const Icon = item.icon;
-            return (
-              <Link
-                to="/products"
-                search={{ category: item.category } as never}
-                className="group flex w-[118px] sm:w-[132px] shrink-0 flex-col items-center gap-2.5 px-2 py-1"
-              >
-                <span className="h-[78px] w-[78px] sm:h-[88px] sm:w-[88px] overflow-hidden rounded-full border border-[#E2E8F0] bg-slate-50 shadow-xs transition-all duration-300 group-hover:border-[#FF7A00]/50 group-hover:shadow-md grid place-items-center">
-                  <CategoryThumb src={item.image_url} alt={item.label} Icon={Icon} />
-                </span>
-                <span className="text-center text-[11px] sm:text-xs font-semibold text-[#0B192C] leading-tight line-clamp-2 group-hover:text-[#0052B4] transition-colors">
-                  {item.label}
-                </span>
-              </Link>
-            );
-          }}
-        />
+              <span className="grid aspect-square w-full place-items-center overflow-hidden rounded-lg bg-slate-50 p-1.5 transition group-hover:bg-[#F0F7FF]">
+                <CategoryThumb src={item.image_url} alt={item.label} Icon={Icon} />
+              </span>
+              <span className="line-clamp-2 text-[11px] font-semibold leading-tight text-[#0B192C] group-hover:text-[#0052B4] sm:text-xs">
+                {item.label}
+              </span>
+            </Link>
+          );
+        })}
       </div>
     </section>
   );
 }
 
-export function HomeHotSelling({ products }: { products: Product[] }) {
-  const items = useMemo(() => pickHotSelling(products, 6), [products]);
-  if (!items.length) return null;
+/** Hot selling row. The page picks the products (so they never repeat other sections). */
+export function HomeHotSelling({ items }: { items: Product[] }) {
+  if (items.length < 3) return null;
 
   return (
-    <section className="mx-auto max-w-7xl px-4 sm:px-6 mt-6">
-      <div className="bg-white rounded-lg border border-[#E2E8F0] shadow-xs overflow-hidden min-w-0">
-        <HomeSectionHeader
-          badge={
-            <HomeSectionBadge>
-              <Flame className="h-3 w-3 fill-current" /> Best Movers
-            </HomeSectionBadge>
-          }
-          title="Hot Selling 🔥"
-          action={
-            <Button
-              asChild
-              variant="ghost"
-              size="sm"
-              className="text-[#0052B4] hover:text-[#0052B4]/80 hover:bg-blue-50 text-xs font-bold"
-            >
-              <Link to="/products">View All →</Link>
-            </Button>
-          }
-        />
-        <div className="px-4 sm:px-5 pb-4 sm:pb-5">
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
-            {items.map((p) => (
-              <ProductCard key={p.id} p={p} />
-            ))}
+    <section className="mx-auto mt-8 max-w-7xl px-4 sm:mt-10 sm:px-6">
+      <HomeSectionHeader
+        align="start"
+        title="Hot selling"
+        subtitle="What customers are buying this week."
+        action={
+          <Link to="/products" className={homeViewAllClass}>
+            View all →
+          </Link>
+        }
+      />
+      {/* Phones: swipeable row. Larger screens: grid. */}
+      <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-6 [&::-webkit-scrollbar]:hidden">
+        {items.map((p) => (
+          <div key={p.id} className="w-[46%] shrink-0 snap-start sm:w-auto">
+            <ProductCard p={p} />
           </div>
-        </div>
+        ))}
       </div>
     </section>
   );
@@ -210,14 +188,9 @@ export function HomeTopBrands({ products }: { products: Product[] }) {
 
   if (!merchReady) {
     return (
-      <section className="mx-auto max-w-7xl px-4 sm:px-6 mt-6">
-        <div className="bg-white rounded-lg border border-[#E2E8F0] shadow-xs overflow-hidden min-w-0">
-          <HomeSectionHeader
-            badge={<HomeSectionBadge tone="blue">Authorized Lines</HomeSectionBadge>}
-            title="Top Brands"
-          />
-          <ShowcaseSectionSkeleton chips={6} />
-        </div>
+      <section className="mx-auto mt-8 max-w-7xl px-4 sm:mt-10 sm:px-6">
+        <HomeSectionHeader align="start" title="Top brands" />
+        <ShowcaseSectionSkeleton chips={6} />
       </section>
     );
   }
@@ -225,30 +198,20 @@ export function HomeTopBrands({ products }: { products: Product[] }) {
   if (!items.length) return null;
 
   return (
-    <section className="mx-auto max-w-7xl px-4 sm:px-6 mt-6">
-      <div className="bg-white rounded-lg border border-[#E2E8F0] shadow-xs overflow-hidden min-w-0">
-        <HomeSectionHeader
-          badge={<HomeSectionBadge tone="blue">Authorized Lines</HomeSectionBadge>}
-          title="Top Brands"
-          action={
-            <Button
-              asChild
-              variant="ghost"
-              size="sm"
-              className="text-[#0052B4] hover:text-[#0052B4]/80 hover:bg-blue-50 text-xs font-bold"
-            >
-              <Link to="/products">Shop Brands →</Link>
-            </Button>
-          }
-        />
-
+    <section className="mx-auto mt-8 max-w-7xl px-4 sm:mt-10 sm:px-6">
+      <HomeSectionHeader
+        align="start"
+        title="Top brands"
+        subtitle="Genuine products from the brands we supply."
+      />
+      <div className="min-w-0 overflow-hidden rounded-xl border border-slate-200/80 bg-white py-1">
         <InfiniteMarquee
           items={items}
           getKey={(item) => item.name}
           reverse
           speed={52}
           pauseOnHover={false}
-          className="pb-4 sm:pb-5"
+          className="py-1"
           renderItem={(item) => {
             const logo = optimizeProductImageUrl(item.image_url, "card");
             const hasLogo = Boolean(item.image_url);

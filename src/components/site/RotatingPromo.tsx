@@ -11,13 +11,25 @@ export function RotatingPromoSlot({
   showDots = true,
   renderSlide,
 }: {
-  slides: { image_url: string; title: string; link: string; button_text?: string; hide_text?: boolean }[];
+  slides: {
+    image_url: string;
+    title: string;
+    link: string;
+    button_text?: string;
+    hide_text?: boolean;
+  }[];
   delayMs: number;
   offsetMs?: number;
   className?: string;
   showDots?: boolean;
   renderSlide: (
-    slide: { image_url: string; title: string; link: string; button_text?: string; hide_text?: boolean },
+    slide: {
+      image_url: string;
+      title: string;
+      link: string;
+      button_text?: string;
+      hide_text?: boolean;
+    },
     active: boolean,
     index: number,
   ) => ReactNode;
@@ -33,11 +45,14 @@ export function RotatingPromoSlot({
     if (slides.length < 2 || paused) return;
     const intervalMs = Math.max(2000, delayMs);
     let intervalId = 0;
-    const startId = window.setTimeout(() => {
-      intervalId = window.setInterval(() => {
-        setCurrent((prev) => (prev + 1) % slides.length);
-      }, intervalMs);
-    }, Math.max(0, offsetMs));
+    const startId = window.setTimeout(
+      () => {
+        intervalId = window.setInterval(() => {
+          setCurrent((prev) => (prev + 1) % slides.length);
+        }, intervalMs);
+      },
+      Math.max(0, offsetMs),
+    );
     return () => {
       window.clearTimeout(startId);
       if (intervalId) window.clearInterval(intervalId);
@@ -111,7 +126,7 @@ export function PromoBannerCard({
 }) {
   const photo = image_url ? optimizeProductImageUrl(image_url, "banner") : "";
   const inner = (
-    <div className="relative h-full w-full overflow-hidden rounded-lg border border-[#E2E8F0] bg-[#071018] group">
+    <div className="relative h-full w-full overflow-hidden rounded-lg border border-[#E2E8F0] bg-slate-200 group">
       {photo ? (
         <img
           src={photo}

@@ -26,6 +26,7 @@ import { Route as ProductsRouteImport } from './routes/products'
 import { Route as QuoteRouteImport } from './routes/quote'
 import { Route as SetupRouteImport } from './routes/setup'
 import { Route as SmartHomeRouteImport } from './routes/smart-home'
+import { Route as SmartzoneRouteImport } from './routes/smartzone'
 import { Route as TuyaSensorsRouteImport } from './routes/tuya-sensors'
 import { Route as VendorRouteImport } from './routes/vendor'
 import { Route as WifiSensorsRouteImport } from './routes/wifi-sensors'
@@ -148,6 +149,11 @@ const SetupRoute = SetupRouteImport.update({
 const SmartHomeRoute = SmartHomeRouteImport.update({
   id: '/smart-home',
   path: '/smart-home',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SmartzoneRoute = SmartzoneRouteImport.update({
+  id: '/smartzone',
+  path: '/smartzone',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TuyaSensorsRoute = TuyaSensorsRouteImport.update({
@@ -359,6 +365,7 @@ export interface FileRoutesByFullPath {
   '/quote': typeof QuoteRoute
   '/setup': typeof SetupRoute
   '/smart-home': typeof SmartHomeRoute
+  '/smartzone': typeof SmartzoneRoute
   '/tuya-sensors': typeof TuyaSensorsRoute
   '/vendor': typeof VendorRouteWithChildren
   '/wifi-sensors': typeof WifiSensorsRoute
@@ -413,6 +420,7 @@ export interface FileRoutesByTo {
   '/quote': typeof QuoteRoute
   '/setup': typeof SetupRoute
   '/smart-home': typeof SmartHomeRoute
+  '/smartzone': typeof SmartzoneRoute
   '/tuya-sensors': typeof TuyaSensorsRoute
   '/wifi-sensors': typeof WifiSensorsRoute
   '/zigbee-sensors': typeof ZigbeeSensorsRoute
@@ -468,6 +476,7 @@ export interface FileRoutesById {
   '/quote': typeof QuoteRoute
   '/setup': typeof SetupRoute
   '/smart-home': typeof SmartHomeRoute
+  '/smartzone': typeof SmartzoneRoute
   '/tuya-sensors': typeof TuyaSensorsRoute
   '/vendor': typeof VendorRouteWithChildren
   '/wifi-sensors': typeof WifiSensorsRoute
@@ -527,6 +536,7 @@ export interface FileRouteTypes {
     | '/quote'
     | '/setup'
     | '/smart-home'
+    | '/smartzone'
     | '/tuya-sensors'
     | '/vendor'
     | '/wifi-sensors'
@@ -581,6 +591,7 @@ export interface FileRouteTypes {
     | '/quote'
     | '/setup'
     | '/smart-home'
+    | '/smartzone'
     | '/tuya-sensors'
     | '/wifi-sensors'
     | '/zigbee-sensors'
@@ -635,6 +646,7 @@ export interface FileRouteTypes {
     | '/quote'
     | '/setup'
     | '/smart-home'
+    | '/smartzone'
     | '/tuya-sensors'
     | '/vendor'
     | '/wifi-sensors'
@@ -693,6 +705,7 @@ export interface RootRouteChildren {
   QuoteRoute: typeof QuoteRoute
   SetupRoute: typeof SetupRoute
   SmartHomeRoute: typeof SmartHomeRoute
+  SmartzoneRoute: typeof SmartzoneRoute
   TuyaSensorsRoute: typeof TuyaSensorsRoute
   VendorRoute: typeof VendorRouteWithChildren
   WifiSensorsRoute: typeof WifiSensorsRoute
@@ -819,6 +832,13 @@ declare module '@tanstack/react-router' {
       path: '/smart-home'
       fullPath: '/smart-home'
       preLoaderRoute: typeof SmartHomeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/smartzone': {
+      id: '/smartzone'
+      path: '/smartzone'
+      fullPath: '/smartzone'
+      preLoaderRoute: typeof SmartzoneRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/tuya-sensors': {
@@ -1238,6 +1258,7 @@ const rootRouteChildren: RootRouteChildren = {
   QuoteRoute: QuoteRoute,
   SetupRoute: SetupRoute,
   SmartHomeRoute: SmartHomeRoute,
+  SmartzoneRoute: SmartzoneRoute,
   TuyaSensorsRoute: TuyaSensorsRoute,
   VendorRoute: VendorRouteWithChildren,
   WifiSensorsRoute: WifiSensorsRoute,

@@ -13,13 +13,13 @@ import {
 import { HomeHeroSlider } from "@/components/site/HomeHeroSlider";
 import { HomePromoPair } from "@/components/site/HomePromoPair";
 import { HomeSolutionsStrip } from "@/components/site/HomeSolutionsStrip";
-import { HomeSectionHeader } from "@/components/site/HomeSectionHeader";
+import { HomeSectionHeader, homeViewAllClass } from "@/components/site/HomeSectionHeader";
 import { fetchProducts } from "@/api/products";
 import { fetchSiteSettings, SITE_SETTINGS_QUERY_KEY, SITE_SETTINGS_STALE_MS } from "@/api/settings";
 import { catalogHomeKey } from "@/lib/catalog-version";
-import { buildPageHead, DEFAULT_META, faqPageJsonLd, ldJsonScript } from "@/lib/seo";
-import { BRAND_ENTITY, HOME_AEO_FAQ, speakableWebPageJsonLd } from "@/lib/geo-aeo";
-import { ChevronRight } from "lucide-react";
+import { pickHotSelling } from "@/lib/home-showcase";
+import { buildPageHead, DEFAULT_META, ldJsonScript, websiteJsonLd } from "@/lib/seo";
+import { BRAND_ENTITY, speakableWebPageJsonLd } from "@/lib/geo-aeo";
 
 export const Route = createFileRoute("/")({
   loader: async ({ context: { queryClient } }) => {
@@ -34,7 +34,7 @@ export const Route = createFileRoute("/")({
         staleTime: 60_000,
         queryFn: async () => {
           try {
-            return (await fetchHomeProducts(16)) as Product[];
+            return (await fetchHomeProducts(24)) as Product[];
           } catch {
             return [] as Product[];
           }
@@ -57,6 +57,7 @@ export const Route = createFileRoute("/")({
       path: "/",
       keywords: DEFAULT_META.keywords,
       scripts: [
+        ldJsonScript(websiteJsonLd()),
         ldJsonScript(
           speakableWebPageJsonLd({
             name: DEFAULT_META.title,
@@ -65,7 +66,6 @@ export const Route = createFileRoute("/")({
             cssSelectors: [".sz-aeo-answer", ".sz-aeo-faq", "h1"],
           }),
         ),
-        ldJsonScript(faqPageJsonLd(HOME_AEO_FAQ)),
       ],
     }),
   component: Index,
@@ -84,7 +84,7 @@ function Index() {
     queryKey: catalogHomeKey(),
     queryFn: async () => {
       try {
-        return (await fetchHomeProducts(16)) as Product[];
+        return (await fetchHomeProducts(24)) as Product[];
       } catch {
         return [] as Product[];
       }
@@ -101,9 +101,15 @@ function Index() {
   ).filter((p): p is Product =>
     Boolean(p && typeof p === "object" && typeof p.id === "string" && p.id),
   );
+  // Three product sections, never showing the same product twice on the page.
   const featuredProducts = list.slice(0, 8);
   // Different products from "Featured" — never repeat the same 8 cards twice on one page.
-  const justForYouProducts = list.slice(8, 16);
+  const featuredIds = new Set(featuredProducts.map((p) => p.id));
+  const hotSellingProducts = pickHotSelling(list, 6 + featuredIds.size)
+    .filter((p) => !featuredIds.has(p.id))
+    .slice(0, 6);
+  const shownIds = new Set([...featuredIds, ...hotSellingProducts.map((p) => p.id)]);
+  const justForYouProducts = list.filter((p) => !shownIds.has(p.id)).slice(0, 8);
 
   return (
     <div className="bg-[#F8FAFC] min-h-screen pb-12">
@@ -111,67 +117,72 @@ function Index() {
 
       <TrustFeaturesStrip />
 
-      {/* Invisible H1 for SEO keyword indexing without cluttering customer shopping experience */}
-      <h1 className="sr-only">
-        SmartZone — Smart Home, CCTV &amp; Electronics Store in Pakistan
-      </h1>
+      <section className="mx-auto mt-6 max-w-7xl px-4 sm:px-6">
+        <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">
+          SmartZone — Smart Home, CCTV &amp; Electronics in Pakistan
+        </h1>
+        <p className="mt-2 text-base text-slate-600">
+          Shop smart home devices and IoT sensors, or get a quote for{" "}
+          <Link to="/pcb" className="font-semibold text-[#0052B4] underline">
+            PCB design, fabrication and assembly
+          </Link>
+          .
+        </p>
+      </section>
 
       <HomeShopByCategories products={list} />
 
-      <HomePromoPair />
-
       {featuredProducts.length > 0 ? (
-        <section className="mx-auto max-w-7xl px-4 sm:px-6 mt-6">
+        <section className="mx-auto mt-8 max-w-7xl px-4 sm:mt-10 sm:px-6">
           <HomeSectionHeader
-            className="px-0 pt-0 pb-3 sm:pb-4"
-            title="Featured Products"
+            align="start"
+            title="Featured products"
             subtitle="Ready to ship across Pakistan."
             action={
-              <Link
-                to="/products"
-                className="text-xs font-bold text-[#0052B4] hover:underline inline-flex items-center gap-1"
-              >
-                Shop all <ChevronRight className="h-4 w-4" />
+              <Link to="/products" className={homeViewAllClass}>
+                View all →
               </Link>
             }
           />
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
             {featuredProducts.map((p, idx) => (
-              <ProductCard key={p.id} p={p} priority={idx === 0} />
+              // Phones show 4 cards (two rows) to keep the page short; "View all" has the rest.
+              <div key={p.id} className={idx >= 4 ? "hidden sm:block" : undefined}>
+                <ProductCard p={p} priority={idx === 0} />
+              </div>
             ))}
           </div>
         </section>
       ) : null}
 
-      <HomeHotSelling products={list} />
-      <HomeTopBrands products={list} />
+      <HomePromoPair />
 
-      {/* Just For You (Main Catalog Recommendation Section) */}
+      <HomeHotSelling items={hotSellingProducts} />
+
       {justForYouProducts.length >= 4 ? (
-        <section className="mx-auto max-w-7xl px-4 sm:px-6 mt-6">
+        <section className="mx-auto mt-8 max-w-7xl px-4 sm:mt-10 sm:px-6">
           <HomeSectionHeader
-            className="px-0 pt-0 pb-4"
-            title="Just For You"
-            subtitle="Based on popular demand in Pakistan."
+            align="start"
+            title="Just for you"
+            subtitle="Popular picks from across the store."
             action={
-              <Link
-                to="/products"
-                className="text-xs font-bold text-[#0052B4] hover:underline inline-flex items-center gap-1"
-              >
-                See All Catalog <ChevronRight className="h-4 w-4" />
+              <Link to="/products" className={homeViewAllClass}>
+                View all →
               </Link>
             }
           />
-
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-            {justForYouProducts.map((p) => (
-              <ProductCard key={p.id} p={p} />
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+            {justForYouProducts.map((p, idx) => (
+              <div key={p.id} className={idx >= 4 ? "hidden sm:block" : undefined}>
+                <ProductCard p={p} />
+              </div>
             ))}
           </div>
         </section>
       ) : null}
 
       <HomeSolutionsStrip />
+      <HomeTopBrands products={list} />
     </div>
   );
 }

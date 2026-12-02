@@ -67,9 +67,9 @@ const pcbSearchSchema = z.object({
     .optional(),
 });
 
-const PCB_TITLE = "PCB Design & Assembly Pakistan | SmartZone";
+const PCB_TITLE = "PCB Design, Fabrication & Assembly in Pakistan | SmartZone";
 const PCB_DESCRIPTION =
-  "SmartZone PCB services — schematic design, PCB layout, fabrication, SMT assembly, and component sourcing in Pakistan. Upload Gerbers and request a quote on smartzone.pk.";
+  "Get PCB design, fabrication and SMT assembly in Pakistan with SmartZone. Upload Gerber files, a BOM and a placement list to request a quote online.";
 
 const PCB_FAQ = [
   {
@@ -115,7 +115,7 @@ export const Route = createFileRoute("/pcb")({
             name: PCB_TITLE,
             description: PCB_DESCRIPTION,
             path: "/pcb",
-            cssSelectors: [".sz-aeo-answer", "h1"],
+            cssSelectors: [".sz-aeo-answer", ".sz-aeo-faq", "h1"],
           }),
         ),
         ldJsonScript(faqPageJsonLd([...PCB_FAQ])),
@@ -807,6 +807,22 @@ function PcbPage() {
               </div>
             ))}
           </div>
+        </PageContainer>
+      </section>
+
+      <section className="bg-white py-10 sm:py-14" aria-labelledby="pcb-faq-heading">
+        <PageContainer className="py-0 sm:py-0">
+          <h2 id="pcb-faq-heading" className="text-2xl font-bold text-slate-900 sm:text-3xl">
+            PCB fabrication and assembly FAQs
+          </h2>
+          <dl className="sz-aeo-faq mt-4 max-w-3xl divide-y divide-slate-200">
+            {PCB_FAQ.map(({ q, a }) => (
+              <div key={q} className="py-4">
+                <dt className="font-semibold text-slate-900">{q}</dt>
+                <dd className="mt-1 leading-relaxed text-slate-600">{a}</dd>
+              </div>
+            ))}
+          </dl>
         </PageContainer>
       </section>
 
