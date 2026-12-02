@@ -3,6 +3,7 @@
 Newest first. Each entry: date · task · author · summary · commits · open issues.
 
 ## 2026-12-02 · SEO hardening · Claude
+- Pushed commit `cdfe68f` and deployed successfully at 14:36 UTC; live routes include `/sitemap.xml`, `/robots.txt`, and `/llms-full.txt`.
 - Added `noindex,nofollow` metadata to Admin, Vendor, Account, Setup, 403, and auth callback routes.
 - Removed redirecting category query URLs from the build-time sitemap.
 - Fixed quote-only and obsolete product JSON-LD so it does not emit invalid zero-price offers.

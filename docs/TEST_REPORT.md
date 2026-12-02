@@ -11,6 +11,10 @@ Newest first. Record command, result and commit for every task.
 | Changed SEO lint | `npx eslint ...SEO files...` | PASS |
 | Production build | `npm run build` | PASS |
 | Sitemap generation | `node scripts/generate-sitemap.mjs` | PASS — 457 URLs, 445 products |
+| SEO production deployment | `npm run deploy` | PASS — Cloudflare deployment created at 14:36 UTC |
+| Live robots | `curl -I https://smartzone.pk/robots.txt` | PASS — HTTP 200 |
+| Live sitemap | `curl -I https://smartzone.pk/sitemap.xml` | PASS — HTTP 200 |
+| Live AI discovery | `curl -I https://smartzone.pk/llms-full.txt` | PASS — HTTP 200 |
 
 ## Production release — 2026-12-02
 
