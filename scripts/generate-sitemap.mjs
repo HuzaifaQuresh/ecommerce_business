@@ -92,6 +92,7 @@ function extractSlugs(filePath) {
 
 const entries = [
   urlEntry(`${SITE}/`, "1.0", "daily"),
+  urlEntry(`${SITE}/smartzone`, "0.95", "weekly"),
   urlEntry(`${SITE}/products`, "0.9", "daily"),
   urlEntry(`${SITE}/iot-solutions`, "0.9", "weekly"),
   urlEntry(`${SITE}/pcb`, "0.9", "weekly"),

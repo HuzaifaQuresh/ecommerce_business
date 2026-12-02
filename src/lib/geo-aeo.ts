@@ -16,7 +16,17 @@ export const BRAND_ENTITY = {
   phonePrimary: "+92 332 3059259",
   phoneSecondary: "+92 312 5012936",
   address: "Blue Area, Islamabad, Pakistan",
-  areaServed: ["Islamabad", "Rawalpindi", "Lahore", "Karachi", "Peshawar", "Faisalabad", "Multan", "Quetta", "Pakistan (nationwide COD)"],
+  areaServed: [
+    "Islamabad",
+    "Rawalpindi",
+    "Lahore",
+    "Karachi",
+    "Peshawar",
+    "Faisalabad",
+    "Multan",
+    "Quetta",
+    "Pakistan (nationwide COD)",
+  ],
   categories: [
     "IoT sensors",
     "Zigbee sensors",
@@ -30,6 +40,7 @@ export const BRAND_ENTITY = {
   ],
   keyUrls: [
     { title: "Homepage", url: `${SITE_ORIGIN}/` },
+    { title: "About SmartZone Pakistan", url: `${SITE_ORIGIN}/smartzone` },
     { title: "IoT sensors", url: `${SITE_ORIGIN}/iot-sensors` },
     { title: "Smart home", url: `${SITE_ORIGIN}/smart-home` },
     { title: "IoT solutions & site survey", url: `${SITE_ORIGIN}/iot-solutions` },
@@ -144,7 +155,6 @@ ${faq}
 - Full product sitemap: ${SITE_ORIGIN}/sitemap.xml
 `;
 }
-
 
 export const IOT_SOLUTIONS_AEO_FAQ: { q: string; a: string }[] = [
   {

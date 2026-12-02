@@ -2,6 +2,12 @@
 
 Newest first. Each entry: date · task · author · summary · commits · open issues.
 
+## 2026-12-02 · GEO brand authority · Claude
+- Added a dedicated `/smartzone` SmartZone Pakistan brand page.
+- Added exact brand, Islamabad, Pakistan, IoT, and PCB entity facts with Organization, FAQ, and breadcrumb JSON-LD.
+- Added `/smartzone` to sitemap and AI discovery files.
+- Verification: full suite 50/50; focused SEO suite 6/6; production build passed.
+
 ## 2026-12-02 · SEO hardening · Claude
 - Pushed commit `cdfe68f` and deployed successfully at 14:36 UTC; live routes include `/sitemap.xml`, `/robots.txt`, and `/llms-full.txt`.
 - Added `noindex,nofollow` metadata to Admin, Vendor, Account, Setup, 403, and auth callback routes.

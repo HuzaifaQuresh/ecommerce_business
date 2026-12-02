@@ -63,6 +63,7 @@ test("site discovery files include production sitemap and AI context", () => {
 
   assert.match(robots, /Sitemap: https:\/\/smartzone\.pk\/sitemap\.xml/);
   assert.match(sitemap, /<loc>https:\/\/smartzone\.pk\/<\/loc>/);
+  assert.match(sitemap, /<loc>https:\/\/smartzone\.pk\/smartzone<\/loc>/);
   assert.ok(existsSync("public/llms.txt"));
   assert.ok(existsSync("public/llms-full.txt"));
 });

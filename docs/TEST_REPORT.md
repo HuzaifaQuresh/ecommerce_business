@@ -15,6 +15,7 @@ Newest first. Record command, result and commit for every task.
 | Live robots | `curl -I https://smartzone.pk/robots.txt` | PASS — HTTP 200 |
 | Live sitemap | `curl -I https://smartzone.pk/sitemap.xml` | PASS — HTTP 200 |
 | Live AI discovery | `curl -I https://smartzone.pk/llms-full.txt` | PASS — HTTP 200 |
+| GEO brand page | `/smartzone` build + sitemap entry | PASS — sitemap contains 458 URLs, including `/smartzone` |
 
 ## Production release — 2026-12-02
 

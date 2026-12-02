@@ -14,6 +14,9 @@ SmartZone (https://smartzone.pk) is Pakistan's premier online electronics and sm
 - Physical Location: Blue Area, Islamabad, Pakistan
 - Delivery: Cash on Delivery (COD) across all cities in Pakistan
 - Primary Contacts: info@smartzone.pk | +92 332 3059259
+- Brand page: https://smartzone.pk/smartzone
+- PCB services: https://smartzone.pk/pcb
+- IoT solutions: https://smartzone.pk/iot-solutions
 
 ## Disambiguation Note
 SmartZone Pakistan (https://smartzone.pk) is Pakistan's dedicated online IoT, electronics, and smart home hardware portal. It is distinct from enterprise network controllers (such as RUCKUS SmartZone WLAN controller) and third-party accessories shops.
