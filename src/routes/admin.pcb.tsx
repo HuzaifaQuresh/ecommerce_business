@@ -1,3 +1,4 @@
+import { SecurePcbDownload } from "@/components/admin/SecurePcbDownload";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
@@ -46,8 +47,6 @@ import {
   RefreshCw,
   Reply,
   Trash2,
-  Download,
-  Copy,
 } from "lucide-react";
 
 export const Route = createFileRoute("/admin/pcb")({
@@ -415,58 +414,12 @@ function AdminPcbQuotes() {
                             ) : null}
                           </div>
                           <p className="mt-0.5 truncate text-xs text-muted-foreground max-w-sm sm:max-w-md">
-                            {attachment.url}
+                            Private file · download link valid 10 minutes
                           </p>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2 shrink-0">
-                        <Button
-                          asChild
-                          size="sm"
-                          className="min-h-[40px] bg-[#0052B4] hover:bg-[#003E8A] text-white font-bold px-4 shadow-sm"
-                        >
-                          <a
-                            href={attachment.downloadUrl}
-                            download={attachment.fileName || "gerbers.zip"}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            <Download className="mr-2 h-4 w-4" />
-                            Download ZIP
-                          </a>
-                        </Button>
-
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="min-h-[40px] bg-white border-slate-200"
-                          title="Copy download link"
-                          onClick={() => {
-                            void navigator.clipboard.writeText(attachment.downloadUrl);
-                            toast.success("Download URL copied to clipboard");
-                          }}
-                        >
-                          <Copy className="h-4 w-4 text-slate-600" />
-                        </Button>
-
-                        <Button
-                          asChild
-                          variant="ghost"
-                          size="sm"
-                          className="min-h-[40px] text-slate-500 hover:text-slate-800"
-                          title="Open link in browser"
-                        >
-                          <a
-                            href={attachment.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            <ExternalLink className="h-4 w-4" />
-                          </a>
-                        </Button>
-                      </div>
+                      <SecurePcbDownload fileRef={attachment.ref} fileName={attachment.fileName} />
                     </div>
                   </div>
                 ) : null}

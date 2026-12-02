@@ -42,6 +42,8 @@ export const getServerProductsFn = createServerFn({ method: "GET" }).handler(asy
 export const saveServerProductFn = createServerFn({ method: "POST" })
   .validator((product: ProductRow) => product)
   .handler(async ({ data: product }) => {
+    const { requireStaff } = await import("@/lib/server-auth");
+    await requireStaff();
     const list = [...loadServerProductsFromFile()];
     const index = list.findIndex(
       (p) => p.id === product.id || (product.slug && p.slug === product.slug),
@@ -58,6 +60,8 @@ export const saveServerProductFn = createServerFn({ method: "POST" })
 export const deleteServerProductFn = createServerFn({ method: "POST" })
   .validator((data: { id: string }) => data)
   .handler(async ({ data }) => {
+    const { requireStaff } = await import("@/lib/server-auth");
+    await requireStaff();
     const list = loadServerProductsFromFile().filter((p) => p.id !== data.id && p.slug !== data.id);
     persistServerProducts(list);
     return list;

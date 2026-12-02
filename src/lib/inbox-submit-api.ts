@@ -1,4 +1,5 @@
 import { recordPcbInboxMessage, type PcbFileRef } from "@/lib/pcb-inbox-record";
+import { sanitizeAttachmentRef } from "@/lib/pcb-file-ref";
 
 function json(status: number, body: Record<string, unknown>) {
   return new Response(JSON.stringify(body), {
@@ -58,13 +59,20 @@ export async function handleInboxSubmit(request: Request): Promise<Response> {
     return json(400, { ok: false, error: "Message / specs are required" });
   }
 
-  const attachments: PcbFileRef[] = Array.isArray(payload.attachments)
-    ? payload.attachments.filter((a) => a?.url)
-    : [];
-  if (payload.attachment_url && !attachments.some((attachment) => attachment.url === payload.attachment_url)) {
+  // Only references to files we stored ourselves are accepted — never arbitrary links
+  // (they would show up as clickable "attachments" in the staff inbox and emails).
+  const rawAttachments: PcbFileRef[] = Array.isArray(payload.attachments) ? payload.attachments.slice(0, 10) : [];
+  if (payload.attachment_url) {
+    rawAttachments.push({ url: payload.attachment_url, name: payload.attachment_name || "attachment.zip" });
+  }
+  const attachments: PcbFileRef[] = [];
+  for (const a of rawAttachments) {
+    const ref = sanitizeAttachmentRef(a?.url);
+    if (!ref || attachments.some((x) => x.url === ref)) continue;
     attachments.push({
-      url: payload.attachment_url,
-      name: payload.attachment_name || "attachment.zip",
+      url: ref,
+      name: String(a?.name || "attachment.zip").slice(0, 120),
+      size: Number.isFinite(Number(a?.size)) ? Number(a?.size) : undefined,
     });
   }
 

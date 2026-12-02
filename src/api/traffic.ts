@@ -18,6 +18,8 @@ export const recordVisit = createServerFn({ method: "POST" })
 
 export const fetchTrafficStats = createServerFn({ method: "GET" }).handler(
   async (): Promise<TrafficStats> => {
+    const { requireStaff } = await import("@/lib/server-auth");
+    await requireStaff();
     const kv = await trafficKv();
     return loadTrafficStats(kv);
   },

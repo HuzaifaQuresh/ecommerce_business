@@ -1,3 +1,4 @@
+import { SecurePcbDownload } from "@/components/admin/SecurePcbDownload";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
@@ -39,7 +40,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
-import { AlertTriangle, Inbox, Mail, RefreshCw, Reply, Send, Trash2, FileArchive, Download, Copy, ExternalLink } from "lucide-react";
+import { AlertTriangle, Inbox, Mail, RefreshCw, Reply, Send, Trash2, FileArchive } from "lucide-react";
 import { buildGmailComposeUrl } from "@/lib/gmail-compose";
 
 export const Route = createFileRoute("/admin/inbox")({
@@ -605,41 +606,12 @@ function ThreadDetail({
                             ) : null}
                           </div>
                           <p className="text-[11px] text-muted-foreground truncate mt-0.5 max-w-sm">
-                            {attachment.url}
+                            Private file · download link valid 10 minutes
                           </p>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2 shrink-0">
-                        <Button
-                          asChild
-                          size="sm"
-                          className="bg-[#0052B4] hover:bg-[#003D86] text-white font-semibold shadow-xs"
-                        >
-                          <a
-                            href={attachment.downloadUrl}
-                            download={attachment.fileName || "attachment.zip"}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            <Download className="mr-1.5 h-3.5 w-3.5" />
-                            Download ZIP
-                          </a>
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="bg-white border-slate-200"
-                          title="Copy download link"
-                          onClick={() => {
-                            void navigator.clipboard.writeText(attachment.downloadUrl);
-                            toast.success("Download link copied");
-                          }}
-                        >
-                          <Copy className="h-3.5 w-3.5 text-slate-600" />
-                        </Button>
-                      </div>
+                      <SecurePcbDownload fileRef={attachment.ref} fileName={attachment.fileName} />
                     </div>
                   </div>
                 );

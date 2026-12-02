@@ -1,6 +1,7 @@
 import { createInboxMessage, saveInboxMessage } from "@/lib/inbox-store";
 import type { InboxLeadMeta } from "@/lib/inbox";
 
+/** `url` holds a private storage reference (`pcb-file://pcb-files/…`), not a public link. */
 export type PcbFileRef = { name: string; url: string; size?: number };
 
 function formatBytes(n: number): string {
@@ -21,7 +22,7 @@ export function formatPcbAttachmentBlock(files: PcbFileRef[]): string {
     .filter((f) => f.url)
     .map((f) => {
       const sizeStr = f.size != null ? formatBytes(f.size) : "";
-      return `Attachment: ${f.name || "upload.zip"}${sizeStr ? ` (${sizeStr})` : ""}\n${f.url}`;
+      return `Attachment: ${f.name || "upload.zip"}${sizeStr ? ` (${sizeStr})` : ""}\nFile: ${f.url}`;
     })
     .join("\n\n");
 }
@@ -76,7 +77,12 @@ export async function recordPcbInboxMessage(opts: {
     const { notifyAdminInbox } = await import("@/lib/send-admin-email");
     await notifyAdminInbox({
       subject: `PCB quote: ${subject}`,
-      body: `From: ${name} <${row.from_email}>\n\n${body}`,
+      // Files are private: the email points staff to the admin panel (signed download there).
+      body: `From: ${name} <${row.from_email}>\n\n${body}${
+        opts.attachments?.length
+          ? "\n\nAttached files are stored privately — download them from Admin → PCB quotes: https://smartzone.pk/admin/pcb"
+          : ""
+      }`,
       replyTo: email.includes("@") ? email : undefined,
     });
   } catch (e) {

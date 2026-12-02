@@ -1,3 +1,5 @@
+import { findPcbRefInText } from "@/lib/pcb-file-ref";
+
 export type InboxSource =
   | "inbound_email"
   | "contact_form"
@@ -160,41 +162,37 @@ export function isSiteSurveyMessage(row: InboxMessage): boolean {
 }
 
 /** Extract Gerber/ZIP attachment URL pasted into a PCB quote body. */
+/**
+ * PCB attachment in a stored message. Only our own private storage references are recognised
+ * (`pcb-file://…` or legacy Supabase links to pcb-quotes/) — customer-typed links never become
+ * a "Download" button. Downloads go through getPcbFileDownloadUrl (staff-only signed URL).
+ */
 export function pcbAttachmentFromBody(body: string): {
-  url: string;
+  /** Storage reference to pass to getPcbFileDownloadUrl. */
+  ref: string;
+  /** Short label for display (bucket/path, never a usable public link). */
+  display: string;
   fileName?: string;
   size?: string;
-  downloadUrl: string;
 } | null {
   if (!body) return null;
-  const urlMatch = body.match(/https?:\/\/\S+/i);
-  if (!urlMatch) return null;
-  const url = urlMatch[0].replace(/[)>,.\]]+$/, "");
-
-  const isArchiveUrl =
-    /\.(zip|rar|tar|gz|bin)($|\?)/i.test(url) ||
-    url.includes("/pcb-quotes/") ||
-    url.includes("/pcb-files/");
-  const hasAttachmentTag = /(?:Attachment|Gerber File|BOM File|CPL File):/i.test(body);
-  if (!isArchiveUrl && !hasAttachmentTag) return null;
+  const found = findPcbRefInText(body);
+  if (!found) return null;
 
   const nameMatch = body.match(/(?:Attachment|Gerber File|BOM File|CPL File):\s*(.+?)\s*(?:\(|\n|$)/i);
   let fileName = nameMatch?.[1]?.trim();
-  if (!fileName) {
-    const segments = url.split("/");
-    const lastSeg = segments[segments.length - 1]?.split("?")[0];
-    fileName = lastSeg?.replace(/^\d+-/, "") || "attachment.zip";
+  if (!fileName || /^(pcb-file:\/\/|https?:\/\/)/i.test(fileName)) {
+    const lastSeg = found.ref.path.split("/").pop() ?? "";
+    fileName = lastSeg.replace(/^[0-9a-f-]{36}-/i, "").replace(/^\d+-/, "") || "attachment.zip";
   }
-
   const sizeMatch = body.match(/Attachment:\s*.+?\((.+?)\)/i);
-  const size = sizeMatch?.[1]?.trim();
 
-  // Supabase Storage supports ?download=filename to force a direct attachment download
-  const downloadUrl = url.includes("?")
-    ? `${url}&download=${encodeURIComponent(fileName)}`
-    : `${url}?download=${encodeURIComponent(fileName)}`;
-
-  return { url, fileName, size, downloadUrl };
+  return {
+    ref: found.raw,
+    display: `${found.ref.bucket}/${found.ref.path}`,
+    fileName,
+    size: sizeMatch?.[1]?.trim(),
+  };
 }
 
 export function surveyStageOf(row: InboxMessage): SurveyStage {

@@ -9,6 +9,7 @@ import { handleInboxSubmit } from "./lib/inbox-submit-api";
 import { handleGerberAnalyze } from "./lib/gerber-analyze-api";
 import { handleLcscMatch } from "./lib/lcsc-analyze-api";
 import { handlePcbUpload } from "./lib/pcb-upload-api";
+import { handleStripeWebhook } from "./lib/stripe-webhook-api";
 import { legacySeoRedirect } from "./lib/legacy-seo";
 import { serveSitemap, tryServeSeoDocument } from "./lib/seo-documents";
 
@@ -38,6 +39,9 @@ const errorMiddleware = createMiddleware().server(async ({ next, request }) => {
     }
     if (pathname === "/api/lcsc-match") {
       return applyHttpCachePolicy(request, await handleLcscMatch(request));
+    }
+    if (pathname === "/api/stripe-webhook") {
+      return applyHttpCachePolicy(request, await handleStripeWebhook(request));
     }
     if (pathname === "/sitemap.xml" || pathname === "/sitemap.xml/") {
       return applyHttpCachePolicy(request, await serveSitemap());

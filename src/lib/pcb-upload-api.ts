@@ -1,7 +1,12 @@
-const MAX_BYTES = 50 * 1024 * 1024;
-const ALLOWED_EXT = /\.(zip|rar|xlsx|xls|csv|txt)$/i;
-const GERBER_EXT = /\.zip$/i;
-const BUCKET_NAME = "pcb-files";
+import { hydrateSupabaseServerEnv } from "@/lib/hydrate-server-env";
+import {
+  PCB_BUCKET,
+  PCB_UPLOAD_EXT,
+  PCB_UPLOAD_MAX_BYTES,
+  newPcbObjectPath,
+  sniffMatchesExtension,
+  toPcbRef,
+} from "@/lib/pcb-file-ref";
 
 function json(status: number, body: Record<string, unknown>) {
   return new Response(JSON.stringify(body), {
@@ -13,53 +18,52 @@ function json(status: number, body: Record<string, unknown>) {
   });
 }
 
-function safeFileName(name: string): string {
-  return (
-    name
-      .toLowerCase()
-      .replace(/[^a-z0-9._-]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 80) || "attachment.zip"
-  );
-}
+const CONTENT_TYPES: Record<string, string> = {
+  zip: "application/zip",
+  rar: "application/vnd.rar",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  xls: "application/vnd.ms-excel",
+  csv: "text/csv",
+  txt: "text/plain",
+};
 
 let bucketEnsured = false;
-async function ensureBucket(admin: any) {
+/** Make sure the bucket exists and is PRIVATE (also flips an old public bucket to private). */
+async function ensurePrivateBucket(admin: any) {
   if (bucketEnsured) return;
   try {
-    const { data: buckets } = await admin.storage.listBuckets();
-    const exists =
-      Array.isArray(buckets) &&
-      buckets.some((b: any) => b.name === BUCKET_NAME || b.id === BUCKET_NAME);
-    if (!exists) {
-      await admin.storage.createBucket(BUCKET_NAME, {
-        public: true,
-        fileSizeLimit: MAX_BYTES,
+    const { data: bucket } = await admin.storage.getBucket(PCB_BUCKET);
+    if (!bucket) {
+      await admin.storage.createBucket(PCB_BUCKET, {
+        public: false,
+        fileSizeLimit: PCB_UPLOAD_MAX_BYTES,
+      });
+    } else if (bucket.public) {
+      await admin.storage.updateBucket(PCB_BUCKET, {
+        public: false,
+        fileSizeLimit: PCB_UPLOAD_MAX_BYTES,
       });
     }
     bucketEnsured = true;
   } catch (e) {
-    console.warn("ensureBucket pcb-files note:", e);
+    console.warn("ensurePrivateBucket pcb-files:", e);
   }
 }
 
-import { hydrateSupabaseServerEnv } from "@/lib/hydrate-server-env";
-
-/** Public POST /api/pcb-upload - ZIP/RAR for PCB quote attachments (max 50MB). */
+/**
+ * Public POST /api/pcb-upload — customer PCB quote attachments (≤ 50 MB).
+ * Files go to the PRIVATE `pcb-files` bucket; the response carries a storage reference, not a URL.
+ * Staff download through short-lived signed URLs (src/api/pcb-files.ts).
+ */
 export async function handlePcbUpload(request: Request): Promise<Response> {
   hydrateSupabaseServerEnv();
-  if (request.method === "OPTIONS") {
-    return new Response(null, {
-      status: 204,
-      headers: {
-        "access-control-allow-origin": "*",
-        "access-control-allow-methods": "POST, OPTIONS",
-        "access-control-allow-headers": "content-type",
-      },
-    });
-  }
   if (request.method !== "POST") {
     return json(405, { ok: false, error: "Method not allowed" });
+  }
+
+  const declared = Number(request.headers.get("content-length") || 0);
+  if (declared > PCB_UPLOAD_MAX_BYTES + 1024 * 1024) {
+    return json(413, { ok: false, error: "File must be 50MB or smaller" });
   }
 
   let form: FormData;
@@ -73,84 +77,55 @@ export async function handlePcbUpload(request: Request): Promise<Response> {
   if (!(file instanceof File)) {
     return json(400, { ok: false, error: "Choose a .ZIP, .RAR, .XLSX, .CSV, or .TXT file" });
   }
-  const uploadType = String(form.get("upload_type") || "");
-  if (uploadType === "gerber" && !GERBER_EXT.test(file.name)) {
-    const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
-    const looksZip =
-      head[0] === 0x50 &&
-      head[1] === 0x4b &&
-      (head[2] === 0x03 || head[2] === 0x05 || head[2] === 0x07);
-    if (!looksZip) {
-      return json(400, {
-        ok: false,
-        error: "Gerber uploads must be a .zip archive (standard PCB fab export).",
-      });
-    }
+  if (!PCB_UPLOAD_EXT.test(file.name)) {
+    return json(400, { ok: false, error: "Only .ZIP, .RAR, .XLSX, .CSV, or .TXT files are accepted" });
   }
-  if (!ALLOWED_EXT.test(file.name)) {
-    return json(400, {
-      ok: false,
-      error: "Only .ZIP, .RAR, .XLSX, .CSV, or .TXT files are accepted",
-    });
-  }
-  if (file.size <= 0) {
-    return json(400, { ok: false, error: "File is empty" });
-  }
-  if (file.size > MAX_BYTES) {
+  if (file.size <= 0) return json(400, { ok: false, error: "File is empty" });
+  if (file.size > PCB_UPLOAD_MAX_BYTES) {
     return json(400, { ok: false, error: "File must be 50MB or smaller" });
   }
 
+  const uploadType = String(form.get("upload_type") || "");
+  const head = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+  if (uploadType === "gerber" && !/\.zip$/i.test(file.name)) {
+    return json(400, { ok: false, error: "Gerber uploads must be a .zip archive (standard PCB fab export)." });
+  }
+  if (!sniffMatchesExtension(file.name, head)) {
+    return json(400, { ok: false, error: "The file content does not match its type. Please export it again." });
+  }
+
   try {
-    // A shared module-level client reuses promises from earlier requests, which Workers rejects
-    // ("promise was created by a request that has since ended"). Create one per upload.
+    // One client per upload: Workers reject promises reused across requests.
     const { createSupabaseAdminClient } = await import("@/integrations/supabase/client.server");
     const supabaseAdmin = createSupabaseAdminClient();
-    await ensureBucket(supabaseAdmin);
+    await ensurePrivateBucket(supabaseAdmin);
 
+    const ext = file.name.toLowerCase().split(".").pop() ?? "";
+    const path = newPcbObjectPath(file.name);
     const bytes = new Uint8Array(await file.arrayBuffer());
-    const path = `pcb-quotes/${Date.now()}-${safeFileName(file.name)}`;
 
-    // Attempt upload to dedicated pcb-files bucket
-    let uploadRes = await supabaseAdmin.storage.from(BUCKET_NAME).upload(path, bytes, {
-      cacheControl: "86400",
+    // No fallback to another bucket: a failed private upload must never land somewhere public.
+    const { error } = await supabaseAdmin.storage.from(PCB_BUCKET).upload(path, bytes, {
+      cacheControl: "0",
       upsert: false,
-      contentType: file.type || "application/octet-stream",
+      contentType: CONTENT_TYPES[ext] ?? "application/octet-stream",
     });
-
-    let targetBucket = BUCKET_NAME;
-
-    // If pcb-files bucket failed, fallback to product-images
-    if (uploadRes.error) {
-      console.warn(
-        "pcb-files upload failed, attempting fallback to product-images:",
-        uploadRes.error.message,
-      );
-      uploadRes = await supabaseAdmin.storage.from("product-images").upload(path, bytes, {
-        cacheControl: "86400",
-        upsert: false,
-        contentType: "application/octet-stream",
+    if (error) {
+      console.warn("pcb upload failed:", error.message);
+      return json(500, {
+        ok: false,
+        error: "Upload failed. Your quote still works — attach the file by email or WhatsApp.",
       });
-      targetBucket = "product-images";
     }
 
-    if (uploadRes.error) {
-      console.warn("pcb upload failed completely:", uploadRes.error.message);
-      return json(500, { ok: false, error: `Upload storage error: ${uploadRes.error.message}` });
-    }
-
-    const { data } = supabaseAdmin.storage.from(targetBucket).getPublicUrl(path);
-
-    return json(200, {
-      ok: true,
-      url: data.publicUrl,
-      fileName: file.name,
-      size: file.size,
-    });
-  } catch (err: any) {
+    const ref = toPcbRef(path);
+    // `url` kept for older browser tabs; it now holds the private reference, not a public link.
+    return json(200, { ok: true, ref, url: ref, fileName: file.name, size: file.size });
+  } catch (err) {
     console.warn("pcb upload error", err);
     return json(500, {
       ok: false,
-      error: err?.message || "Upload failed. Try again or email Gerbers after submitting.",
+      error: "Upload failed. Try again or email Gerbers after submitting.",
     });
   }
 }

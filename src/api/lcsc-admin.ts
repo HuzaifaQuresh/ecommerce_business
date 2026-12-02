@@ -10,6 +10,8 @@ import {
 } from "@/lib/lcsc-application";
 
 export const getLcscIntegrationStatus = createServerFn({ method: "GET" }).handler(async () => {
+    const { requireStaff } = await import("@/lib/server-auth");
+    await requireStaff();
   const { getLcscApiStatus } = await import("@/lib/lcsc-api");
   const { getOutboundMailHealth } = await import("@/lib/send-admin-email");
   const [lcsc, mail] = await Promise.all([getLcscApiStatus(), getOutboundMailHealth()]);

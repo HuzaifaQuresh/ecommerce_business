@@ -155,6 +155,8 @@ export const submitInboxLead = createServerFn({ method: "POST" })
   });
 
 export const fetchOutboundMailHealth = createServerFn({ method: "GET" }).handler(async () => {
+    const { requireStaff } = await import("@/lib/server-auth");
+    await requireStaff();
   const { getOutboundMailHealth } = await import("@/lib/send-admin-email");
   return getOutboundMailHealth();
 });
@@ -162,6 +164,8 @@ export const fetchOutboundMailHealth = createServerFn({ method: "GET" }).handler
 export const fetchInboxMessages = createServerFn({ method: "GET" })
   .validator((d: { fresh?: number } | undefined) => d ?? {})
   .handler(async () => {
+    const { requireStaff } = await import("@/lib/server-auth");
+    await requireStaff();
     const kv = await inboxKv();
     return listInboxMessages(kv);
   });
@@ -169,6 +173,8 @@ export const fetchInboxMessages = createServerFn({ method: "GET" })
 export const updateInboxStatus = createServerFn({ method: "POST" })
   .validator((d: { id: string; status: InboxStatus }) => d)
   .handler(async ({ data }) => {
+    const { requireStaff } = await import("@/lib/server-auth");
+    await requireStaff();
     const kv = await inboxKv();
     const updated = await updateInboxMessage(kv, data.id, data.status);
     // Already deleted / eventual consistency — treat as no-op so UI does not toast "Message not found"
@@ -179,6 +185,8 @@ export const updateInboxStatus = createServerFn({ method: "POST" })
 export const deleteInboxMessageFn = createServerFn({ method: "POST" })
   .validator((d: { id: string }) => d)
   .handler(async ({ data }) => {
+    const { requireStaff } = await import("@/lib/server-auth");
+    await requireStaff();
     const kv = await inboxKv();
     await deleteInboxMessage(kv, data.id);
     return { ok: true as const };
@@ -252,6 +260,8 @@ export const updateSiteSurveyFn = createServerFn({ method: "POST" })
     }) => d,
   )
   .handler(async ({ data }) => {
+    const { requireStaff } = await import("@/lib/server-auth");
+    await requireStaff();
     const kv = await inboxKv();
     const metaPatch: InboxLeadMeta = {};
     if (data.survey_stage) {

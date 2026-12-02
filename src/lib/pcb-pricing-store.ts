@@ -18,8 +18,9 @@ export const getPcbPricingRates = createServerFn({ method: "GET" }).handler(asyn
 export const savePcbPricingRates = createServerFn({ method: "POST" })
   .inputValidator((data: PcbPricingRates) => data)
   .handler(async ({ data }) => {
-    const { requireCustomerEmailActor } = await import("@/lib/staff-email-actor");
-    await requireCustomerEmailActor();
+    // Pricing is an admin setting (was wrongly gated on the email-send permission — SA-11).
+    const { requireStaff } = await import("@/lib/server-auth");
+    await requireStaff();
     const { updateSiteSetting } = await import("@/api/settings");
     await updateSiteSetting(PCB_PRICING_KEY, data);
     return { ok: true as const };
