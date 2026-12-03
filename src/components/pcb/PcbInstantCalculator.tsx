@@ -543,6 +543,10 @@ export function PcbInstantCalculator({
       if (type === "bom") {
         try {
           const parsed = await parseBomBytes(await file.arrayBuffer(), file.name);
+          if (parsed.wrongFile) {
+            toast.error(parsed.warnings[0] || "This is not a BOM file.");
+            return;
+          }
           setBomRows(parsed.rows);
           if (!parsed.rows.length) {
             toast.warning(parsed.warnings[0] || "No parts found in this BOM file.");
@@ -558,6 +562,12 @@ export function PcbInstantCalculator({
       if (type === "cpl") {
         try {
           const parsed = await parseCplBytes(await file.arrayBuffer(), file.name);
+          if (parsed.wrongFile && parsed.rows.length) {
+            toast.error(
+              "This file has no X/Y position columns, so it is not a placement (CPL) file. If it is your parts list, upload it in the BOM box.",
+            );
+            return;
+          }
           setCplRows(parsed.rows);
           setCplParseWarnings(parsed.warnings);
           if (!parsed.rows.length) {

@@ -109,3 +109,44 @@ test("upload check accepts UTF-16 text and .pos, still rejects HTML", () => {
   const binary = new Uint8Array([0x4d, 0x5a, 0x00, 0x90, 0x00, 0x03, 0x00, 0x00]);
   assert.equal(sniffMatchesExtension("bom.csv", binary), false);
 });
+
+// Real customer export (Part ID header, "IR SEN" designator with a space, unnamed notes column).
+const PARTID_BOM =
+  "Part ID,Value,Package,\n" +
+  "U1,UG2864HSWEG01,1X3007MM,\n" +
+  "IR SEN,TSOP1738,TSOP1738,Leave\n" +
+  "C1,1.0u,CAPC1608X87,\n" +
+  'SCLSDA,,SIL-100-02,"2 pin angle 90, L shape "\n';
+const PARTID_CPL =
+  "Part ID,X,Y,Rotation,Layer\n" +
+  "U1,34.45,13.2,0,TOP\n" +
+  "IR SEN,55.5899,16.1,180,BOT\n" +
+  "C1,15.6,11.5,90,TOP\n" +
+  "SCLSDA,15.27,4.49999,0,TOP\n";
+
+test("'Part ID' header and 'IR SEN' designator: BOM and CPL match", async () => {
+  const bom = await parseBomBytes(utf8(PARTID_BOM), "boardBOM.csv");
+  const cpl = await parseCplBytes(utf8(PARTID_CPL), "boardCPL.csv");
+  assert.equal(bom.mapping.designator, "Part ID");
+  assert.equal(cpl.mapping.designator, "Part ID");
+  assert.deepEqual(bom.rows[1].refs, ["IR SEN"]);
+  assert.equal(bom.rows[1].qty, 1);
+  assert.equal(cpl.rows[1].side, "bottom");
+  const v = validateBomAgainstCpl(bom.rows, cpl.rows, BOARD);
+  assert.equal(v.ok, true, v.issues.join(" | "));
+});
+
+test("designator column is found by its contents when the header is unknown", async () => {
+  const bom = await parseBomBytes(utf8("Item,Val\nR1,10k\nC1 C2,100n\n"), "b.csv");
+  assert.equal(bom.mapping.designator, "Item");
+  assert.deepEqual(bom.rows[1].refs, ["C1", "C2"]);
+});
+
+test("a CPL in the BOM box (and a BOM in the CPL box) is flagged as the wrong file", async () => {
+  const wrongBom = await parseBomBytes(utf8(PARTID_CPL), "cpl.csv");
+  assert.equal(wrongBom.wrongFile, true);
+  const wrongCpl = await parseCplBytes(utf8(PARTID_BOM), "bom.csv");
+  assert.equal(wrongCpl.wrongFile, true);
+  const ok = await parseBomBytes(utf8(PARTID_BOM), "bom.csv");
+  assert.equal(Boolean(ok.wrongFile), false);
+});

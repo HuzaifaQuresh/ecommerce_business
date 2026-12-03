@@ -2,6 +2,15 @@
 
 Newest first. Record command, result and commit for every task.
 
+## PCB-BOMCPL-2 — 2026-12-03
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Owner BOM + CPL files (Part ID) | tsx script | 26 / 26 rows, validation PASS |
+| Full suite | `npm test` | 60 / 60 PASS |
+| BOM / CPL samples | `npm run test:pcb-samples` | ALL PASS |
+| Type-check | `npx tsc --noEmit -p .` | 259 = baseline, no new errors |
+
 ## Release — 2026-12-03 (PCB-BOMCPL + HOME-03)
 
 | Check | Command | Result |

@@ -3,7 +3,13 @@
  */
 
 import { dnpFromFlagColumns, isDnpValue, mentionsDnp } from "@/lib/pcba-markers";
-import { decodeTextFile, parseDelimitedText } from "@/lib/text-table";
+import {
+  decodeTextFile,
+  guessDesignatorColumn,
+  isCoordinateHeader,
+  looksLikeDesignator,
+  parseDelimitedText,
+} from "@/lib/text-table";
 
 export type BomRow = {
   designator: string;
@@ -27,13 +33,27 @@ export type BomParseResult = {
   headers: string[];
   mapping: Record<string, string>;
   warnings: string[];
+  /** The file has X/Y position columns and no part values: a CPL put in the BOM box. */
+  wrongFile?: boolean;
 };
 
 const HEADER_ALIASES: Record<
   keyof Omit<BomRow, "raw" | "qty" | "refs" | "qtyMissing" | "dnp">,
   string[]
 > = {
-  designator: ["designator", "reference", "ref", "refdes", "refs", "part ref"],
+  designator: [
+    "designator",
+    "designators",
+    "reference",
+    "reference designator",
+    "ref",
+    "refdes",
+    "ref des",
+    "refs",
+    "part ref",
+    "part id",
+    "partid",
+  ],
   mpn: [
     "mpn",
     "manufacturer part number",
@@ -81,12 +101,20 @@ function detectMapping(headers: string[]): Record<string, string> {
   return mapping;
 }
 
-/** Expand "R1,R2" / "R1 R2" / "R1;R2" into individual references (upper-cased). */
+/**
+ * Expand "R1,R2" / "R1 R2" / "R1;R2" into individual references (upper-cased).
+ * A name with a space that is not a list of designators ("IR SEN") stays one reference.
+ */
 export function splitDesignators(raw: string): string[] {
   return raw
-    .split(/[,;\s]+/)
-    .map((s) => s.trim().toUpperCase())
-    .filter(Boolean);
+    .split(/[,;]+/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .flatMap((part) => {
+      const words = part.split(/\s+/);
+      return words.length > 1 && words.every(looksLikeDesignator) ? words : [words.join(" ")];
+    })
+    .map((s) => s.toUpperCase());
 }
 
 function makeRow(
@@ -141,9 +169,29 @@ function buildBomFromTable(
 ): BomParseResult {
   const warnings: string[] = [];
   const mapping = { ...detectMapping(headers), ...mappingOverride };
-  if (!mapping.designator) warnings.push("Could not detect a Reference/Designator column.");
-  if (!mapping.mpn && !mapping.value)
-    warnings.push("No MPN or Value column — LCSC matching will be limited.");
+  if (!mapping.designator) {
+    const used = new Set(
+      Object.values(mapping)
+        .map((h) => headers.indexOf(h))
+        .filter((i) => i >= 0),
+    );
+    const guessed = guessDesignatorColumn(headers, dataRows, used);
+    if (guessed >= 0) mapping.designator = headers[guessed];
+  }
+  const looksLikeCpl =
+    headers.some((h) => isCoordinateHeader(h, "x")) &&
+    headers.some((h) => isCoordinateHeader(h, "y")) &&
+    !mapping.mpn &&
+    !mapping.value;
+  if (looksLikeCpl) {
+    warnings.push(
+      "This looks like a placement (CPL) file with X/Y positions, not a BOM. Please upload your parts list (BOM) here and the X/Y file in the CPL box.",
+    );
+  } else {
+    if (!mapping.designator) warnings.push("Could not detect a Reference/Designator column.");
+    if (!mapping.mpn && !mapping.value)
+      warnings.push("No MPN or Value column — LCSC matching will be limited.");
+  }
 
   const rows: BomRow[] = [];
   dataRows.forEach((cells, i) => {
@@ -156,7 +204,7 @@ function buildBomFromTable(
     rows.push(makeRow(raw, pick, `LINE${i + 2}`));
   });
 
-  return { rows, headers, mapping, warnings };
+  return { rows, headers, mapping, warnings, wrongFile: looksLikeCpl };
 }
 
 export async function parseBomBytes(

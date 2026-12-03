@@ -2,6 +2,13 @@
 
 Newest first. Each entry: date · task · author · summary · commits · open issues.
 
+## 2026-12-03 · PCB-BOMCPL-2 · Claude
+- Owner file test (Part ID header, "IR SEN" designator): BOM showed LINE2…, CPL had no designators.
+- Added "Part ID" / "Ref Des" aliases; designator column guessed from cell contents when the header is unknown.
+- Names with a space that are not a designator list ("IR SEN") stay one part.
+- Wrong-box guard: a CPL in the BOM box (or a BOM in the CPL box) is refused with a clear message.
+- Owner files now: 26 BOM parts, 26 placements, cross-check PASS. Tests 60/60. Not deployed.
+
 ## 2026-12-03 · HOME-03 · Claude
 - Removed the visible home intro ("SmartZone — Smart Home, CCTV & Electronics in Pakistan" + PCB line) at the owner's request; heading kept as screen-reader / SEO-only `sr-only` H1.
 - Lint clean; `npm test` 57/57. Not deployed.

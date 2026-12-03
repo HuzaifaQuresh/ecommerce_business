@@ -44,6 +44,56 @@ export function looksLikeUtf16Text(head: Uint8Array): boolean {
   return guessUtf16WithoutBom(head) !== null;
 }
 
+/** A single reference designator such as R1, C12, U3A, LED2, IRGV5. */
+const DESIGNATOR_RE = /^[A-Z]{1,6}_?\d{1,5}[A-Z]?$/i;
+
+export function looksLikeDesignator(s: string): boolean {
+  return DESIGNATOR_RE.test(s.trim());
+}
+
+/**
+ * When no header names the designator column, pick the column whose cells look like
+ * designators ("U1", "C1, C2"). Returns -1 when no column is convincing.
+ */
+export function guessDesignatorColumn(
+  headers: string[],
+  rows: string[][],
+  exclude: Set<number> = new Set(),
+): number {
+  let best = -1;
+  let bestRatio = 0;
+  for (let col = 0; col < headers.length; col += 1) {
+    if (exclude.has(col)) continue;
+    let filled = 0;
+    let hits = 0;
+    for (const r of rows) {
+      const cell = String(r[col] ?? "").trim();
+      if (!cell) continue;
+      filled += 1;
+      const tokens = cell.split(/[,;\s]+/).filter(Boolean);
+      if (tokens.length && tokens.every(looksLikeDesignator)) hits += 1;
+    }
+    if (filled < Math.max(1, rows.length * 0.5)) continue;
+    const ratio = hits / filled;
+    if (ratio >= 0.6 && ratio > bestRatio) {
+      best = col;
+      bestRatio = ratio;
+    }
+  }
+  return best;
+}
+
+/** Header looks like an X or Y coordinate column ("X", "Mid X", "PosX", "Center-X(mm)"). */
+export function isCoordinateHeader(header: string, axis: "x" | "y"): boolean {
+  const h = header
+    .trim()
+    .toLowerCase()
+    .replace(/\(.*?\)|\[.*?\]/g, "")
+    .replace(/[_\s-]+/g, " ")
+    .trim();
+  return new RegExp(`^(mid |pos ?|center ?|centroid |pcb |ref )?${axis}$`).test(h);
+}
+
 export type Delimiter = "\t" | "," | ";";
 
 /**
