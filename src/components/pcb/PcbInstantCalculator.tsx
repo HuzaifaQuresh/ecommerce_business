@@ -48,6 +48,7 @@ import { GerberAnalysisCard } from "@/components/pcb/GerberAnalysisCard";
 import { PCB_SAMPLE_PATHS, SAMPLE_BOM_CSV, SAMPLE_CPL_CSV } from "@/lib/pcb-sample-files";
 import { PcbOrderWizard, computePcbWizardStep } from "@/components/pcb/PcbOrderWizard";
 import { CplValidationReport } from "@/components/pcb/CplValidationReport";
+import { CplPlacementPreview } from "@/components/pcb/CplPlacementPreview";
 import { PcbQuoteBreakdown } from "@/components/pcb/PcbQuoteBreakdown";
 
 export type PcbSpecs = {
@@ -1972,6 +1973,20 @@ export function PcbInstantCalculator({
                               validation={bomCplValidation}
                               cplCount={cplRows.length}
                             />
+                            {cplRows.length > 0 &&
+                            gerberAnalysis &&
+                            (gerberAnalysis.topSvg || gerberAnalysis.bottomSvg) ? (
+                              <CplPlacementPreview
+                                topSvg={gerberAnalysis.topSvg}
+                                bottomSvg={gerberAnalysis.bottomSvg}
+                                cplRows={cplRows}
+                                bomRows={bomRows}
+                              />
+                            ) : cplRows.length > 0 ? (
+                              <p className="mt-1 text-[11px] text-slate-500">
+                                Upload your Gerber ZIP above to see the parts placed on the board.
+                              </p>
+                            ) : null}
                             {cplRows.length > 0 && !bomCplValidation ? (
                               <p className="mt-1 text-[11px] text-slate-500">
                                 Read {cplRows.length} placements

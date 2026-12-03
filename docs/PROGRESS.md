@@ -2,6 +2,12 @@
 
 Newest first. Each entry: date · task · author · summary · commits · open issues.
 
+## 2026-12-03 · PCB-PLACE · Component placement preview · Claude
+- New `CplPlacementPreview` (Top / Bottom tabs, names toggle, tap for details) draws every CPL part on the Gerber board preview with rotation mark; colours: in BOM, not in BOM / off board, do-not-place.
+- Pure mapping `src/lib/cpl-placement.ts`: pcb-stackup viewBox + mm/in units, Y flip, bottom mirror, auto-shift when CPL is measured from the board corner.
+- Verified on owner files (oledpcbupdateV1): 24 top + 2 bottom parts land on their pads; 0 off board.
+- Tests 64/64; tsc 259 = baseline; build OK. Not deployed.
+
 ## 2026-12-03 · PCB-BOMCPL-2 · Claude
 - Owner file test (Part ID header, "IR SEN" designator): BOM showed LINE2…, CPL had no designators.
 - Added "Part ID" / "Ref Des" aliases; designator column guessed from cell contents when the header is unknown.

@@ -2,6 +2,16 @@
 
 Newest first. Record command, result and commit for every task.
 
+## PCB-PLACE — 2026-12-03
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Placement mapping | `tests/cpl-placement.test.ts` | 4 / 4 PASS |
+| Owner board render (sharp PNG) | tsx script | top 24 + bottom 2 parts on pads, 0 outside |
+| Full suite | `npm test` | 64 / 64 PASS |
+| Type-check | `npx tsc --noEmit -p .` | 259 = baseline |
+| Build | `npm run build` | PASS |
+
 ## Release — 2026-12-03 (PCB-BOMCPL-2)
 
 | Check | Command | Result |
