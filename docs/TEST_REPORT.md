@@ -2,6 +2,13 @@
 
 Newest first. Record command, result and commit for every task.
 
+## Release — 2026-12-03 (PCB-PLACE + PCB-PLACE-3D)
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Production deploy | `npm run deploy` | PASS — version `ab660572` |
+| Live `/`, `/pcb` | curl | HTTP 200; placement preview code present in live bundle |
+
 ## PCB-PLACE — 2026-12-03
 
 | Check | Command | Result |
