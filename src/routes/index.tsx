@@ -111,18 +111,8 @@ function Index() {
 
       <TrustFeaturesStrip />
 
-      <section className="mx-auto mt-6 max-w-7xl px-4 sm:px-6">
-        <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">
-          SmartZone — Smart Home, CCTV &amp; Electronics in Pakistan
-        </h1>
-        <p className="mt-2 text-base text-slate-600">
-          Shop smart home devices and IoT sensors, or get a quote for{" "}
-          <Link to="/pcb" className="font-semibold text-[#0052B4] underline">
-            PCB design, fabrication and assembly
-          </Link>
-          .
-        </p>
-      </section>
+      {/* Page heading for search engines and screen readers only (not shown on screen). */}
+      <h1 className="sr-only">SmartZone — Smart Home, CCTV &amp; Electronics in Pakistan</h1>
 
       <HomeShopByCategories products={list} />
 

@@ -2,6 +2,10 @@
 
 Newest first. Each entry: date · task · author · summary · commits · open issues.
 
+## 2026-12-03 · HOME-03 · Claude
+- Removed the visible home intro ("SmartZone — Smart Home, CCTV & Electronics in Pakistan" + PCB line) at the owner's request; heading kept as screen-reader / SEO-only `sr-only` H1.
+- Lint clean; `npm test` 57/57. Not deployed.
+
 ## 2026-12-03 · PCB-BOMCPL · BOM / CPL upload step · Claude
 - BOM (Bill of Materials) and CPL (Component Placement List, X/Y) files from EasyEDA/JLCPCB (UTF-16,
   tab-separated), Excel "CSV UTF-8", European semicolon CSV and KiCad `.pos` are now read correctly.
