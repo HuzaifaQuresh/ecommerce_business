@@ -1,13 +1,33 @@
 import { useEffect, useRef, useState } from "react";
 import type { GerberAnalysis } from "@/lib/gerber-analyze";
-import { previewPixelSize, previewSvgDataUrl, svgHasDrawableContent } from "@/lib/gerber-svg-display";
+import {
+  previewPixelSize,
+  previewSvgDataUrl,
+  svgHasDrawableContent,
+} from "@/lib/gerber-svg-display";
 import { cn } from "@/lib/utils";
+import type { BomRow } from "@/lib/bom-parse";
+import type { CplRow } from "@/lib/cpl-parse";
+import {
+  boardFraction,
+  chooseCplOffset,
+  cplFootprint,
+  partBoxMm,
+  svgFrame,
+} from "@/lib/cpl-placement";
 
 type Props = {
   analysis: GerberAnalysis;
   thicknessLabel: string;
+  /** Pick & place rows: parts are drawn on the board when given. */
+  cplRows?: CplRow[];
+  /** BOM rows, used for each part's footprint (body size). */
+  bomRows?: BomRow[];
   className?: string;
 };
+
+const NO_CPL: CplRow[] = [];
+const NO_BOM: BomRow[] = [];
 
 type CameraPreset = "angle" | "top" | "bottom";
 
@@ -44,7 +64,13 @@ async function svgToCanvas(svg: string | null): Promise<HTMLCanvasElement | null
  * Interactive 3D board: the real front and back renders mapped onto a board of the
  * detected size and the selected thickness. Drag to rotate, scroll to zoom.
  */
-export function Gerber3dPreview({ analysis, thicknessLabel, className }: Props) {
+export function Gerber3dPreview({
+  analysis,
+  thicknessLabel,
+  cplRows = NO_CPL,
+  bomRows = NO_BOM,
+  className,
+}: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const presetRef = useRef<(p: CameraPreset) => void>(() => {});
   const [failed, setFailed] = useState(false);
@@ -103,6 +129,44 @@ export function Gerber3dPreview({ analysis, thicknessLabel, className }: Props) 
         const geom = new THREE.BoxGeometry(len, thick, wid);
         const board = new THREE.Mesh(geom, materials);
         scene.add(board);
+
+        // Components from the CPL, sized from their footprints, on the top or bottom face.
+        const partGeom = new THREE.BoxGeometry(1, 1, 1);
+        const partMats = new Map<number, InstanceType<typeof THREE.MeshStandardMaterial>>();
+        const frameTop = svgFrame(analysis.topSvg ?? analysis.bottomSvg);
+        if (frameTop && cplRows.length) {
+          const offset = chooseCplOffset(cplRows, frameTop);
+          const fpByRef = new Map<string, string>();
+          for (const r of bomRows) for (const ref of r.refs) fpByRef.set(ref, r.footprint);
+          const dnpRefs = new Set(bomRows.filter((r) => r.dnp).flatMap((r) => r.refs));
+          for (const row of cplRows) {
+            const ref = row.designator.toUpperCase();
+            if (!row.coordValid || row.dnp || dnpRefs.has(ref)) continue;
+            const { fx, fy } = boardFraction(row, frameTop, offset);
+            if (fx < -0.05 || fx > 1.05 || fy < -0.05 || fy > 1.05) continue;
+            const box = partBoxMm(row.designator, cplFootprint(row, fpByRef.get(ref)));
+            let mat = partMats.get(box.color);
+            if (!mat) {
+              mat = new THREE.MeshStandardMaterial({
+                color: box.color,
+                roughness: 0.45,
+                metalness: 0.1,
+              });
+              partMats.set(box.color, mat);
+            }
+            const mesh = new THREE.Mesh(partGeom, mat);
+            mesh.scale.set(box.l, box.h, box.w);
+            const lift = thick / 2 + box.h / 2;
+            mesh.position.set(
+              (fx - 0.5) * len,
+              row.side === "bottom" ? -lift : lift,
+              (fy - 0.5) * wid,
+            );
+            // CPL rotation is counter-clockwise seen from the top; board +Y is world −Z.
+            mesh.rotation.y = (row.rotation * Math.PI) / 180;
+            scene.add(mesh);
+          }
+        }
 
         scene.add(new THREE.AmbientLight(0xffffff, 1.4));
         const key = new THREE.DirectionalLight(0xffffff, 1.6);
@@ -169,6 +233,8 @@ export function Gerber3dPreview({ analysis, thicknessLabel, className }: Props) 
           ro.disconnect();
           controls.dispose();
           geom.dispose();
+          partGeom.dispose();
+          for (const m of partMats.values()) m.dispose();
           for (const m of [edge, topMat, bottomMat]) {
             m.map?.dispose();
             m.dispose();
@@ -193,6 +259,8 @@ export function Gerber3dPreview({ analysis, thicknessLabel, className }: Props) 
     analysis.lengthMm,
     analysis.widthMm,
     thicknessLabel,
+    cplRows,
+    bomRows,
     failed,
   ]);
 
@@ -209,7 +277,8 @@ export function Gerber3dPreview({ analysis, thicknessLabel, className }: Props) 
         <div>
           <p className="text-sm font-semibold text-[#0B192C]">3D preview</p>
           <p className="text-[11px] text-slate-500">
-            {analysis.lengthMm} × {analysis.widthMm} mm · {thicknessLabel} thick · drag to rotate, scroll to
+            {analysis.lengthMm} × {analysis.widthMm} mm · {thicknessLabel} thick
+            {cplRows.length ? ` · ${cplRows.length} parts placed` : ""} · drag to rotate, scroll to
             zoom
           </p>
         </div>
@@ -239,7 +308,10 @@ export function Gerber3dPreview({ analysis, thicknessLabel, className }: Props) 
         </div>
       </div>
       <div className="relative bg-[radial-gradient(circle_at_50%_40%,#f8fafc,#cbd5e1)]">
-        <div ref={hostRef} className="h-[280px] w-full cursor-grab active:cursor-grabbing sm:h-[340px]" />
+        <div
+          ref={hostRef}
+          className="h-[280px] w-full cursor-grab active:cursor-grabbing sm:h-[340px]"
+        />
         {!ready ? (
           <p className="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-slate-500">
             Building 3D board…

@@ -282,10 +282,14 @@ export function PcbInstantCalculator({
 
   const gerberHasContent = Boolean(gerberFile || gerberAnalysis || pendingGerber);
   /** After upload: JLC-style front + back first; 3D on demand. */
-  const [previewTab, setPreviewTab] = useState<"board" | "3d">("board");
+  const [previewTab, setPreviewTab] = useState<"board" | "3d" | "parts">("board");
   useEffect(() => {
     setPreviewTab("board");
   }, [gerberAnalysis?.fileName]);
+  // A new placement file: show the parts on the board; no placements: back to the board view.
+  useEffect(() => {
+    setPreviewTab((t) => (cplRows.length ? "parts" : t === "parts" ? "board" : t));
+  }, [cplRows]);
 
   function normalizeGerberAnalysis(input: GerberAnalysis): GerberAnalysis {
     return {
@@ -1104,6 +1108,16 @@ export function PcbInstantCalculator({
                               <Gerber3dPreview
                                 analysis={gerberAnalysis}
                                 thicknessLabel={thickness}
+                                cplRows={assemblyEnabled ? cplRows : undefined}
+                                bomRows={assemblyEnabled ? bomRows : undefined}
+                              />
+                            ) : previewTab === "parts" && assemblyEnabled && cplRows.length ? (
+                              <CplPlacementPreview
+                                className="mt-0"
+                                topSvg={gerberAnalysis.topSvg}
+                                bottomSvg={gerberAnalysis.bottomSvg}
+                                cplRows={cplRows}
+                                bomRows={bomRows}
                               />
                             ) : (
                               <GerberPreviewPanels
@@ -1119,7 +1133,13 @@ export function PcbInstantCalculator({
                               {(
                                 [
                                   ["board", "Front & back"],
-                                  ["3d", "3D view"],
+                                  ...(assemblyEnabled && cplRows.length
+                                    ? ([["parts", `Components (${cplRows.length})`]] as const)
+                                    : []),
+                                  [
+                                    "3d",
+                                    assemblyEnabled && cplRows.length ? "3D with parts" : "3D view",
+                                  ],
                                 ] as const
                               ).map(([id, label]) => (
                                 <button

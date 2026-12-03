@@ -58,3 +58,25 @@ test("CPL measured from the board corner is shifted onto the board", () => {
   assert.equal(r.outside.length, 0);
   assert.equal(r.shifted, true);
 });
+
+test("part sizes come from IPC / chip footprint names", async () => {
+  const { partBoxMm } = await import("../src/lib/cpl-placement");
+  assert.deepEqual((({ l, w, h }) => ({ l, w, h }))(partBoxMm("C1", "CAPC1608X87")), {
+    l: 1.6,
+    w: 0.8,
+    h: 0.87,
+  });
+  assert.equal(partBoxMm("R2", "RESC1608X50A").l, 1.6);
+  assert.equal(partBoxMm("D1", "SOD3715X135N").l, 3.7);
+  assert.equal(partBoxMm("R9", "R0805").l, 2.0);
+  assert.equal(partBoxMm("IRGV5", "SIL-100-03").l, 3 * 2.54);
+  assert.equal(partBoxMm("U7", "").l, 5);
+});
+
+test("board fraction maps the top view to 0..1", async () => {
+  const { boardFraction } = await import("../src/lib/cpl-placement");
+  const frame = svgFrame(TOP)!;
+  const f = boardFraction(CPL[0], frame);
+  assert.ok(Math.abs(f.fx - (34450 - 100) / 61000) < 1e-9);
+  assert.ok(Math.abs(f.fy - (21200 - 13200 - 100) / 21000) < 1e-9);
+});

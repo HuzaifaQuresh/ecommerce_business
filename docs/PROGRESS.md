@@ -2,6 +2,11 @@
 
 Newest first. Each entry: date · task · author · summary · commits · open issues.
 
+## 2026-12-03 · PCB-PLACE-3D · Claude
+- Main board preview gets a "Components (N)" tab (opens automatically after a CPL upload).
+- 3D view shows the parts as bodies sized from footprints (IPC names, 0402–2512 chip codes, SOT/SOD/SOIC, pin headers), top and bottom, rotated per CPL; DNP parts left off.
+- Tests 66/66; tsc 259 = baseline; build OK. Not deployed.
+
 ## 2026-12-03 · PCB-PLACE · Component placement preview · Claude
 - New `CplPlacementPreview` (Top / Bottom tabs, names toggle, tap for details) draws every CPL part on the Gerber board preview with rotation mark; colours: in BOM, not in BOM / off board, do-not-place.
 - Pure mapping `src/lib/cpl-placement.ts`: pcb-stackup viewBox + mm/in units, Y flip, bottom mirror, auto-shift when CPL is measured from the board corner.
