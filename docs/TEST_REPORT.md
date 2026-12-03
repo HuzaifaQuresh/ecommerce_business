@@ -2,6 +2,14 @@
 
 Newest first. Record command, result and commit for every task.
 
+## Release — 2026-12-03 (PCB-BOMCPL-2)
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Production deploy | `npm run deploy` | PASS — version `5c1b0a21` |
+| Live `/`, `/pcb` | curl | HTTP 200 |
+| Live BOM read (owner file) | `POST /api/lcsc-match` | designator = "Part ID"; U1, IR SEN… read correctly |
+
 ## PCB-BOMCPL-2 — 2026-12-03
 
 | Check | Command | Result |
