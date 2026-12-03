@@ -2,6 +2,13 @@
 
 Newest first. Record command, result and commit for every task.
 
+## Release — 2026-12-03 (PCB-BOMCPL + HOME-03)
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Production deploy | `npm run deploy` | PASS — version `336f9877` |
+| Live home / PCB | `curl https://smartzone.pk/`, `/pcb` | HTTP 200; intro text gone, hidden H1 present |
+
 ## PCB-BOMCPL — 2026-12-03
 
 | Check | Command | Result |
