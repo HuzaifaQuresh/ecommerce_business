@@ -25,6 +25,7 @@ const CONTENT_TYPES: Record<string, string> = {
   xls: "application/vnd.ms-excel",
   csv: "text/csv",
   txt: "text/plain",
+  pos: "text/plain",
 };
 
 let bucketEnsured = false;
@@ -80,7 +81,7 @@ export async function handlePcbUpload(request: Request): Promise<Response> {
   if (!PCB_UPLOAD_EXT.test(file.name)) {
     return json(400, {
       ok: false,
-      error: "Only .ZIP, .RAR, .XLSX, .CSV, or .TXT files are accepted",
+      error: "Only .ZIP, .RAR, .XLSX, .XLS, .CSV, .TXT or .POS files are accepted",
     });
   }
   if (file.size <= 0) return json(400, { ok: false, error: "File is empty" });
@@ -89,7 +90,7 @@ export async function handlePcbUpload(request: Request): Promise<Response> {
   }
 
   const uploadType = String(form.get("upload_type") || "");
-  const head = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+  const head = new Uint8Array(await file.slice(0, 64).arrayBuffer());
   if (uploadType === "gerber" && !/\.zip$/i.test(file.name)) {
     return json(400, {
       ok: false,

@@ -412,20 +412,20 @@ export function PcbInstantCalculator({
     mode: wizardMode,
     hasGerber: gerberHasContent,
     hasAnalysis: Boolean(gerberAnalysis),
-    hasBom: Boolean(bomFile) && bomRows.length > 0,
-    hasCpl: Boolean(cplFile) && cplRows.length > 0,
+    hasBom: bomRows.length > 0,
+    hasCpl: cplRows.length > 0,
     submitted: orderDone,
   });
 
   useEffect(() => {
-    if (!gerberAnalysis || wizardStep < 1) return;
+    if (!gerberAnalysis) return;
     const id = requestAnimationFrame(() => {
       document
         .getElementById("pcb-gerber-preview")
         ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
     });
     return () => cancelAnimationFrame(id);
-  }, [gerberAnalysis, wizardStep]);
+  }, [gerberAnalysis]);
 
   const matchBomAgainstLcsc = async (file: File) => {
     setBomMatching(true);
@@ -478,10 +478,12 @@ export function PcbInstantCalculator({
       setUploadingBom(true);
       setBomFile(null);
       setBomLcscLines([]);
+      setBomLcscWarnings([]);
       setBomRows([]);
     }
     if (type === "cpl") {
       setUploadingCpl(true);
+      setCplFile(null);
       setCplRows([]);
       setCplParseWarnings([]);
     }
@@ -538,6 +540,35 @@ export function PcbInstantCalculator({
         setUploadingGerber(true);
       }
 
+      if (type === "bom") {
+        try {
+          const parsed = await parseBomBytes(await file.arrayBuffer(), file.name);
+          setBomRows(parsed.rows);
+          if (!parsed.rows.length) {
+            toast.warning(parsed.warnings[0] || "No parts found in this BOM file.");
+          } else if (parsed.warnings.length) {
+            toast.warning(parsed.warnings[0]);
+          }
+          if (parsed.rows.length) void matchBomAgainstLcsc(file);
+        } catch {
+          setBomRows([]);
+          toast.warning("Could not read this BOM file. Please use .csv or .xlsx.");
+        }
+      }
+      if (type === "cpl") {
+        try {
+          const parsed = await parseCplBytes(await file.arrayBuffer(), file.name);
+          setCplRows(parsed.rows);
+          setCplParseWarnings(parsed.warnings);
+          if (!parsed.rows.length) {
+            toast.warning(parsed.warnings[0] || "No placements found in this CPL file.");
+          }
+        } catch (err) {
+          setCplRows([]);
+          toast.warning(err instanceof Error ? err.message : "Could not read this CPL file.");
+        }
+      }
+
       const formData = new FormData();
       formData.append("file", file);
       formData.append("upload_type", type);
@@ -573,35 +604,10 @@ export function PcbInstantCalculator({
         }
       } else if (type === "bom") {
         setBomFile(fileData);
-        if (/\.(csv|xlsx|xls)$/i.test(file.name)) {
-          try {
-            const parsed = await parseBomBytes(await file.arrayBuffer(), file.name);
-            setBomRows(parsed.rows);
-            if (parsed.warnings.length) toast.warning(parsed.warnings[0]);
-          } catch {
-            setBomRows([]);
-            toast.warning("BOM uploaded, but its contents could not be parsed.");
-          }
-          void matchBomAgainstLcsc(file);
-        } else {
-          toast.success(`BOM uploaded: ${file.name}`);
-        }
+        toast.success(`BOM uploaded: ${file.name}`);
       } else if (type === "cpl") {
         setCplFile(fileData);
-        if (/\.(csv|xlsx|xls|txt)$/i.test(file.name)) {
-          try {
-            const parsed = await parseCplBytes(await file.arrayBuffer(), file.name);
-            setCplRows(parsed.rows);
-            setCplParseWarnings(parsed.warnings);
-            if (parsed.warnings.length) toast.warning(parsed.warnings[0]);
-            else if (parsed.rows.length)
-              toast.success(`CPL parsed — ${parsed.rows.length} placements`);
-          } catch (err) {
-            toast.warning(err instanceof Error ? err.message : "Could not parse CPL");
-          }
-        } else {
-          toast.success(`CPL uploaded: ${file.name}`);
-        }
+        toast.success(`CPL uploaded: ${file.name}`);
       } else if (type === "project_docs") {
         setProjectDocsFile(fileData);
         toast.success(`File uploaded: ${file.name}`);
@@ -1030,7 +1036,9 @@ export function PcbInstantCalculator({
                   <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
                     <PcbOrderWizard mode={wizardMode} activeIndex={wizardStep} />
                     <div className="flex items-center justify-between gap-3 mb-4">
-                      <h2 className="text-lg font-bold text-slate-900 sm:text-xl">Online PCB Quote</h2>
+                      <h2 className="text-lg font-bold text-slate-900 sm:text-xl">
+                        Online PCB Quote
+                      </h2>
                       <div className="flex items-center gap-2">
                         {!hideTopCards ? (
                           <span className="text-[11px] font-semibold text-[#0052B4] bg-blue-50 px-2.5 py-0.5 rounded-full">
@@ -1082,7 +1090,10 @@ export function PcbInstantCalculator({
                         {gerberAnalysis && (gerberAnalysis.topSvg || gerberAnalysis.bottomSvg) ? (
                           <>
                             {previewTab === "3d" ? (
-                              <Gerber3dPreview analysis={gerberAnalysis} thicknessLabel={thickness} />
+                              <Gerber3dPreview
+                                analysis={gerberAnalysis}
+                                thicknessLabel={thickness}
+                              />
                             ) : (
                               <GerberPreviewPanels
                                 topSvg={gerberAnalysis.topSvg}
@@ -1792,18 +1803,25 @@ export function PcbInstantCalculator({
 
                         {/* BOM File Upload Area (Screenshot 6) */}
                         <div className="flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-6 pt-1">
-                          <div className="shrink-0 sm:w-40 text-sm font-medium text-slate-700 flex items-center pt-2">
-                            BOM{" "}
-                            <InfoIcon text="Bill of Materials with Designators, Part numbers, and Footprints (.xlsx, .csv)" />
+                          <div className="shrink-0 sm:w-40 pt-2 text-sm font-medium text-slate-700">
+                            <div className="flex items-center">
+                              BOM{" "}
+                              <InfoIcon text="Bill of Materials: the list of parts on your board — designators (R1, C1…), quantity, part number and footprint. Accepted: .csv, .xlsx, .xls, .txt (KiCad, EasyEDA, Altium exports)." />
+                            </div>
+                            <div className="text-[11px] font-normal text-slate-500">
+                              Bill of Materials
+                            </div>
                           </div>
                           <div className="flex-1">
                             <input
                               ref={bomInputRef}
                               type="file"
-                              accept=".xlsx,.xls,.csv"
+                              accept=".xlsx,.xls,.csv,.txt"
                               className="hidden"
                               onChange={(e) => {
-                                if (e.target.files?.[0]) handleFileUpload(e.target.files[0], "bom");
+                                const f = e.target.files?.[0];
+                                e.target.value = "";
+                                if (f) handleFileUpload(f, "bom");
                               }}
                             />
 
@@ -1850,6 +1868,16 @@ export function PcbInstantCalculator({
                                 </button>
                               </div>
                             )}
+                            {bomRows.length > 0 ? (
+                              <p className="mt-1 text-[11px] text-slate-500">
+                                Read {bomRows.length} BOM lines ·{" "}
+                                {bomRows.filter((r) => !r.dnp).reduce((n, r) => n + r.qty, 0)} parts
+                                to place
+                                {bomRows.some((r) => r.dnp)
+                                  ? ` · ${bomRows.filter((r) => r.dnp).length} marked do-not-place`
+                                  : ""}
+                              </p>
+                            ) : null}
                             {(bomMatching || bomLcscLines.length > 0) && (
                               <BomLcscTable
                                 className="mt-3"
@@ -1866,18 +1894,25 @@ export function PcbInstantCalculator({
 
                         {/* CPL / Pick & Place Upload Area (Screenshot 6) */}
                         <div className="flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-6 pt-1">
-                          <div className="shrink-0 sm:w-40 text-sm font-medium text-slate-700 flex items-center pt-2">
-                            CPL / Pick & Place{" "}
-                            <InfoIcon text="Centroid component placement file with X, Y coordinates and rotation angles." />
+                          <div className="shrink-0 sm:w-40 pt-2 text-sm font-medium text-slate-700">
+                            <div className="flex items-center">
+                              CPL{" "}
+                              <InfoIcon text="Component Placement List (pick & place / centroid file): where each part sits on the board — designator, X and Y position, rotation and top/bottom side. Accepted: .csv, .txt, .pos, .xlsx (KiCad, EasyEDA, Altium exports)." />
+                            </div>
+                            <div className="text-[11px] font-normal text-slate-500">
+                              Component placement (X, Y)
+                            </div>
                           </div>
                           <div className="flex-1">
                             <input
                               ref={cplInputRef}
                               type="file"
-                              accept=".csv,.xlsx,.txt"
+                              accept=".csv,.txt,.pos,.xlsx,.xls"
                               className="hidden"
                               onChange={(e) => {
-                                if (e.target.files?.[0]) handleFileUpload(e.target.files[0], "cpl");
+                                const f = e.target.files?.[0];
+                                e.target.value = "";
+                                if (f) handleFileUpload(f, "cpl");
                               }}
                             />
 
@@ -1927,6 +1962,12 @@ export function PcbInstantCalculator({
                               validation={bomCplValidation}
                               cplCount={cplRows.length}
                             />
+                            {cplRows.length > 0 && !bomCplValidation ? (
+                              <p className="mt-1 text-[11px] text-slate-500">
+                                Read {cplRows.length} placements
+                                {bomRows.length ? "" : " · add the BOM to cross-check them"}
+                              </p>
+                            ) : null}
                             {cplParseWarnings.length > 0 ? (
                               <p className="mt-1 text-[10px] text-amber-800">
                                 {cplParseWarnings.join(" ")}
@@ -2320,10 +2361,12 @@ export function PcbInstantCalculator({
                     <input
                       ref={bomInputRef}
                       type="file"
-                      accept=".xlsx,.xls,.csv"
+                      accept=".xlsx,.xls,.csv,.txt"
                       className="hidden"
                       onChange={(e) => {
-                        if (e.target.files?.[0]) handleFileUpload(e.target.files[0], "bom");
+                        const f = e.target.files?.[0];
+                        e.target.value = "";
+                        if (f) handleFileUpload(f, "bom");
                       }}
                     />
                     {uploadingBom ? (
@@ -2337,7 +2380,7 @@ export function PcbInstantCalculator({
                           <div>
                             <div>{bomFile.name}</div>
                             <div className="text-[11px] font-normal text-slate-500">
-                              {(bomFile.size / 1024).toFixed(1)} KB ? Ready for sourcing quotation
+                              {(bomFile.size / 1024).toFixed(1)} KB · Ready for sourcing quotation
                             </div>
                           </div>
                         </div>
@@ -2347,6 +2390,9 @@ export function PcbInstantCalculator({
                           onClick={(e) => {
                             e.stopPropagation();
                             setBomFile(null);
+                            setBomRows([]);
+                            setBomLcscLines([]);
+                            setBomLcscWarnings([]);
                           }}
                           className="h-8 text-xs text-rose-600"
                         >

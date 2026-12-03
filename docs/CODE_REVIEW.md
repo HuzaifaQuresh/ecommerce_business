@@ -103,6 +103,16 @@ Entry template:
 
 ---
 
+## PCB-BOMCPL — BOM / CPL upload step
+- Changed files: `src/lib/text-table.ts` (new), `src/lib/bom-parse.ts`, `src/lib/cpl-parse.ts`,
+  `src/lib/pcb-file-ref.ts`, `src/lib/pcb-upload-api.ts`, `src/components/pcb/PcbInstantCalculator.tsx`,
+  `src/components/pcb/PcbOrderWizard.tsx`, `tests/bom-cpl-formats.test.ts`, docs.
+- What to review: UTF-16 detection in `sniffMatchesExtension` (still rejects HTML/binary); upload head
+  read grew 8 → 64 bytes; delimiter detection (tab wins so "C1,C2" cells stay intact); KiCad .pos parsing.
+- Known gaps: comma decimal ("12,5") in semicolon CPL files is not converted; not deployed.
+
+---
+
 ## SEO hardening
 - Changed public SEO metadata, private-route indexing, sitemap generation, discovery files, and tests.
 - Review: private routes must remain `noindex,nofollow`; canonical links must remain on `smartzone.pk`;

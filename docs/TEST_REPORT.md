@@ -2,6 +2,18 @@
 
 Newest first. Record command, result and commit for every task.
 
+## PCB-BOMCPL — 2026-12-03
+
+| Check | Command | Result |
+| --- | --- | --- |
+| New format tests | `tests/bom-cpl-formats.test.ts` | 7 / 7 PASS — UTF-16 TSV (EasyEDA), no-BOM UTF-16, UTF-8 BOM, semicolon, KiCad .pos, delimiter detection, upload sniff |
+| Full unit + SQL suite | `npm test` | 57 / 57 PASS |
+| BOM / CPL samples | `npm run test:pcb-samples` | ALL PASS |
+| Gerber analysis | `npm run test:gerber` | PASS |
+| Type-check | `npx tsc --noEmit -p .` | 259 before = 259 after; no new errors |
+| Lint (changed files) | `npx eslint …` | PASS except pre-existing `no-useless-escape` in `pcb-file-ref.ts:17` |
+| Production build | `npm run build` | PASS |
+
 ## SEO hardening — 2026-12-02
 
 | Check | Command | Result |

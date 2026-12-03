@@ -14,8 +14,8 @@ const PCBA_STEPS: WizardStep[] = [
   { id: "gerber", label: "Gerber" },
   { id: "view", label: "Preview" },
   { id: "pcb", label: "PCB spec" },
-  { id: "bom", label: "BOM / LCSC" },
-  { id: "cpl", label: "CPL" },
+  { id: "bom", label: "BOM (parts list)" },
+  { id: "cpl", label: "CPL (placement X, Y)" },
   { id: "quote", label: "Quote" },
   { id: "submit", label: "Submit" },
 ];
@@ -30,10 +30,11 @@ export function computePcbWizardStep(input: {
 }): number {
   if (input.submitted) return input.mode === "pcba" ? 6 : 4;
   if (input.mode === "pcba") {
+    // Steps: 0 Gerber · 1 Preview · 2 PCB spec · 3 BOM · 4 CPL · 5 Quote · 6 Submit.
+    // The Gerber analysis fills the preview and board spec, so the next job is the BOM.
     if (input.hasCpl && input.hasBom) return 5;
     if (input.hasBom) return 4;
-    if (input.hasAnalysis) return 1;
-    if (input.hasGerber) return 0;
+    if (input.hasAnalysis) return 3;
     return 0;
   }
   if (input.hasAnalysis) return 1;

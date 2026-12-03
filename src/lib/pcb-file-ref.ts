@@ -5,6 +5,8 @@
  * reference `pcb-file://pcb-files/pcb-quotes/<yyyy-mm>/<uuid>-<name>` — never a public URL.
  * Staff open files through a short-lived signed URL (src/api/pcb-files.ts).
  */
+import { decodeTextFile, looksLikeUtf16Text } from "@/lib/text-table";
+
 export const PCB_BUCKET = "pcb-files";
 export const PCB_REF_PREFIX = "pcb-file://";
 /** Buckets old messages may point at (product-images was a public fallback before Dec 2026). */
@@ -105,10 +107,11 @@ export function sniffMatchesExtension(name: string, head: Uint8Array): boolean {
   if (ext === "zip" || ext === "xlsx") return zip;
   if (ext === "rar") return rar;
   if (ext === "xls") return ole;
-  if (ext === "csv" || ext === "txt") {
-    // Text: no NUL bytes and not an HTML/script document.
-    if (head.includes(0)) return false;
-    const start = new TextDecoder().decode(head).trimStart().toLowerCase();
+  if (ext === "csv" || ext === "txt" || ext === "pos") {
+    // Text (UTF-8, or UTF-16 as exported by EasyEDA / Excel "Unicode text"), not HTML/script.
+    const utf16 = looksLikeUtf16Text(head);
+    if (!utf16 && head.includes(0)) return false;
+    const start = decodeTextFile(head).trimStart().toLowerCase();
     return (
       !start.startsWith("<!doctype") && !start.startsWith("<html") && !start.startsWith("<script")
     );

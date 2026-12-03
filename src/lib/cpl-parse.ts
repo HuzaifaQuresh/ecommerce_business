@@ -10,6 +10,7 @@ import {
   unitFromHeader,
   type LengthUnit,
 } from "@/lib/pcba-markers";
+import { decodeTextFile, parseDelimitedText, parseKicadPos } from "@/lib/text-table";
 
 export type CplRow = {
   designator: string;
@@ -60,26 +61,6 @@ function detectCplMapping(headers: string[]): Record<string, string> {
     if (idx >= 0) mapping[field] = headers[idx];
   }
   return mapping;
-}
-
-function parseCsvLine(line: string): string[] {
-  const out: string[] = [];
-  let cur = "";
-  let inQuotes = false;
-  for (let i = 0; i < line.length; i += 1) {
-    const ch = line[i];
-    if (ch === '"') {
-      if (inQuotes && line[i + 1] === '"') {
-        cur += '"';
-        i += 1;
-      } else inQuotes = !inQuotes;
-    } else if ((ch === "," || ch === ";") && !inQuotes) {
-      out.push(cur.trim());
-      cur = "";
-    } else cur += ch;
-  }
-  out.push(cur.trim());
-  return out;
 }
 
 function parseSide(raw: string): CplRow["side"] {
@@ -147,11 +128,8 @@ function buildRows(headers: string[], dataRows: string[][]): CplParseResult {
 }
 
 export function parseCplCsv(text: string): CplParseResult {
-  const lines = text
-    .replace(/\r\n/g, "\n")
-    .split("\n")
-    .filter((l) => l.trim());
-  if (lines.length < 2) {
+  const table = parseKicadPos(text) ?? parseDelimitedText(text);
+  if (!table.headers.length || !table.rows.length) {
     return {
       rows: [],
       headers: [],
@@ -160,9 +138,7 @@ export function parseCplCsv(text: string): CplParseResult {
       unit: "mm",
     };
   }
-  const headers = parseCsvLine(lines[0]);
-  const dataRows = lines.slice(1).map(parseCsvLine);
-  return buildRows(headers, dataRows);
+  return buildRows(table.headers, table.rows);
 }
 
 export async function parseCplBytes(
@@ -170,8 +146,8 @@ export async function parseCplBytes(
   fileName: string,
 ): Promise<CplParseResult> {
   const lower = fileName.toLowerCase();
-  if (lower.endsWith(".csv") || lower.endsWith(".txt")) {
-    return parseCplCsv(new TextDecoder().decode(buffer));
+  if (lower.endsWith(".csv") || lower.endsWith(".txt") || lower.endsWith(".pos")) {
+    return parseCplCsv(decodeTextFile(buffer));
   }
   if (lower.endsWith(".xlsx") || lower.endsWith(".xls")) {
     const XLSX = await import("xlsx");
@@ -207,7 +183,7 @@ export async function parseCplBytes(
     rows: [],
     headers: [],
     mapping: {},
-    warnings: ["Unsupported CPL format. Use .csv or .xlsx."],
+    warnings: ["Unsupported CPL format. Use .csv, .txt, .pos or .xlsx."],
     unit: "mm",
   };
 }

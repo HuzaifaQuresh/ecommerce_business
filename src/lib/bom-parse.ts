@@ -1,8 +1,9 @@
 /**
- * BOM spreadsheet extraction (CSV / future XLSX). Column auto-map + manual override support.
+ * BOM spreadsheet extraction (CSV / TSV / TXT / XLSX). Column auto-map + manual override support.
  */
 
 import { dnpFromFlagColumns, isDnpValue, mentionsDnp } from "@/lib/pcba-markers";
+import { decodeTextFile, parseDelimitedText } from "@/lib/text-table";
 
 export type BomRow = {
   designator: string;
@@ -33,7 +34,16 @@ const HEADER_ALIASES: Record<
   string[]
 > = {
   designator: ["designator", "reference", "ref", "refdes", "refs", "part ref"],
-  mpn: ["mpn", "manufacturer part number", "part number", "mfr part", "part no", "pn"],
+  mpn: [
+    "mpn",
+    "manufacturer part number",
+    "manufacturer part",
+    "mfr part",
+    "mfr. part",
+    "part number",
+    "part no",
+    "pn",
+  ],
   manufacturer: ["manufacturer", "mfr", "brand", "vendor"],
   description: ["description", "desc", "part description", "comment"],
   footprint: ["footprint", "package", "pkg", "case"],
@@ -51,35 +61,24 @@ function detectMapping(headers: string[]): Record<string, string> {
   const mapping: Record<string, string> = {};
   const normalized = headers.map(normHeader);
 
+  const used = new Set<number>();
   for (const [field, aliases] of Object.entries(HEADER_ALIASES)) {
-    const idx = normalized.findIndex((h) => aliases.some((a) => h === a || h.includes(a)));
-    if (idx >= 0) mapping[field] = headers[idx];
+    // Exact header match first, then "contains"; a column is only used for one field
+    // (so "Manufacturer Part" is the part number, not the manufacturer name).
+    let idx = normalized.findIndex((h, i) => !used.has(i) && aliases.includes(h));
+    if (idx < 0) {
+      idx = normalized.findIndex((h, i) => !used.has(i) && aliases.some((a) => h.includes(a)));
+    }
+    if (idx >= 0) {
+      mapping[field] = headers[idx];
+      used.add(idx);
+    }
   }
 
   const qtyIdx = normalized.findIndex((h) => /^qty$|^quantity$|^count$/.test(h));
   if (qtyIdx >= 0) mapping.qty = headers[qtyIdx];
 
   return mapping;
-}
-
-function parseCsvLine(line: string): string[] {
-  const out: string[] = [];
-  let cur = "";
-  let inQuotes = false;
-  for (let i = 0; i < line.length; i += 1) {
-    const ch = line[i];
-    if (ch === '"') {
-      if (inQuotes && line[i + 1] === '"') {
-        cur += '"';
-        i += 1;
-      } else inQuotes = !inQuotes;
-    } else if ((ch === "," || ch === ";") && !inQuotes) {
-      out.push(cur.trim());
-      cur = "";
-    } else cur += ch;
-  }
-  out.push(cur.trim());
-  return out;
 }
 
 /** Expand "R1,R2" / "R1 R2" / "R1;R2" into individual references (upper-cased). */
@@ -128,39 +127,20 @@ export function parseBomCsv(
   text: string,
   mappingOverride?: Record<string, string>,
 ): BomParseResult {
-  const lines = text
-    .replace(/\r\n/g, "\n")
-    .split("\n")
-    .filter((l) => l.trim());
-  const warnings: string[] = [];
-  if (lines.length < 2) {
+  const table = parseDelimitedText(text);
+  if (!table.headers.length || !table.rows.length) {
     return { rows: [], headers: [], mapping: {}, warnings: ["BOM file has no data rows."] };
   }
-
-  const headers = parseCsvLine(lines[0]);
-  const mapping = { ...detectMapping(headers), ...mappingOverride };
-  if (!mapping.designator) warnings.push("Could not detect a Reference/Designator column.");
-  if (!mapping.mpn && !mapping.value)
-    warnings.push("No MPN or Value column — LCSC matching will be limited.");
-
-  const rows: BomRow[] = [];
-  for (let i = 1; i < lines.length; i += 1) {
-    const cells = parseCsvLine(lines[i]);
-    if (cells.every((c) => !c.trim())) continue;
-    const raw: Record<string, string> = {};
-    headers.forEach((h, idx) => {
-      raw[h] = cells[idx] ?? "";
-    });
-    const pick = (key: string) => (mapping[key] ? (raw[mapping[key]]?.trim() ?? "") : "");
-    rows.push(makeRow(raw, pick, `LINE${i}`));
-  }
-
-  return { rows, headers, mapping, warnings };
+  return buildBomFromTable(table.headers, table.rows, mappingOverride);
 }
 
-function buildBomFromTable(headers: string[], dataRows: string[][]): BomParseResult {
+function buildBomFromTable(
+  headers: string[],
+  dataRows: string[][],
+  mappingOverride?: Record<string, string>,
+): BomParseResult {
   const warnings: string[] = [];
-  const mapping = detectMapping(headers);
+  const mapping = { ...detectMapping(headers), ...mappingOverride };
   if (!mapping.designator) warnings.push("Could not detect a Reference/Designator column.");
   if (!mapping.mpn && !mapping.value)
     warnings.push("No MPN or Value column — LCSC matching will be limited.");
@@ -185,7 +165,7 @@ export async function parseBomBytes(
 ): Promise<BomParseResult> {
   const lower = fileName.toLowerCase();
   if (lower.endsWith(".csv") || lower.endsWith(".txt")) {
-    return parseBomCsv(new TextDecoder().decode(buffer));
+    return parseBomCsv(decodeTextFile(buffer));
   }
   if (lower.endsWith(".xlsx") || lower.endsWith(".xls")) {
     const XLSX = await import("xlsx");

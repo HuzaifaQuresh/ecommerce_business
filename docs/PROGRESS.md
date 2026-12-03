@@ -2,6 +2,17 @@
 
 Newest first. Each entry: date · task · author · summary · commits · open issues.
 
+## 2026-12-03 · PCB-BOMCPL · BOM / CPL upload step · Claude
+- BOM (Bill of Materials) and CPL (Component Placement List, X/Y) files from EasyEDA/JLCPCB (UTF-16,
+  tab-separated), Excel "CSV UTF-8", European semicolon CSV and KiCad `.pos` are now read correctly.
+- New shared reader `src/lib/text-table.ts`; BOM column matching fixed ("Manufacturer Part" = part number).
+- Upload accepts UTF-16 text and `.pos` (HTML / binary still rejected).
+- Files are checked in the browser before upload, so the BOM↔CPL cross-check works even if the cloud copy fails.
+- Page no longer jumps back to the Gerber preview after each BOM/CPL upload; progress bar now moves
+  Gerber → BOM → CPL → Quote; same file can be re-selected after removing it.
+- Labels spell out "Bill of Materials" and "Component placement (X, Y)"; short read summary shown.
+- Not deployed — awaiting owner approval.
+
 ## 2026-12-02 · GEO brand authority · Claude
 - Added a dedicated `/smartzone` SmartZone Pakistan brand page.
 - Deployed to Cloudflare at 16:21 UTC and verified `/smartzone`, `/sitemap.xml`, and `/llms-full.txt` with HTTP 200.
