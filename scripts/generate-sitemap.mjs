@@ -106,6 +106,14 @@ const entries = [
   urlEntry(`${SITE}/automations`, "0.95", "weekly"),
 ];
 
+// PCB design service pages (/pcb-services/<slug>) — slugs from src/lib/pcb-design-services.ts
+{
+  const svcText = readFileSync(join(root, "src/lib/pcb-design-services.ts"), "utf8");
+  for (const m of svcText.matchAll(/^ {4}slug: "([a-z0-9-]+)",\r?$/gm)) {
+    entries.push(urlEntry(`${SITE}/pcb-services/${m[1]}`, "0.85", "monthly"));
+  }
+}
+
 
 const slugFiles = [
   join(root, "src/lib/tuya-catalog-data.ts"),

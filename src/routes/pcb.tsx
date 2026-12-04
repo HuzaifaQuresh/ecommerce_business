@@ -37,6 +37,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { PageContainer } from "@/components/site/PageLayout";
+import { PcbDesignServiceCards } from "@/components/pcb/PcbDesignServiceCards";
 import { SmartZoneLogo } from "@/components/site/SmartZoneLogo";
 import { toast } from "sonner";
 import { useSiteSettings } from "@/hooks/useSiteSettings";
@@ -550,10 +551,23 @@ function PcbPage() {
               );
             })}
           </div>
-
         </PageContainer>
       </section>
 
+      <section id="design-services" className="scroll-mt-24 bg-[#F5F8FC] pb-10 sm:pb-14 lg:pb-16">
+        <PageContainer className="py-0 sm:py-0">
+          <h2 className="relative mb-3 inline-block text-2xl font-semibold tracking-tight text-[#0B192C] sm:text-3xl">
+            PCB Design &amp; Engineering Services
+            <span className="absolute -bottom-2.5 left-0 h-1 w-[70%] rounded bg-gradient-to-r from-[#0052B4] to-[#00A3E0]" />
+          </h2>
+          <p className="mt-5 max-w-3xl text-sm leading-relaxed text-[#2D3F5E] sm:text-base">
+            Software-based schematic and PCB layout from single-layer to multilayer boards — with
+            DRC/ERC-checked Gerber, BOM and pick-and-place files ready for any factory. Already have
+            files? Use the PCB Fabrication &amp; Assembly quote above.
+          </p>
+          <PcbDesignServiceCards className="mt-6" />
+        </PageContainer>
+      </section>
 
       <section className="bg-[#F5F8FC] pb-10 sm:pb-14 lg:pb-16">
         <PageContainer className="py-0 sm:py-0">
@@ -579,7 +593,6 @@ function PcbPage() {
           </div>
         </PageContainer>
       </section>
-
 
       <section
         id="reviews"

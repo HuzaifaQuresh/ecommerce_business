@@ -50,6 +50,7 @@ import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AuthForgotPasswordRouteImport } from './routes/auth.forgot-password'
 import { Route as AuthResetPasswordRouteImport } from './routes/auth.reset-password'
 import { Route as AuthVerifyEmailRouteImport } from './routes/auth.verify-email'
+import { Route as PcbServicesSlugRouteImport } from './routes/pcb-services.$slug'
 import { Route as ProductSlugRouteImport } from './routes/product.$slug'
 import { Route as ProductsIndexRouteImport } from './routes/products.index'
 import { Route as ProductsSlugRouteImport } from './routes/products.$slug'
@@ -271,6 +272,11 @@ const AuthVerifyEmailRoute = AuthVerifyEmailRouteImport.update({
   path: '/verify-email',
   getParentRoute: () => AuthRoute,
 } as any)
+const PcbServicesSlugRoute = PcbServicesSlugRouteImport.update({
+  id: '/pcb-services/$slug',
+  path: '/pcb-services/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProductSlugRoute = ProductSlugRouteImport.update({
   id: '/product/$slug',
   path: '/product/$slug',
@@ -387,6 +393,7 @@ export interface FileRoutesByFullPath {
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/verify-email': typeof AuthVerifyEmailRoute
+  '/pcb-services/$slug': typeof PcbServicesSlugRoute
   '/product/$slug': typeof ProductSlugRoute
   '/products/$slug': typeof ProductsSlugRoute
   '/vendor/analytics': typeof VendorAnalyticsRoute
@@ -439,6 +446,7 @@ export interface FileRoutesByTo {
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/verify-email': typeof AuthVerifyEmailRoute
+  '/pcb-services/$slug': typeof PcbServicesSlugRoute
   '/product/$slug': typeof ProductSlugRoute
   '/products/$slug': typeof ProductsSlugRoute
   '/vendor/analytics': typeof VendorAnalyticsRoute
@@ -498,6 +506,7 @@ export interface FileRoutesById {
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/verify-email': typeof AuthVerifyEmailRoute
+  '/pcb-services/$slug': typeof PcbServicesSlugRoute
   '/product/$slug': typeof ProductSlugRoute
   '/products/$slug': typeof ProductsSlugRoute
   '/vendor/analytics': typeof VendorAnalyticsRoute
@@ -558,6 +567,7 @@ export interface FileRouteTypes {
     | '/auth/forgot-password'
     | '/auth/reset-password'
     | '/auth/verify-email'
+    | '/pcb-services/$slug'
     | '/product/$slug'
     | '/products/$slug'
     | '/vendor/analytics'
@@ -610,6 +620,7 @@ export interface FileRouteTypes {
     | '/auth/forgot-password'
     | '/auth/reset-password'
     | '/auth/verify-email'
+    | '/pcb-services/$slug'
     | '/product/$slug'
     | '/products/$slug'
     | '/vendor/analytics'
@@ -668,6 +679,7 @@ export interface FileRouteTypes {
     | '/auth/forgot-password'
     | '/auth/reset-password'
     | '/auth/verify-email'
+    | '/pcb-services/$slug'
     | '/product/$slug'
     | '/products/$slug'
     | '/vendor/analytics'
@@ -710,6 +722,7 @@ export interface RootRouteChildren {
   VendorRoute: typeof VendorRouteWithChildren
   WifiSensorsRoute: typeof WifiSensorsRoute
   ZigbeeSensorsRoute: typeof ZigbeeSensorsRoute
+  PcbServicesSlugRoute: typeof PcbServicesSlugRoute
   ProductSlugRoute: typeof ProductSlugRoute
 }
 
@@ -1002,6 +1015,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthVerifyEmailRouteImport
       parentRoute: typeof AuthRoute
     }
+    '/pcb-services/$slug': {
+      id: '/pcb-services/$slug'
+      path: '/pcb-services/$slug'
+      fullPath: '/pcb-services/$slug'
+      preLoaderRoute: typeof PcbServicesSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/product/$slug': {
       id: '/product/$slug'
       path: '/product/$slug'
@@ -1263,6 +1283,7 @@ const rootRouteChildren: RootRouteChildren = {
   VendorRoute: VendorRouteWithChildren,
   WifiSensorsRoute: WifiSensorsRoute,
   ZigbeeSensorsRoute: ZigbeeSensorsRoute,
+  PcbServicesSlugRoute: PcbServicesSlugRoute,
   ProductSlugRoute: ProductSlugRoute,
 }
 export const routeTree = rootRouteImport

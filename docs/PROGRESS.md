@@ -2,6 +2,11 @@
 
 Newest first. Each entry: date · task · author · summary · commits · open issues.
 
+## 2026-12-04 · PCB-DESIGN-SVC · Claude
+- New "PCB Design & Engineering Services" section on /pcb with 8 cards (layout, schematic & footprints, SMD selection & BOM, high-speed routing, reverse engineering, Gerber/BOM/CPL files, 3D & 2D drawings, DRC/ERC review), content from the owner.
+- Each card opens /pcb-services/<slug> (data in src/lib/pcb-design-services.ts): intro, what we do, process, FAQ, deliverables, tools, design-quote + WhatsApp CTA, link to the Fabrication & Assembly quote; Service/FAQ/Breadcrumb JSON-LD; added to sitemap.
+- Browser-tested on the production build; unknown slug returns 404. Not deployed.
+
 ## 2026-12-04 · PCB-PARTS-BTN · Claude
 - Board preview always shows a "Parts" button (Front & back · Parts · BOM · 3D). Without files it offers Upload BOM / Upload CPL (switches Assembly on and opens the file picker); with a CPL it shows the parts on the board.
 - Browser-tested on the production build with owner files. Not deployed.
