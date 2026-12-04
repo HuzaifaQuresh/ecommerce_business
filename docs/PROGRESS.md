@@ -2,6 +2,13 @@
 
 Newest first. Each entry: date · task · author · summary · commits · open issues.
 
+## 2026-12-04 · PERF-01 · Faster page clicks · Claude
+- Router preloads route code + data on link hover / touch (`defaultPreload: "intent"`).
+- Product page: product row, stock and built-in catalogue load in parallel; shop/home: catalogue and stock in parallel (stock table read whole instead of a 400-slug URL filter).
+- Product gallery no longer calls page-level `scrollIntoView` on open (was ~100 ms forced layout).
+- Thin top loading bar (`NavigationProgress`) when a page takes >120 ms.
+- Measured (headless Chrome, production build): home→product 550–970 ms → 160–480 ms; product→shop 650–770 ms → 175–370 ms.
+
 ## 2026-12-04 · PCB-VIEWS · BOM / CPL / 3D views · Claude
 - New `BomPreview` (BOM view: designator, value, footprint, qty, on-board status) under the BOM box, in Component Sourcing, and as a "BOM (N)" tab in the top board preview.
 - Top preview tabs: Front & back · BOM · Components · 3D with parts; switches to BOM after a BOM upload and to Components after a CPL upload.

@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { NavigationProgress } from "@/components/site/NavigationProgress";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -81,7 +82,9 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background px-4">
         <div className="max-w-md text-center">
-          <h1 className="text-xl font-semibold tracking-tight text-foreground">Updating SmartZone…</h1>
+          <h1 className="text-xl font-semibold tracking-tight text-foreground">
+            Updating SmartZone…
+          </h1>
           <p className="mt-2 text-sm text-muted-foreground">
             A newer version just went live. Refreshing this page automatically.
           </p>
@@ -248,26 +251,27 @@ function RootComponent() {
       <AuthProvider>
         <WishlistProvider>
           <CartProvider>
-              {!hideStoreChrome && <Header />}
-              {!hideStoreChrome && (
-                <div
-                  className="shrink-0"
-                  style={{ height: "var(--sz-header-height, 7.5rem)" }}
-                  aria-hidden
-                />
-              )}
-              <ScrollReset />
-              <main className={hideStoreChrome ? "min-h-screen" : "min-h-[60vh] storefront-main"}>
-                <Outlet />
-              </main>
-              {!hideStoreChrome && <Footer />}
-              {!hideStoreChrome && <MobileStoreNav />}
-              {!hideStoreChrome && <WhatsAppWidget />}
-              <CartDrawer />
-              <WishlistDrawer />
-              <TrafficBeacon />
-              <GoogleAnalytics />
-              <Toaster richColors position="top-right" />
+            {!hideStoreChrome && <Header />}
+            {!hideStoreChrome && (
+              <div
+                className="shrink-0"
+                style={{ height: "var(--sz-header-height, 7.5rem)" }}
+                aria-hidden
+              />
+            )}
+            <NavigationProgress />
+            <ScrollReset />
+            <main className={hideStoreChrome ? "min-h-screen" : "min-h-[60vh] storefront-main"}>
+              <Outlet />
+            </main>
+            {!hideStoreChrome && <Footer />}
+            {!hideStoreChrome && <MobileStoreNav />}
+            {!hideStoreChrome && <WhatsAppWidget />}
+            <CartDrawer />
+            <WishlistDrawer />
+            <TrafficBeacon />
+            <GoogleAnalytics />
+            <Toaster richColors position="top-right" />
           </CartProvider>
         </WishlistProvider>
       </AuthProvider>

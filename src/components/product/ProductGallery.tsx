@@ -31,11 +31,24 @@ export function ProductGallery({ title, images }: Props) {
     setActive(0);
   }, [galleryKey]);
 
+  // Keep the active thumbnail in view by scrolling only the thumbnail strip (never the page),
+  // and not on first render — a page-level scrollIntoView here forced a full layout on every
+  // product page open.
+  const firstThumbScroll = useRef(true);
   useEffect(() => {
+    if (firstThumbScroll.current) {
+      firstThumbScroll.current = false;
+      return;
+    }
     const strip = thumbStripRef.current;
     if (!strip) return;
     const thumb = strip.querySelector<HTMLElement>(`[data-thumb-index="${active}"]`);
-    thumb?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+    if (!thumb) return;
+    const offset = thumb.getBoundingClientRect().left - strip.getBoundingClientRect().left;
+    strip.scrollTo({
+      left: strip.scrollLeft + offset - (strip.clientWidth - thumb.clientWidth) / 2,
+      behavior: "smooth",
+    });
   }, [active]);
 
   const mainSrc = gallery[active] ?? gallery[0];

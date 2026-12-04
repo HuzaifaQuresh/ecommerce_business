@@ -19,6 +19,10 @@ export const getRouter = () => {
     trailingSlash: "never",
     scrollRestoration: false,
     scrollRestorationBehavior: "instant",
+    // Start loading a page's code + data when the visitor hovers / touches a link,
+    // so the click itself feels instant. Data freshness is handled by React Query.
+    defaultPreload: "intent",
+    defaultPreloadDelay: 50,
     defaultPreloadStaleTime: 0,
   });
 

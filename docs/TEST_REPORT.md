@@ -2,6 +2,15 @@
 
 Newest first. Record command, result and commit for every task.
 
+## PERF-01 — 2026-12-04
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Click timing live vs new build | puppeteer-core nav script (hover 300 ms / 60 ms) | home→product 550–970 → 160–480 ms; product→shop 650–770 → 175–370 ms |
+| Full suite | `npm test` | 66 / 66 PASS |
+| Type-check | `npx tsc --noEmit -p .` | 259 = baseline |
+| Build | `npm run build` | PASS |
+
 ## PCB-VIEWS — 2026-12-04
 
 | Check | Command | Result |

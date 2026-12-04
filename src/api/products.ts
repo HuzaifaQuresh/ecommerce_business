@@ -197,9 +197,9 @@ function mergeCatalog(builtin: ProductRow[], db: ProductRow[]): ProductRow[] {
 }
 
 async function loadMergedCatalog(): Promise<ProductRow[]> {
-  await ensureTuyaCatalogLoaded();
+  // Built-in catalogue chunk and the database query load at the same time.
+  const [db] = await Promise.all([fetchDbProducts(), ensureTuyaCatalogLoaded()]);
   initializeMockProductsOnClient();
-  const db = await fetchDbProducts();
   const merged = mergeCatalog(MOCK_PRODUCTS as ProductRow[], db);
   return merged.filter((p) => !isCatalogItemDeleted(p.id, p.slug));
 }
@@ -214,13 +214,14 @@ export async function fetchProducts(opts?: {
   /** Default true — hides drafts (storefront_visible=false); does not hide by image quality. */
   storefrontOnly?: boolean;
 }) {
-  let merged = await loadMergedCatalog();
+  // Catalogue and live stock in parallel (one round trip instead of two). The stock table is
+  // small (one row per product), so it is read whole instead of a very long slug filter.
+  const [catalog, inventory] = await Promise.all([loadMergedCatalog(), fetchInventoryMap()]);
+  let merged = catalog;
   if (opts?.storefrontOnly !== false) {
     merged = merged.filter((p) => isStorefrontListedProduct(p));
   }
   const base = filterByOpts(merged, opts);
-  await ensureInventoryForProducts(base);
-  const inventory = await fetchInventoryMap(base.map((p) => p.slug));
   return base.map((p) => toStorefrontProduct(applyInventoryToProduct(p, inventory)));
 }
 
@@ -234,6 +235,10 @@ export async function fetchProductBySlug(slug: string) {
   if (!key) return null;
   if (isCatalogItemDeleted(null, key)) return null;
 
+  // Product row, live stock and the built-in catalogue all load at the same time.
+  const inventoryReady = fetchInventoryMap([key]);
+  const catalogReady = ensureTuyaCatalogLoaded();
+
   if (isSupabaseConfigured()) {
     try {
       const { data, error } = await supabase
@@ -244,7 +249,7 @@ export async function fetchProductBySlug(slug: string) {
       if (!error && data) {
         const product = normalizeDbProduct(data as Record<string, unknown>);
         if (!isDemoOrTestProduct(product)) {
-          await ensureTuyaCatalogLoaded();
+          await catalogReady;
           initializeMockProductsOnClient();
           const mock = getMockProductBySlug(key);
           const merged = mock
@@ -274,8 +279,7 @@ export async function fetchProductBySlug(slug: string) {
                 ),
               };
           if (!isStorefrontListedProduct(merged)) return null;
-          await ensureInventoryForProducts([merged]);
-          const inventory = await fetchInventoryMap([merged.slug]);
+          const inventory = await inventoryReady;
           return withOnDemandWhenEmpty(applyInventoryToProduct(merged, inventory));
         }
       }
@@ -284,13 +288,12 @@ export async function fetchProductBySlug(slug: string) {
     }
   }
 
-  await ensureTuyaCatalogLoaded();
+  await catalogReady;
   initializeMockProductsOnClient();
   const product = getMockProductBySlug(key);
   if (!product || isDemoOrTestProduct(product)) return null;
   if (!isStorefrontListedProduct(product)) return null;
-  await ensureInventoryForProducts([product]);
-  const inventory = await fetchInventoryMap([product.slug]);
+  const inventory = await inventoryReady;
   return applyInventoryToProduct(product, inventory);
 }
 
