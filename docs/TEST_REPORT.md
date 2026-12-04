@@ -2,6 +2,15 @@
 
 Newest first. Record command, result and commit for every task.
 
+## PCB-VIEWS — 2026-12-04
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Browser e2e (headless Chrome, dev /quote) | puppeteer-core script with owner Gerber/BOM/CPL | PASS — BOM tab after BOM, Components tab after CPL, 26/26 placed, 3D parts render, 0 console errors |
+| Full suite | `npm test` | 66 / 66 PASS |
+| Type-check | `npx tsc --noEmit -p .` | 259 = baseline |
+| Build | `npm run build` | PASS |
+
 ## Release — 2026-12-03 (PCB-PLACE + PCB-PLACE-3D)
 
 | Check | Command | Result |

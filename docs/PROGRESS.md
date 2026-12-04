@@ -2,6 +2,12 @@
 
 Newest first. Each entry: date · task · author · summary · commits · open issues.
 
+## 2026-12-04 · PCB-VIEWS · BOM / CPL / 3D views · Claude
+- New `BomPreview` (BOM view: designator, value, footprint, qty, on-board status) under the BOM box, in Component Sourcing, and as a "BOM (N)" tab in the top board preview.
+- Top preview tabs: Front & back · BOM · Components · 3D with parts; switches to BOM after a BOM upload and to Components after a CPL upload.
+- Empty LCSC price table hidden until live prices are configured.
+- Verified in headless Chrome on /quote with owner files: tabs switch correctly, 26/26 placed, 3D shows parts, no console errors.
+
 ## 2026-12-03 · PCB-PLACE-3D · Claude
 - Main board preview gets a "Components (N)" tab (opens automatically after a CPL upload).
 - 3D view shows the parts as bodies sized from footprints (IPC names, 0402–2512 chip codes, SOT/SOD/SOIC, pin headers), top and bottom, rotated per CPL; DNP parts left off.

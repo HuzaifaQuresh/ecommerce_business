@@ -49,6 +49,7 @@ import { PCB_SAMPLE_PATHS, SAMPLE_BOM_CSV, SAMPLE_CPL_CSV } from "@/lib/pcb-samp
 import { PcbOrderWizard, computePcbWizardStep } from "@/components/pcb/PcbOrderWizard";
 import { CplValidationReport } from "@/components/pcb/CplValidationReport";
 import { CplPlacementPreview } from "@/components/pcb/CplPlacementPreview";
+import { BomPreview } from "@/components/pcb/BomPreview";
 import { PcbQuoteBreakdown } from "@/components/pcb/PcbQuoteBreakdown";
 
 export type PcbSpecs = {
@@ -282,11 +283,15 @@ export function PcbInstantCalculator({
 
   const gerberHasContent = Boolean(gerberFile || gerberAnalysis || pendingGerber);
   /** After upload: JLC-style front + back first; 3D on demand. */
-  const [previewTab, setPreviewTab] = useState<"board" | "3d" | "parts">("board");
+  const [previewTab, setPreviewTab] = useState<"board" | "3d" | "parts" | "bom">("board");
   useEffect(() => {
     setPreviewTab("board");
   }, [gerberAnalysis?.fileName]);
-  // A new placement file: show the parts on the board; no placements: back to the board view.
+  // After each upload, the top preview switches to that file's view (BOM list / parts on board);
+  // when a file is removed, it falls back to the board view.
+  useEffect(() => {
+    setPreviewTab((t) => (bomRows.length ? "bom" : t === "bom" ? "board" : t));
+  }, [bomRows]);
   useEffect(() => {
     setPreviewTab((t) => (cplRows.length ? "parts" : t === "parts" ? "board" : t));
   }, [cplRows]);
@@ -1111,6 +1116,8 @@ export function PcbInstantCalculator({
                                 cplRows={assemblyEnabled ? cplRows : undefined}
                                 bomRows={assemblyEnabled ? bomRows : undefined}
                               />
+                            ) : previewTab === "bom" && assemblyEnabled && bomRows.length ? (
+                              <BomPreview className="mt-0" bomRows={bomRows} cplRows={cplRows} />
                             ) : previewTab === "parts" && assemblyEnabled && cplRows.length ? (
                               <CplPlacementPreview
                                 className="mt-0"
@@ -1133,6 +1140,9 @@ export function PcbInstantCalculator({
                               {(
                                 [
                                   ["board", "Front & back"],
+                                  ...(assemblyEnabled && bomRows.length
+                                    ? ([["bom", `BOM (${bomRows.length})`]] as const)
+                                    : []),
                                   ...(assemblyEnabled && cplRows.length
                                     ? ([["parts", `Components (${cplRows.length})`]] as const)
                                     : []),
@@ -1899,17 +1909,13 @@ export function PcbInstantCalculator({
                                 </button>
                               </div>
                             )}
-                            {bomRows.length > 0 ? (
-                              <p className="mt-1 text-[11px] text-slate-500">
-                                Read {bomRows.length} BOM lines ·{" "}
-                                {bomRows.filter((r) => !r.dnp).reduce((n, r) => n + r.qty, 0)} parts
-                                to place
-                                {bomRows.some((r) => r.dnp)
-                                  ? ` · ${bomRows.filter((r) => r.dnp).length} marked do-not-place`
-                                  : ""}
+                            <BomPreview bomRows={bomRows} cplRows={cplRows} />
+                            {bomRows.length > 0 && !lcscConfigured && !bomMatching ? (
+                              <p className="mt-1 text-[10px] text-slate-500">
+                                Part prices are checked by our team after you submit.
                               </p>
                             ) : null}
-                            {(bomMatching || bomLcscLines.length > 0) && (
+                            {lcscConfigured && (bomMatching || bomLcscLines.length > 0) && (
                               <BomLcscTable
                                 className="mt-3"
                                 lines={bomLcscLines}
@@ -2456,6 +2462,7 @@ export function PcbInstantCalculator({
                       </div>
                     )}
                   </div>
+                  <BomPreview bomRows={bomRows} />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
