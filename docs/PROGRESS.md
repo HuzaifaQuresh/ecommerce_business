@@ -2,6 +2,10 @@
 
 Newest first. Each entry: date · task · author · summary · commits · open issues.
 
+## 2026-12-04 · PCB-PARTS-BTN · Claude
+- Board preview always shows a "Parts" button (Front & back · Parts · BOM · 3D). Without files it offers Upload BOM / Upload CPL (switches Assembly on and opens the file picker); with a CPL it shows the parts on the board.
+- Browser-tested on the production build with owner files. Not deployed.
+
 ## 2026-12-04 · PERF-01 · Faster page clicks · Claude
 - Router preloads route code + data on link hover / touch (`defaultPreload: "intent"`).
 - Product page: product row, stock and built-in catalogue load in parallel; shop/home: catalogue and stock in parallel (stock table read whole instead of a 400-slug URL filter).

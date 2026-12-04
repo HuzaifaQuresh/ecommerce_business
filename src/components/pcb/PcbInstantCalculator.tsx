@@ -437,6 +437,14 @@ export function PcbInstantCalculator({
     return () => cancelAnimationFrame(id);
   }, [gerberAnalysis]);
 
+  /** "Parts" preview: switch assembly on, then open the BOM or CPL file picker. */
+  const openPartsUpload = (kind: "bom" | "cpl") => {
+    setAssemblyEnabled(true);
+    const open = () => (kind === "bom" ? bomInputRef : cplInputRef).current?.click();
+    // The assembly section (with the file boxes) mounts on the next render.
+    requestAnimationFrame(() => requestAnimationFrame(open));
+  };
+
   const matchBomAgainstLcsc = async (file: File) => {
     setBomMatching(true);
     setBomLcscLines([]);
@@ -1113,12 +1121,12 @@ export function PcbInstantCalculator({
                               <Gerber3dPreview
                                 analysis={gerberAnalysis}
                                 thicknessLabel={thickness}
-                                cplRows={assemblyEnabled ? cplRows : undefined}
-                                bomRows={assemblyEnabled ? bomRows : undefined}
+                                cplRows={cplRows}
+                                bomRows={bomRows}
                               />
-                            ) : previewTab === "bom" && assemblyEnabled && bomRows.length ? (
+                            ) : previewTab === "bom" && bomRows.length ? (
                               <BomPreview className="mt-0" bomRows={bomRows} cplRows={cplRows} />
-                            ) : previewTab === "parts" && assemblyEnabled && cplRows.length ? (
+                            ) : previewTab === "parts" && cplRows.length ? (
                               <CplPlacementPreview
                                 className="mt-0"
                                 topSvg={gerberAnalysis.topSvg}
@@ -1126,6 +1134,39 @@ export function PcbInstantCalculator({
                                 cplRows={cplRows}
                                 bomRows={bomRows}
                               />
+                            ) : previewTab === "parts" ? (
+                              <div className="rounded-lg border border-dashed border-[#0052B4]/40 bg-blue-50/40 px-4 py-6 text-center">
+                                <p className="text-sm font-semibold text-slate-800">
+                                  See your parts on the board
+                                </p>
+                                <p className="mx-auto mt-1 max-w-md text-xs text-slate-600">
+                                  Upload the BOM (parts list) and the CPL (X, Y placement file).
+                                  Each part is then shown on this board, top and bottom, and in 3D.
+                                </p>
+                                <div className="mt-3 flex flex-wrap justify-center gap-2">
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant={bomRows.length ? "outline" : "default"}
+                                    onClick={() => openPartsUpload("bom")}
+                                    className="h-8 text-xs"
+                                  >
+                                    <FileSpreadsheet className="mr-1.5 h-3.5 w-3.5" />
+                                    {bomRows.length
+                                      ? `BOM added (${bomRows.length})`
+                                      : "Upload BOM"}
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    onClick={() => openPartsUpload("cpl")}
+                                    className="h-8 text-xs"
+                                  >
+                                    <FileCode2 className="mr-1.5 h-3.5 w-3.5" />
+                                    Upload CPL
+                                  </Button>
+                                </div>
+                              </div>
                             ) : (
                               <GerberPreviewPanels
                                 topSvg={gerberAnalysis.topSvg}
@@ -1140,16 +1181,11 @@ export function PcbInstantCalculator({
                               {(
                                 [
                                   ["board", "Front & back"],
-                                  ...(assemblyEnabled && bomRows.length
+                                  ["parts", cplRows.length ? `Parts (${cplRows.length})` : "Parts"],
+                                  ...(bomRows.length
                                     ? ([["bom", `BOM (${bomRows.length})`]] as const)
                                     : []),
-                                  ...(assemblyEnabled && cplRows.length
-                                    ? ([["parts", `Components (${cplRows.length})`]] as const)
-                                    : []),
-                                  [
-                                    "3d",
-                                    assemblyEnabled && cplRows.length ? "3D with parts" : "3D view",
-                                  ],
+                                  ["3d", cplRows.length ? "3D with parts" : "3D view"],
                                 ] as const
                               ).map(([id, label]) => (
                                 <button
