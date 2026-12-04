@@ -2,6 +2,14 @@
 
 Newest first. Record command, result and commit for every task.
 
+## Release — 2026-12-04 (PCB-PARTS-BTN + PCB-DESIGN-SVC)
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Production deploy | `npm run deploy` | PASS — version `31a98b8a` |
+| Live pages | curl `/`, `/pcb`, `/quote`, `/pcb-services/*` | HTTP 200; unknown slug 404; sitemap has 8 service URLs |
+| Live browser checks | puppeteer: cards → service page; Parts button → CPL upload | PASS, 0 errors |
+
 ## Release — 2026-12-04 (PCB-VIEWS + PERF-01)
 
 | Check | Command | Result |
