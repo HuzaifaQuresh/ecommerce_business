@@ -2,6 +2,15 @@
 
 Newest first. Record command, result and commit for every task.
 
+## Release — 2026-12-04 (PCB-VIEWS + PERF-01)
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Production deploy | `npm run deploy` | PASS — version `06e30d49` |
+| Live pages | curl `/`, `/products`, product, `/pcb`, `/quote` | HTTP 200 |
+| Live PCB views (owner files) | puppeteer `/quote` | BOM tab → Components tab, 0 errors |
+| Live click timing (warm) | puppeteer nav script | home→product 235–366 ms (was 550–970); product→shop 345–511 ms (was 650–770) |
+
 ## PERF-01 — 2026-12-04
 
 | Check | Command | Result |
