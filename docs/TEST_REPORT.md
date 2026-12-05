@@ -2,6 +2,14 @@
 
 Newest first. Record command, result and commit for every task.
 
+## Release — 2026-12-05 (SEC-07)
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Production deploy | `npm run deploy` | PASS — version `e0afbf96`, 4 Rate Limit bindings |
+| Live pages | curl `/`, `/pcb`, `/quote`, `/products` | HTTP 200 |
+| Live rate limit | 22 empty POSTs to `/api/gerber-analyze` | 16 × 400 (normal), then 429 with `Retry-After: 60` and the friendly message |
+
 ## SEC-07 — 2026-12-05
 
 | Check | Command | Result |

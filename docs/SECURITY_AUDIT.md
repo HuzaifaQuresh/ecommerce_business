@@ -25,7 +25,7 @@ Status: Open → Fixed in code (migration pending) → Fixed (pending review) �
 | SA-07 | **High** | Payments | No webhook — "paid" set by the browser (or never) | Fixed (pending review); needs `STRIPE_WEBHOOK_SECRET` | `76d7a6c` |
 | SA-08 | **High** | Orders | Non-atomic order creation + silent fake local order | Fixed in code — migration pending | `76d7a6c` + M1 |
 | SA-09 | Medium | Privacy | Customer PCB files in a public bucket (+ public product-images fallback) | Fixed in code — migration + file move pending | `f6bc076` + M2 |
-| SA-10 | Medium | Abuse | No rate limiting / bot protection on public endpoints | **Fixed in code** (per-IP limits; not deployed) | SEC-07 |
+| SA-10 | Medium | Abuse | No rate limiting / bot protection on public endpoints | **Fixed** (per-IP limits; deployed `e0afbf96`) | SEC-07 |
 | SA-11 | Medium | Permissions | PCB pricing save used the email-send permission | Fixed (pending review) | `f6bc076` |
 | SA-12 | Low | Info | LCSC status, traffic stats, mail health readable without auth | Fixed (pending review) | `f6bc076` |
 | SA-13 | Low | Legacy | File-backed product store save/delete without auth | Fixed (pending review) | `f6bc076` |
