@@ -2,6 +2,16 @@
 
 Newest first. Record command, result and commit for every task.
 
+## SEC-07 — 2026-12-05
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Unit tests | `npm test` | 70/70 PASS (new `tests/rate-limit.test.ts`: key order, 429 after limit, other IPs unaffected, fail-open, wrangler limits match code) |
+| Type-check | `npx tsc --noEmit -p .` | 261 (unchanged from previous commit); no new errors in touched files |
+| Lint / Prettier | changed files | clean |
+| Production build | `npm run build` | Success |
+| Wrangler config | `npx wrangler deploy --dry-run` | 4 Rate Limit bindings listed (5/20/15/20 per 60 s) |
+
 ## Release — 2026-12-04 (PCB-PARTS-BTN + PCB-DESIGN-SVC)
 
 | Check | Command | Result |

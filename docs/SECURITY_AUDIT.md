@@ -25,7 +25,7 @@ Status: Open → Fixed in code (migration pending) → Fixed (pending review) �
 | SA-07 | **High** | Payments | No webhook — "paid" set by the browser (or never) | Fixed (pending review); needs `STRIPE_WEBHOOK_SECRET` | `76d7a6c` |
 | SA-08 | **High** | Orders | Non-atomic order creation + silent fake local order | Fixed in code — migration pending | `76d7a6c` + M1 |
 | SA-09 | Medium | Privacy | Customer PCB files in a public bucket (+ public product-images fallback) | Fixed in code — migration + file move pending | `f6bc076` + M2 |
-| SA-10 | Medium | Abuse | No rate limiting / bot protection on public endpoints | **Open** | SEC-07 |
+| SA-10 | Medium | Abuse | No rate limiting / bot protection on public endpoints | **Fixed in code** (per-IP limits; not deployed) | SEC-07 |
 | SA-11 | Medium | Permissions | PCB pricing save used the email-send permission | Fixed (pending review) | `f6bc076` |
 | SA-12 | Low | Info | LCSC status, traffic stats, mail health readable without auth | Fixed (pending review) | `f6bc076` |
 | SA-13 | Low | Legacy | File-backed product store save/delete without auth | Fixed (pending review) | `f6bc076` |
@@ -89,8 +89,9 @@ update, mail health, LCSC status, traffic stats, PCB pricing save, file-backed p
    public copy. The signed-URL function checks the private bucket first.
 
 ## Remaining / follow-ups
-- SA-10 rate limiting (SEC-07): Cloudflare rate-limit rule or Turnstile on `/api/inbox`, `/api/pcb-upload`,
-  `/api/gerber-analyze`, `/api/lcsc-match`, recovery/signup email functions.
+- SA-10 (SEC-07) done for `/api/inbox` (5/min), `/api/pcb-upload` (20/min), `/api/gerber-analyze` (15/min),
+  `/api/lcsc-match` (20/min) via Workers Rate Limiting bindings (fail open). Still open: Turnstile on forms;
+  limits on recovery/signup email server functions.
 - SA-14 / SA-18 (SEC-05): full server-function + RLS review incl. vendor scope; hide voucher list.
 - Concurrency is enforced by row locks (`FOR UPDATE`) — verify once on the real database with two
   parallel checkouts of the last unit (PGlite tests are single-connection).

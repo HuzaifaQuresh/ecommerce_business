@@ -1,4 +1,5 @@
 import { createStart, createMiddleware } from "@tanstack/react-start";
+import { withRateLimit } from "@/lib/rate-limit";
 
 import { attachSupabaseAuth } from "./integrations/supabase/auth-attacher";
 import { renderErrorPage } from "./lib/error-page";
@@ -29,16 +30,28 @@ const errorMiddleware = createMiddleware().server(async ({ next, request }) => {
       return applyHttpCachePolicy(request, await handleInboxNotify(request));
     }
     if (pathname === "/api/inbox") {
-      return applyHttpCachePolicy(request, await handleInboxSubmit(request));
+      return applyHttpCachePolicy(
+        request,
+        await withRateLimit(request, "RL_INBOX", handleInboxSubmit),
+      );
     }
     if (pathname === "/api/pcb-upload") {
-      return applyHttpCachePolicy(request, await handlePcbUpload(request));
+      return applyHttpCachePolicy(
+        request,
+        await withRateLimit(request, "RL_PCB_UPLOAD", handlePcbUpload),
+      );
     }
     if (pathname === "/api/gerber-analyze") {
-      return applyHttpCachePolicy(request, await handleGerberAnalyze(request));
+      return applyHttpCachePolicy(
+        request,
+        await withRateLimit(request, "RL_GERBER_ANALYZE", handleGerberAnalyze),
+      );
     }
     if (pathname === "/api/lcsc-match") {
-      return applyHttpCachePolicy(request, await handleLcscMatch(request));
+      return applyHttpCachePolicy(
+        request,
+        await withRateLimit(request, "RL_LCSC_MATCH", handleLcscMatch),
+      );
     }
     if (pathname === "/api/stripe-webhook") {
       return applyHttpCachePolicy(request, await handleStripeWebhook(request));

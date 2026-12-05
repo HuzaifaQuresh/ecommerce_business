@@ -118,3 +118,13 @@ Entry template:
 - Review: private routes must remain `noindex,nofollow`; canonical links must remain on `smartzone.pk`;
   quote-only products must not emit `Offer` JSON-LD; sitemap must exclude filter-only redirect URLs.
 - Tests: 6 SEO tests pass; full suite 50/50; production build passes.
+
+---
+
+## SEC-07 — Rate limiting on public endpoints
+- Changed files: `src/lib/rate-limit.ts` (new), `wrangler.jsonc`, `src/server.ts`, `src/start.ts`,
+  `tests/rate-limit.test.ts` (new), docs.
+- What to review: key is `cf-connecting-ip` (then first `x-forwarded-for`); fail-open on missing/erroring
+  binding is deliberate; only POST is limited; limits are per Cloudflare location (binding semantics), so
+  they are approximate, not exact global counts.
+- Known gaps: no Turnstile; recovery/signup email server functions not limited; not deployed.

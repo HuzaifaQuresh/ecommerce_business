@@ -2,6 +2,14 @@
 
 Newest first. Each entry: date · task · author · summary · commits · open issues.
 
+## 2026-12-05 · SEC-07 · Rate limiting · Claude
+- `src/lib/rate-limit.ts`: per-visitor (Cloudflare client IP) limits using Workers Rate Limiting bindings
+  declared in `wrangler.jsonc` (`ratelimits`): RL_INBOX 5/min, RL_PCB_UPLOAD 20/min, RL_GERBER_ANALYZE 15/min,
+  RL_LCSC_MATCH 20/min. Over the limit → 429 JSON with a plain message and `Retry-After: 60`.
+- Applied to POST on `/api/inbox`, `/api/pcb-upload`, `/api/gerber-analyze`, `/api/lcsc-match` in both
+  `src/server.ts` and `src/start.ts`. Fails open if the binding is missing or errors (local dev).
+- Open: Turnstile on forms; limits on recovery/signup email functions. Not deployed.
+
 ## 2026-12-04 · PCB-DESIGN-SVC · Claude
 - New "PCB Design & Engineering Services" section on /pcb with 8 cards (layout, schematic & footprints, SMD selection & BOM, high-speed routing, reverse engineering, Gerber/BOM/CPL files, 3D & 2D drawings, DRC/ERC review), content from the owner.
 - Each card opens /pcb-services/<slug> (data in src/lib/pcb-design-services.ts): intro, what we do, process, FAQ, deliverables, tools, design-quote + WhatsApp CTA, link to the Fabrication & Assembly quote; Service/FAQ/Breadcrumb JSON-LD; added to sitemap.

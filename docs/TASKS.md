@@ -21,7 +21,7 @@ Lifecycle and rules: `AGENTS.md`. Findings: `docs/SECURITY_AUDIT.md`.
 | PCB-VAL | BOM/CPL validation fixes (duplicates, DNP, coords, rotation, side, units) | — | `82484ca` | Ready for review |
 | PCB-BOMCPL | BOM/CPL upload step: EasyEDA UTF-16/TSV, KiCad .pos, parse before upload, no page jump, clearer labels | — | this commit | Ready for review (not deployed) |
 | SEC-05 | Permission matrix review incl. vendor scope; hide voucher list | SA-14, SA-18 | — | Ready for review |
-| SEC-07 | Rate limiting / Turnstile on public endpoints | SA-10 | — | Planned |
+| SEC-07 | Per-visitor rate limiting on public POST endpoints (Turnstile later) | SA-10 | this commit | Ready for review (not deployed) |
 | SEC-08 | Two-session concurrency test of last-unit checkout on staging DB | — | — | Planned |
 
 M1 = `supabase/migrations/20261202010000_secure_checkout_payments_inventory.sql`

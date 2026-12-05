@@ -1,9 +1,6 @@
 import "./lib/error-capture";
 
-import {
-  createStartHandler,
-  defaultStreamHandler,
-} from "@tanstack/react-start/server";
+import { createStartHandler, defaultStreamHandler } from "@tanstack/react-start/server";
 import type { Register } from "@tanstack/react-router";
 import type { RequestHandler } from "@tanstack/react-start/server";
 
@@ -14,6 +11,7 @@ import { canonicalRedirect } from "./lib/canonical";
 import { legacySeoRedirect } from "./lib/legacy-seo";
 import { serveSitemap, tryServeSeoDocument } from "./lib/seo-documents";
 import { handleInboxNotify } from "./lib/inbox-notify-api";
+import { withRateLimit } from "./lib/rate-limit";
 import { handleInboxSubmit } from "./lib/inbox-submit-api";
 import { handleGerberAnalyze } from "./lib/gerber-analyze-api";
 import { handleLcscMatch } from "./lib/lcsc-analyze-api";
@@ -92,10 +90,14 @@ export default createServerEntry({
 
       const pathname = new URL(request.url).pathname;
       if (pathname === "/api/inbox-notify") return handleInboxNotify(request);
-      if (pathname === "/api/inbox") return handleInboxSubmit(request);
-      if (pathname === "/api/pcb-upload") return handlePcbUpload(request);
-      if (pathname === "/api/gerber-analyze") return handleGerberAnalyze(request);
-      if (pathname === "/api/lcsc-match") return handleLcscMatch(request);
+      // Public endpoints: per-visitor rate limit before any work is done (SEC-07).
+      if (pathname === "/api/inbox") return withRateLimit(request, "RL_INBOX", handleInboxSubmit);
+      if (pathname === "/api/pcb-upload")
+        return withRateLimit(request, "RL_PCB_UPLOAD", handlePcbUpload);
+      if (pathname === "/api/gerber-analyze")
+        return withRateLimit(request, "RL_GERBER_ANALYZE", handleGerberAnalyze);
+      if (pathname === "/api/lcsc-match")
+        return withRateLimit(request, "RL_LCSC_MATCH", handleLcscMatch);
       if (pathname === "/api/stripe-webhook") return handleStripeWebhook(request);
       if (pathname === "/sitemap.xml" || pathname === "/sitemap.xml/") {
         return applyHttpCachePolicy(request, await serveSitemap());
