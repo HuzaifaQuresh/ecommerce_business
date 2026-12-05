@@ -2,6 +2,14 @@
 
 Newest first. Each entry: date · task · author · summary · commits · open issues.
 
+## 2026-12-05 · PCB-CARDS · Claude
+- Bug: all four large /pcb service cards opened the Fabrication quote. Each card is now a real link to its
+  own quote form (/quote?service=project_design | fabrication | component_sourcing | equipment_supply).
+- Cleaner card design: solid accent strip, even corners, check-mark feature list, clear button, corner labels
+  that match the action. Design-service cards: equal heights, icon/badge/title stacked, short tag line,
+  "View service" footer, keyboard focus ring.
+- Browser-tested on the production build (all 4 clicks land on the right form; 8 service pages 200; 0 errors). Not deployed.
+
 ## 2026-12-05 · REL-09 · Claude
 - Deployed SEC-07 with owner approval (version `e0afbf96`). Live check: pages 200; `/api/gerber-analyze`
   returns 429 after the limit.

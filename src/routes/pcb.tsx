@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { z } from "zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -152,10 +152,10 @@ const CHIP_ICONS: LucideIcon[] = [PenTool, FlaskConical, Factory, PackageSearch,
 const SERVICE_ICONS: LucideIcon[] = [PenTool, CircuitBoard, PackageSearch, Settings2];
 
 const CARD_ACCENT = {
-  orange: "border-t-[#FF7A00]",
-  blue: "border-t-[#0052B4]",
-  cyan: "border-t-[#00A3E0]",
-  navy: "border-t-[#0B192C]",
+  orange: "bg-[#FF7A00]",
+  blue: "bg-[#0052B4]",
+  cyan: "bg-[#00A3E0]",
+  navy: "bg-[#0B192C]",
 } as const;
 
 const PCB_SERVICE_IMAGE_FALLBACK = "/pcb-service-fallback.svg";
@@ -216,11 +216,6 @@ function PcbPage() {
 
   const scrollToOnlineQuote = (service: PcbServiceTab = quoteTab) => {
     navigate({ to: "/quote", search: { service } });
-  };
-
-  // Every service card opens the PCB Fabrication & Assembly quote page.
-  const handleServiceCardClick = (_cardTitle: string) => {
-    scrollToOnlineQuote("fabrication");
   };
 
   const scrollCalculator = () => scrollToOnlineQuote("fabrication");
@@ -450,22 +445,22 @@ function PcbPage() {
                 { corner: string; note: string; button: string }
               > = {
                 fabrication: {
-                  corner: "Online Calculator",
+                  corner: "Instant price",
                   note: "Instant Online Pricing",
                   button: "Configure & Quote",
                 },
                 project_design: {
-                  corner: "Engineer review",
+                  corner: "Engineer led",
                   note: "Custom quote in 24h",
                   button: "Request design quote",
                 },
                 component_sourcing: {
-                  corner: "Upload BOM",
+                  corner: "Send your BOM",
                   note: "Quote within 24h",
                   button: "Request BOM quote",
                 },
                 equipment_supply: {
-                  corner: "Quote request",
+                  corner: "On request",
                   note: "Supplied & installed",
                   button: "Request equipment quote",
                 },
@@ -480,74 +475,65 @@ function PcbPage() {
               };
 
               return (
-                <article
+                <Link
                   key={`${card.title}-${index}`}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => handleServiceCardClick(card.title)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      handleServiceCardClick(card.title);
-                    }
-                  }}
-                  className={cn(
-                    "service-card group relative flex cursor-pointer flex-col rounded-[32px_16px] border border-[#E7EDF6] bg-white transition-all duration-300 hover:-translate-y-1.5 hover:border-[#0052B4]/40 hover:shadow-[0_24px_50px_-8px_rgba(0,82,180,0.18)] sm:px-7 sm:py-8 px-5 py-7 shadow-[0_12px_30px_-6px_rgba(179,199,221,0.35)]",
-                    CARD_ACCENT[card.accent],
-                  )}
+                  to="/quote"
+                  search={{ service: cardTab }}
+                  aria-label={`${card.title} — ${cta.button}`}
+                  className="service-card group relative flex flex-col overflow-hidden rounded-2xl border border-[#E7EDF6] bg-white px-5 pb-6 pt-7 shadow-[0_12px_30px_-10px_rgba(179,199,221,0.55)] transition-all duration-300 hover:-translate-y-1 hover:border-[#0052B4]/35 hover:shadow-[0_24px_50px_-12px_rgba(0,82,180,0.22)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0052B4] focus-visible:ring-offset-2 sm:px-7 sm:pb-7 sm:pt-8"
                 >
-                  <div className="flex items-center justify-between mb-4">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-[#0052B4] uppercase tracking-wider border border-blue-100">
-                      <Sparkles className="h-3 w-3 text-[#FF7A00]" />
+                  <span
+                    aria-hidden
+                    className={cn("absolute inset-x-0 top-0 h-1", CARD_ACCENT[card.accent])}
+                  />
+                  <div className="mb-4 flex items-center justify-between gap-3">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-100 bg-blue-50 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#0052B4]">
                       {serviceBadges[cardTab] || "Electronic Engineering"}
                     </span>
-                    <span className="text-[11px] font-semibold text-slate-400 group-hover:text-[#0052B4] transition flex items-center gap-1">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                       {cta.corner}
-                      <ArrowRight className="h-3 w-3 transition-transform duration-200 group-hover:translate-x-1" />
                     </span>
                   </div>
 
-                  <div className="img-placeholder relative mb-5 h-44 w-full overflow-hidden rounded-2xl border border-slate-100 bg-slate-900 sm:h-[210px]">
+                  <div className="relative mb-5 h-44 w-full overflow-hidden rounded-xl bg-slate-900 sm:h-[210px]">
                     {card.image ? (
                       <PcbServiceCardImage
                         src={card.image}
                         alt={`${card.title} – SmartZone PCB services Pakistan`}
                       />
                     ) : null}
-                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-transparent opacity-60 group-hover:opacity-40 transition-opacity" />
-                    <div className="absolute bottom-3 left-3 flex h-10 w-10 items-center justify-center rounded-xl bg-white/90 text-[#FF7A00] shadow-sm backdrop-blur-xs">
-                      <Icon className="h-6 w-6" strokeWidth={1.75} />
+                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950/60 via-transparent to-transparent" />
+                    <div className="absolute bottom-3 left-3 flex h-10 w-10 items-center justify-center rounded-xl bg-white text-[#0052B4] shadow-sm">
+                      <Icon className="h-5 w-5" strokeWidth={1.9} />
                     </div>
                   </div>
 
-                  <h3 className="mb-2 text-xl font-bold text-[#0B192C] sm:text-2xl transition-colors group-hover:text-[#0052B4]">
+                  <h3 className="mb-2 text-xl font-bold text-[#0B192C] transition-colors group-hover:text-[#0052B4] sm:text-2xl">
                     {card.title}
                   </h3>
                   <p className="mb-5 flex-1 text-sm leading-relaxed text-[#2D3F5E] sm:text-base">
                     {card.desc}
                   </p>
 
-                  <div className="feature-tags flex flex-wrap gap-2 mb-6">
+                  <ul className="mb-6 grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
                     {card.tags.map((tag) => (
-                      <span
-                        key={tag}
-                        className="rounded-full bg-[#EEF4FA] px-3.5 py-1 text-xs font-semibold text-[#1F3A60] border border-slate-200/60"
-                      >
+                      <li key={tag} className="flex items-center gap-2 text-sm text-[#1F3A60]">
+                        <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
                         {tag}
-                      </span>
+                      </li>
                     ))}
-                  </div>
+                  </ul>
 
-                  <div className="mt-auto flex items-center justify-between border-t border-slate-100 pt-4">
-                    <span className="text-xs font-bold text-slate-500 uppercase tracking-wider group-hover:text-[#0052B4] transition">
+                  <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                       {cta.note}
                     </span>
-                    <span className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#0052B4] to-[#00A3E0] px-4 py-2 text-xs sm:text-sm font-bold text-white shadow-sm transition-all group-hover:shadow-md group-hover:scale-[1.02]">
+                    <span className="inline-flex items-center gap-2 rounded-lg bg-[#0052B4] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-colors group-hover:bg-[#00449A]">
                       {cta.button}
-                      <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-1" />
+                      <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
                     </span>
                   </div>
-                </article>
+                </Link>
               );
             })}
           </div>

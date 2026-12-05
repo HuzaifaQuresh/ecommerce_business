@@ -128,3 +128,12 @@ Entry template:
   binding is deliberate; only POST is limited; limits are per Cloudflare location (binding semantics), so
   they are approximate, not exact global counts.
 - Known gaps: no Turnstile; recovery/signup email server functions not limited; not deployed.
+
+---
+
+## PCB-CARDS — /pcb service cards
+- Changed files: `src/routes/pcb.tsx`, `src/components/pcb/PcbDesignServiceCards.tsx`, docs.
+- What to review: large cards changed from `<article role="button">` + navigate("fabrication") to
+  `<Link to="/quote" search={{ service }}>` (correct form, hover preload, open-in-new-tab works);
+  removed the unused `handleServiceCardClick`; `CARD_ACCENT` now a background colour for the top strip.
+- Known gaps: not deployed.

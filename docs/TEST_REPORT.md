@@ -2,6 +2,16 @@
 
 Newest first. Record command, result and commit for every task.
 
+## PCB-CARDS — 2026-12-05
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Card clicks | puppeteer `cards.cjs` on `vite preview` | 4 large cards → project_design / fabrication / component_sourcing / equipment_supply forms; 8 service pages HTTP 200; 0 page errors |
+| Layout | screenshots 1366 px and 390 px | even card heights, no overflow |
+| Unit tests | `npm test` | 70/70 PASS |
+| Type-check | `npx tsc --noEmit -p .` | 261 (unchanged); only repo-wide lucide-react typing in touched files |
+| Lint / build | eslint + `npm run build` | clean / Success |
+
 ## Release — 2026-12-05 (SEC-07)
 
 | Check | Command | Result |
