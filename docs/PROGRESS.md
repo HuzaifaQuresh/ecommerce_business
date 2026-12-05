@@ -2,6 +2,12 @@
 
 Newest first. Each entry: date · task · author · summary · commits · open issues.
 
+## 2026-12-05 · REL-11 · Claude
+- Deployed PCB-SVC-QUOTES with owner approval (version `511b1762`). Live: 3 service quote flows pass
+  (uploads/inbox intercepted); `/api/pcb-upload` refuses a PDF sent as a BOM (new rule live).
+- Open: one run right after deploy logged React error #520 twice; three repeat runs and plain page loads
+  were clean — watch for it.
+
 ## 2026-12-05 · PCB-SVC-QUOTES · Claude
 - /quote for Project Design, Component Sourcing and Equipment Supply now matches the Fabrication quote:
   card photo banner (admin image), numbered step bar, step sections, and a "Request summary" panel with
@@ -10,7 +16,7 @@ Newest first. Each entry: date · task · author · summary · commits · open i
   equipment: quantity). Equipment request can attach a photo / spec sheet.
 - Bug fixes: design sketch upload (PDF/PNG/JPG) and KiCad `.pos` CPL uploads were rejected by
   `/api/pcb-upload`. Now accepted, with content checks; PDF/images only as `project_docs`.
-- Browser-tested on the production build with uploads and inbox intercepted. Not deployed.
+- Browser-tested on the production build with uploads and inbox intercepted. Deployed in REL-11.
 
 ## 2026-12-05 · REL-10 · Claude
 - Deployed PCB-CARDS with owner approval (version `38467d33`). Live check: 4 large cards open the right

@@ -2,6 +2,15 @@
 
 Newest first. Record command, result and commit for every task.
 
+## Release — 2026-12-05 (PCB-SVC-QUOTES)
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Production deploy | `npm run deploy` | PASS — version `511b1762` |
+| Live service quotes | puppeteer `svcquote.cjs` on smartzone.pk (upload + inbox intercepted) | 3/3 flows pass, 4 runs; first run logged React #520 ×2, next 3 runs 0 errors |
+| Live upload rule | curl PDF with `upload_type=bom` | 400 "PDF and image files can only be attached as a sketch or specification." |
+| Live pages | curl `/`, `/pcb`, `/quote`, `/quote?service=project_design` | HTTP 200 |
+
 ## PCB-SVC-QUOTES — 2026-12-05
 
 | Check | Command | Result |
