@@ -1,6 +1,7 @@
 import { hydrateSupabaseServerEnv } from "@/lib/hydrate-server-env";
 import {
   PCB_BUCKET,
+  PCB_DOC_EXT,
   PCB_UPLOAD_EXT,
   PCB_UPLOAD_MAX_BYTES,
   newPcbObjectPath,
@@ -26,6 +27,10 @@ const CONTENT_TYPES: Record<string, string> = {
   csv: "text/csv",
   txt: "text/plain",
   pos: "text/plain",
+  pdf: "application/pdf",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
 };
 
 let bucketEnsured = false;
@@ -81,7 +86,8 @@ export async function handlePcbUpload(request: Request): Promise<Response> {
   if (!PCB_UPLOAD_EXT.test(file.name)) {
     return json(400, {
       ok: false,
-      error: "Only .ZIP, .RAR, .XLSX, .XLS, .CSV, .TXT or .POS files are accepted",
+      error:
+        "Only .ZIP, .RAR, .XLSX, .XLS, .CSV, .TXT, .POS, .PDF, .PNG or .JPG files are accepted",
     });
   }
   if (file.size <= 0) return json(400, { ok: false, error: "File is empty" });
@@ -90,6 +96,12 @@ export async function handlePcbUpload(request: Request): Promise<Response> {
   }
 
   const uploadType = String(form.get("upload_type") || "");
+  if (PCB_DOC_EXT.test(file.name) && uploadType !== "project_docs") {
+    return json(400, {
+      ok: false,
+      error: "PDF and image files can only be attached as a sketch or specification.",
+    });
+  }
   const head = new Uint8Array(await file.slice(0, 64).arrayBuffer());
   if (uploadType === "gerber" && !/\.zip$/i.test(file.name)) {
     return json(400, {

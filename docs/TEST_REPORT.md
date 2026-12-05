@@ -2,6 +2,16 @@
 
 Newest first. Record command, result and commit for every task.
 
+## PCB-SVC-QUOTES — 2026-12-05
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Service quote flow | puppeteer `svcquote.cjs` on `vite preview` (upload + inbox intercepted) | Empty submit blocked with step message (3/3); steps advance; modal opens; inbox payload has right service, quantity and attachment (3/3); 0 page errors |
+| Layout | screenshots 1366 px and 390 px | photo banner, step bar, summary panel |
+| Unit tests | `npm test` | 72/72 PASS (new `tests/pcb-upload-types.test.ts`) |
+| Type-check | `npx tsc --noEmit -p .` | 262 (+1 = repo-wide lucide-react TS7016 in new `ServiceQuoteLayout.tsx`); no other new errors |
+| Lint / build | eslint changed files + `npm run build` | only pre-existing `no-useless-escape` at pcb-file-ref.ts:17 / Success |
+
 ## Release — 2026-12-05 (PCB-CARDS)
 
 | Check | Command | Result |

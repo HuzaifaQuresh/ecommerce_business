@@ -45,11 +45,13 @@ export function computePcbWizardStep(input: {
 type Props = {
   mode: "fab" | "pcba";
   activeIndex: number;
+  /** Custom step list (service quotes); overrides the fab / pcba steps. */
+  steps?: WizardStep[];
   className?: string;
 };
 
-export function PcbOrderWizard({ mode, activeIndex, className }: Props) {
-  const steps = mode === "pcba" ? PCBA_STEPS : FAB_STEPS;
+export function PcbOrderWizard({ mode, activeIndex, steps: customSteps, className }: Props) {
+  const steps = customSteps ?? (mode === "pcba" ? PCBA_STEPS : FAB_STEPS);
 
   return (
     <nav className={cn("mb-4 overflow-x-auto", className)} aria-label="Order progress">

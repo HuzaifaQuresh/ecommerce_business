@@ -2,6 +2,16 @@
 
 Newest first. Each entry: date · task · author · summary · commits · open issues.
 
+## 2026-12-05 · PCB-SVC-QUOTES · Claude
+- /quote for Project Design, Component Sourcing and Equipment Supply now matches the Fabrication quote:
+  card photo banner (admin image), numbered step bar, step sections, and a "Request summary" panel with
+  submit + WhatsApp, files attached and privacy note (`src/components/pcb/ServiceQuoteLayout.tsx`).
+- Required steps are checked before the contact form opens (design: requirements; sourcing: BOM file;
+  equipment: quantity). Equipment request can attach a photo / spec sheet.
+- Bug fixes: design sketch upload (PDF/PNG/JPG) and KiCad `.pos` CPL uploads were rejected by
+  `/api/pcb-upload`. Now accepted, with content checks; PDF/images only as `project_docs`.
+- Browser-tested on the production build with uploads and inbox intercepted. Not deployed.
+
 ## 2026-12-05 · REL-10 · Claude
 - Deployed PCB-CARDS with owner approval (version `38467d33`). Live check: 4 large cards open the right
   quote forms; 8 service pages 200; 0 page errors.

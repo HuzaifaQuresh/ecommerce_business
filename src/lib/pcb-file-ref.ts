@@ -94,9 +94,15 @@ export function findPcbRefInText(body: string): { ref: PcbStorageRef; raw: strin
   return null;
 }
 
-/** Allowed uploads: Gerber/project archives and BOM/CPL tables. RAR is stored but not analysed. */
+/**
+ * Allowed uploads: Gerber/project archives, BOM/CPL tables (incl. KiCad .pos) and — for design /
+ * equipment requests only — a PDF or image (sketch, block diagram, spec sheet).
+ * RAR is stored but not analysed.
+ */
 export const PCB_UPLOAD_MAX_BYTES = 50 * 1024 * 1024;
-export const PCB_UPLOAD_EXT = /\.(zip|rar|xlsx|xls|csv|txt)$/i;
+export const PCB_UPLOAD_EXT = /\.(zip|rar|xlsx|xls|csv|txt|pos|pdf|png|jpe?g)$/i;
+/** Document / image types, only accepted with upload_type "project_docs". */
+export const PCB_DOC_EXT = /\.(pdf|png|jpe?g)$/i;
 
 /** Check the file's first bytes match its extension (stops renamed executables / HTML). */
 export function sniffMatchesExtension(name: string, head: Uint8Array): boolean {
@@ -106,6 +112,12 @@ export function sniffMatchesExtension(name: string, head: Uint8Array): boolean {
   const ole = head[0] === 0xd0 && head[1] === 0xcf && head[2] === 0x11 && head[3] === 0xe0;
   if (ext === "zip" || ext === "xlsx") return zip;
   if (ext === "rar") return rar;
+  if (ext === "pdf")
+    return head[0] === 0x25 && head[1] === 0x50 && head[2] === 0x44 && head[3] === 0x46;
+  if (ext === "png")
+    return head[0] === 0x89 && head[1] === 0x50 && head[2] === 0x4e && head[3] === 0x47;
+  if (ext === "jpg" || ext === "jpeg")
+    return head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff;
   if (ext === "xls") return ole;
   if (ext === "csv" || ext === "txt" || ext === "pos") {
     // Text (UTF-8, or UTF-16 as exported by EasyEDA / Excel "Unicode text"), not HTML/script.

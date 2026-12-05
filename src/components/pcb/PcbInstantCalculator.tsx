@@ -51,6 +51,9 @@ import { CplValidationReport } from "@/components/pcb/CplValidationReport";
 import { CplPlacementPreview } from "@/components/pcb/CplPlacementPreview";
 import { BomPreview } from "@/components/pcb/BomPreview";
 import { PcbQuoteBreakdown } from "@/components/pcb/PcbQuoteBreakdown";
+import { QuoteStep, ServiceQuoteLayout } from "@/components/pcb/ServiceQuoteLayout";
+import { useSiteSettings } from "@/hooks/useSiteSettings";
+import { DEFAULT_PCB_PAGE, resolvePcbPage } from "@/lib/pcb-page";
 
 export type PcbSpecs = {
   // Base
@@ -182,6 +185,7 @@ export function PcbInstantCalculator({
     ? "rounded-2xl border border-slate-200 bg-white p-5 sm:p-7 shadow-xs mb-0"
     : "rounded-3xl border-2 bg-white p-6 sm:p-8 shadow-md mb-6 animate-in fade-in-50 duration-300";
   const showInnerHeader = !hideTopCards && !compactForm;
+  const { data: siteSettings } = useSiteSettings();
   // Internal tab state if not controlled from parent
   const [internalTab, setInternalTab] = useState<ActiveTabType>("fabrication");
   const activeTab = controlledTab ?? internalTab;
@@ -852,7 +856,8 @@ export function PcbInstantCalculator({
           `- Type: ${equipmentType}\n` +
           `- Brand: ${equipmentBrand}\n` +
           `- Quantity / Units: ${equipmentQuantity.trim() || "Not specified"}\n` +
-          `- Notes: ${equipmentNotes || clientNotes}`;
+          `- Notes: ${equipmentNotes || clientNotes}\n` +
+          `- Attachment: ${projectDocsFile ? `${projectDocsFile.name} (${projectDocsFile.url})` : "None"}`;
       }
 
       const serviceFiles =
@@ -862,7 +867,7 @@ export function PcbInstantCalculator({
             ? [projectDocsFile]
             : activeTab === "component_sourcing"
               ? [bomFile]
-              : [];
+              : [projectDocsFile];
       const attachments = serviceFiles
         .filter((f): f is { name: string; url: string; size: number } => Boolean(f?.url))
         .map((f) => ({ name: f.name, url: f.url, size: f.size }));
@@ -906,57 +911,174 @@ export function PcbInstantCalculator({
     }
   };
 
+  // ── Request-a-quote services (project design, sourcing, equipment) ──
+  const pcbPage = resolvePcbPage(siteSettings);
+  const serviceImage = (keyword: string) =>
+    pcbPage.services.find((s) => s.title.toLowerCase().includes(keyword))?.image ||
+    DEFAULT_PCB_PAGE.services.find((s) => s.title.toLowerCase().includes(keyword))?.image;
+
+  const projectNotesOk = projectNotes.trim().length >= 10;
+  const projectStep = orderDone ? 4 : !projectNotesOk ? 1 : projectDocsFile ? 3 : 2;
+  const bomPartCount = bomRows.reduce((n, r) => n + (r.dnp ? 0 : r.qty || 0), 0);
+  const sourcingStep = orderDone ? 3 : !bomFile ? 0 : !sourcingQuantity.trim() ? 1 : 2;
+  const equipmentStep = orderDone ? 4 : !equipmentQuantity.trim() ? 1 : projectDocsFile ? 3 : 2;
+
+  /** Check the required steps, then open the contact form. */
+  const requestServiceQuote = () => {
+    if (activeTab === "project_design" && !projectNotesOk) {
+      toast.error("Step 2: please describe what your device should do.");
+      document.getElementById("project-notes")?.focus();
+      return;
+    }
+    if (activeTab === "component_sourcing" && !bomFile) {
+      toast.error(
+        uploadingBom
+          ? "Your BOM is still uploading — one moment."
+          : "Step 1: please upload your BOM (parts list) file.",
+      );
+      return;
+    }
+    if (activeTab === "equipment_supply" && !equipmentQuantity.trim()) {
+      toast.error("Step 2: please enter how many units you need.");
+      document.getElementById("equipment-qty")?.focus();
+      return;
+    }
+    if (uploadingProjectDocs) {
+      toast.error("Your file is still uploading — one moment.");
+      return;
+    }
+    setOrderDone(false);
+    setShowOrderModal(true);
+  };
+
+  const projectDocsUpload = (label: string, accept: string, helpText: string) => (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={() => projectDocsInputRef.current?.click()}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          projectDocsInputRef.current?.click();
+        }
+      }}
+      className="cursor-pointer rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/60 p-4 text-center transition hover:border-[#0052B4] hover:bg-blue-50/30"
+    >
+      <input
+        ref={projectDocsInputRef}
+        type="file"
+        accept={accept}
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (f) handleFileUpload(f, "project_docs");
+        }}
+      />
+      {uploadingProjectDocs ? (
+        <div className="flex items-center justify-center gap-2 py-2 text-xs text-[#0052B4]">
+          <Loader2 className="h-4 w-4 animate-spin" /> Uploading {label.toLowerCase()}...
+        </div>
+      ) : projectDocsFile ? (
+        <div className="flex items-center justify-between gap-3 text-left">
+          <div className="flex min-w-0 items-center gap-2.5 text-xs font-semibold text-slate-800">
+            <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
+            <div className="min-w-0">
+              <div className="truncate">{projectDocsFile.name}</div>
+              <div className="text-[11px] font-normal text-slate-500">
+                {(projectDocsFile.size / 1024).toFixed(1)} KB · uploaded
+              </div>
+            </div>
+          </div>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={(e) => {
+              e.stopPropagation();
+              setProjectDocsFile(null);
+            }}
+            className="h-8 text-xs text-rose-600"
+          >
+            Remove
+          </Button>
+        </div>
+      ) : (
+        <div className="py-1 text-xs text-slate-500">
+          <Upload className="mx-auto mb-1.5 h-5 w-5 text-[#0052B4]" />
+          <span className="font-semibold text-slate-800">
+            Click to upload {label.toLowerCase()}
+          </span>
+          <p className="mt-0.5 text-[11px]">{helpText}</p>
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <div id="pcb-calculator" className="w-full scroll-mt-24">
       {/* DYNAMIC OPENED PANEL RIGHT UNDER THE CARDS */}
       <div id="open-quote-panel" className="scroll-mt-24">
         {/* VIEW 1: COMPLETE PROJECT DESIGN QUOTE */}
         {activeTab === "project_design" && (
-          <div className={cn(shellClass, !compactForm && "border-purple-300")}>
-            {showInnerHeader ? (
-              <div className="border-b border-slate-100 pb-4 mb-6 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-xl font-bold text-slate-900 sm:text-2xl flex items-center gap-2">
-                    <CircuitBoard className="h-6 w-6 text-purple-600" />
-                    Complete Project Design Quote
-                  </h2>
-                  <p className="text-xs text-slate-500 mt-1">
-                    Turnkey engineering from concept to schematic, layout, firmware, and prototypes.
-                  </p>
+          <div className={cn(shellClass, !compactForm && "border-[#0052B4]/40")}>
+            <ServiceQuoteLayout
+              image={serviceImage("design")}
+              imageAlt="Complete electronics project design – SmartZone"
+              badge="Hardware R&D · Engineer led"
+              highlights={[
+                "Schematic, PCB layout and production files",
+                "Component selection with parts you can buy",
+                "Prototype, testing and firmware on request",
+              ]}
+              steps={["Scope", "Requirements", "Sketch / files", "Contact", "Submit"]}
+              activeStep={projectStep}
+              summary={[
+                { label: "Scope", value: designScope },
+                { label: "Controller", value: mcuPreference },
+                { label: "Board size", value: targetDimensions },
+                {
+                  label: "Requirements",
+                  value: projectNotesOk ? "Written" : "Not written yet",
+                },
+              ]}
+              priceLabel="Free engineering quote"
+              priceNote="Custom quote in 24h after we review your requirements"
+              files={[{ label: "Sketch / spec", name: projectDocsFile?.name ?? null }]}
+              submitLabel="Submit design request"
+              submitting={submittingOrder}
+              onSubmit={requestServiceQuote}
+              onWhatsApp={handleWhatsAppInquiry}
+            >
+              <QuoteStep n={1} title="What do you need?" done>
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    "Schematic Design only",
+                    "Schematic + PCB Layout",
+                    "Full Turnkey (Schematic + Layout + Prototype)",
+                    "Firmware / Embedded C Development",
+                  ].map((scope) => (
+                    <SelectButton
+                      key={scope}
+                      selected={designScope === scope}
+                      onClick={() => setDesignScope(scope)}
+                      className="h-auto min-h-8 py-1.5 text-left"
+                    >
+                      {scope}
+                    </SelectButton>
+                  ))}
                 </div>
-                <span className="inline-flex items-center gap-1 rounded-full bg-purple-100 px-3 py-1 text-xs font-semibold text-purple-700">
-                  <Sparkles className="h-3.5 w-3.5" /> Hardware R&D Consultation
-                </span>
-              </div>
-            ) : null}
+              </QuoteStep>
 
-            <div className="grid grid-cols-1 gap-6">
-              <div className="space-y-4">
-                <div>
-                  <Label className="text-xs font-medium text-slate-700">Project Scope Needed</Label>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {[
-                      "Schematic Design only",
-                      "Schematic + PCB Layout",
-                      "Full Turnkey (Schematic + Layout + Prototype)",
-                      "Firmware / Embedded C Development",
-                    ].map((scope) => (
-                      <SelectButton
-                        key={scope}
-                        selected={designScope === scope}
-                        onClick={() => setDesignScope(scope)}
-                        className="h-8"
-                      >
-                        {scope}
-                      </SelectButton>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <QuoteStep
+                n={2}
+                title="Describe your device"
+                hint="What should it do? Power, inputs, outputs, wireless, sensors."
+                done={projectNotesOk}
+              >
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
                     <Label className="text-xs font-medium text-slate-700">
-                      Target MCU / Controller
+                      Controller / MCU (if known)
                     </Label>
                     <Input
                       value={mcuPreference}
@@ -967,7 +1089,7 @@ export function PcbInstantCalculator({
                   </div>
                   <div>
                     <Label className="text-xs font-medium text-slate-700">
-                      Enclosure / Board Dimensions
+                      Board size / enclosure
                     </Label>
                     <Input
                       value={targetDimensions}
@@ -977,76 +1099,50 @@ export function PcbInstantCalculator({
                     />
                   </div>
                 </div>
-
-                <div>
-                  <Label className="text-xs font-medium text-slate-700">
-                    Functional Description & Requirements *
-                  </Label>
-                  <textarea
-                    rows={4}
-                    value={projectNotes}
-                    onChange={(e) => setProjectNotes(e.target.value)}
-                    placeholder="Describe your device functionality, power inputs (12V/5V/Battery), communication interfaces (RS485, CAN, Wi-Fi, BLE, LoRa), sensors, and outputs..."
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/50 p-3 text-xs leading-relaxed focus:border-purple-600 focus:outline-hidden"
-                  />
-                </div>
-
-                {/* Upload Specs / Sketch */}
-                <div>
-                  <Label className="text-xs font-medium text-slate-700">
-                    Upload Block Diagram / Sketch / Requirement PDF
-                  </Label>
-                  <div
-                    onClick={() => projectDocsInputRef.current?.click()}
-                    className="mt-1 cursor-pointer rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/60 p-4 text-center hover:border-purple-600 hover:bg-purple-50/20 transition"
-                  >
-                    <input
-                      ref={projectDocsInputRef}
-                      type="file"
-                      accept=".pdf,.zip,.rar,.png,.jpg,.jpeg"
-                      className="hidden"
-                      onChange={(e) => {
-                        if (e.target.files?.[0])
-                          handleFileUpload(e.target.files[0], "project_docs");
-                      }}
-                    />
-                    {uploadingProjectDocs ? (
-                      <div className="flex items-center justify-center gap-2 text-xs text-purple-700">
-                        <Loader2 className="h-4 w-4 animate-spin" /> Uploading specification file...
-                      </div>
-                    ) : projectDocsFile ? (
-                      <div className="flex items-center justify-between text-xs font-semibold text-purple-800">
-                        <span>? {projectDocsFile.name} (Uploaded)</span>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setProjectDocsFile(null);
-                          }}
-                          className="h-7 text-xs text-rose-600"
-                        >
-                          Remove
-                        </Button>
-                      </div>
-                    ) : (
-                      <div className="text-xs text-slate-500">
-                        <Upload className="mx-auto h-5 w-5 text-purple-600 mb-1" />
-                        Click to upload specification, block diagram or circuit sketch (PDF, ZIP,
-                        PNG max 50MB)
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <Button
-                  onClick={() => setShowOrderModal(true)}
-                  className="w-full h-11 bg-[#0052B4] hover:bg-[#004192] text-white font-bold rounded-xl text-sm shadow-sm"
+                <Label
+                  htmlFor="project-notes"
+                  className="mt-4 block text-xs font-medium text-slate-700"
                 >
-                  Submit quote request
+                  Functions and requirements *
+                </Label>
+                <textarea
+                  id="project-notes"
+                  rows={4}
+                  value={projectNotes}
+                  onChange={(e) => setProjectNotes(e.target.value)}
+                  placeholder="e.g. 12V input, ESP32 with Wi-Fi, 4 relays, 2 temperature sensors, RS485 to a PLC, small LCD..."
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/50 p-3 text-xs leading-relaxed focus:border-[#0052B4] focus:outline-hidden"
+                />
+              </QuoteStep>
+
+              <QuoteStep
+                n={3}
+                title="Sketch, block diagram or document"
+                hint="A hand drawing photo, old schematic or requirement PDF helps us quote faster."
+                done={Boolean(projectDocsFile)}
+                optional
+              >
+                {projectDocsUpload(
+                  "your file",
+                  ".pdf,.zip,.rar,.png,.jpg,.jpeg",
+                  "PDF, PNG, JPG, ZIP or RAR · max 50 MB",
+                )}
+              </QuoteStep>
+
+              <QuoteStep
+                n={4}
+                title="Your contact details"
+                hint="Press the submit button — a short form asks for your name, WhatsApp, email and city."
+              >
+                <Button
+                  type="button"
+                  onClick={requestServiceQuote}
+                  className="h-10 rounded-xl bg-[#0052B4] px-5 text-sm font-bold text-white hover:bg-[#004192]"
+                >
+                  Continue to contact details
                 </Button>
-              </div>
-            </div>
+              </QuoteStep>
+            </ServiceQuoteLayout>
           </div>
         )}
 
@@ -2406,106 +2502,130 @@ export function PcbInstantCalculator({
 
         {/* VIEW 3: COMPONENT SOURCING & BOM PRICING */}
         {activeTab === "component_sourcing" && (
-          <div className={cn(shellClass, !compactForm && "border-indigo-300")}>
-            {showInnerHeader ? (
-              <div className="border-b border-slate-100 pb-4 mb-6 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-xl font-bold text-slate-900 sm:text-2xl flex items-center gap-2">
-                    <Grid className="h-6 w-6 text-indigo-600" />
-                    Component Sourcing & BOM Pricing
-                  </h2>
-                  <p className="text-xs text-slate-500 mt-1">
-                    Upload your Excel/CSV Bill of Materials for direct pricing from DigiKey, Mouser,
-                    LCSC, and verified distributors.
-                  </p>
-                </div>
-                <span className="inline-flex items-center gap-1 rounded-full bg-indigo-100 px-3 py-1 text-xs font-semibold text-indigo-700">
-                  <PackageSearch className="h-3.5 w-3.5" /> 100% Genuine Guarantee
-                </span>
-              </div>
-            ) : null}
-
-            <div className="grid grid-cols-1 gap-6">
-              <div className="space-y-4">
-                {/* BOM File Drop */}
-                <div>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <Label className="text-xs font-medium text-slate-700">
-                      Upload Bill of Materials (BOM) *
-                    </Label>
-                    <button
-                      type="button"
-                      onClick={downloadSampleBom}
-                      className="inline-flex items-center gap-1 text-[11px] text-indigo-600 hover:text-indigo-800 underline underline-offset-2"
-                    >
-                      <Download className="h-3 w-3" /> Download Sample BOM Template (.csv)
-                    </button>
-                  </div>
-                  <div
-                    onClick={() => bomInputRef.current?.click()}
-                    className="cursor-pointer rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/60 p-6 text-center hover:border-indigo-600 hover:bg-indigo-50/20 transition"
+          <div className={cn(shellClass, !compactForm && "border-[#0052B4]/40")}>
+            <ServiceQuoteLayout
+              image={serviceImage("sourcing")}
+              imageAlt="Component sourcing and BOM pricing – SmartZone"
+              badge="Original BOM supply"
+              highlights={[
+                "Genuine parts from DigiKey, Mouser, LCSC and trusted distributors",
+                "Alternatives for hard-to-find or out-of-stock parts",
+                "Kitted and ready for your assembly line",
+              ]}
+              steps={["Upload BOM", "Quantity", "Contact", "Submit"]}
+              activeStep={sourcingStep}
+              summary={[
+                { label: "BOM file", value: bomFile ? bomFile.name : "Not uploaded" },
+                {
+                  label: "Part lines",
+                  value: bomRows.length
+                    ? `${bomRows.length} lines · ${bomPartCount.toLocaleString()} parts per board`
+                    : "—",
+                },
+                { label: "Quantity", value: sourcingQuantity },
+                { label: "Suppliers", value: sourcingPreference },
+              ]}
+              priceLabel="Free BOM quote"
+              priceNote="Quote within 24h with prices, stock and lead times"
+              files={[{ label: "BOM", name: bomFile?.name ?? null }]}
+              submitLabel="Submit BOM request"
+              submitting={submittingOrder}
+              onSubmit={requestServiceQuote}
+              onWhatsApp={handleWhatsAppInquiry}
+            >
+              <QuoteStep
+                n={1}
+                title="Upload your BOM (parts list)"
+                hint="Excel or CSV with designator, part number, footprint and quantity."
+                done={Boolean(bomFile)}
+              >
+                <div className="mb-2 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={downloadSampleBom}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0052B4] underline underline-offset-2 hover:text-[#003d87]"
                   >
-                    <input
-                      ref={bomInputRef}
-                      type="file"
-                      accept=".xlsx,.xls,.csv,.txt"
-                      className="hidden"
-                      onChange={(e) => {
-                        const f = e.target.files?.[0];
-                        e.target.value = "";
-                        if (f) handleFileUpload(f, "bom");
-                      }}
-                    />
-                    {uploadingBom ? (
-                      <div className="flex items-center justify-center gap-2 text-xs text-indigo-700 py-3">
-                        <Loader2 className="h-5 w-5 animate-spin" /> Uploading and parsing BOM...
-                      </div>
-                    ) : bomFile ? (
-                      <div className="flex items-center justify-between px-2">
-                        <div className="flex items-center gap-2.5 text-left text-xs font-semibold text-indigo-800">
-                          <FileSpreadsheet className="h-6 w-6 text-indigo-600" />
-                          <div>
-                            <div>{bomFile.name}</div>
-                            <div className="text-[11px] font-normal text-slate-500">
-                              {(bomFile.size / 1024).toFixed(1)} KB · Ready for sourcing quotation
-                            </div>
+                    <Download className="h-3 w-3" /> Download sample BOM (.csv)
+                  </button>
+                </div>
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => bomInputRef.current?.click()}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      bomInputRef.current?.click();
+                    }
+                  }}
+                  className="cursor-pointer rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/60 p-6 text-center transition hover:border-[#0052B4] hover:bg-blue-50/30"
+                >
+                  <input
+                    ref={bomInputRef}
+                    type="file"
+                    accept=".xlsx,.xls,.csv,.txt"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      e.target.value = "";
+                      if (f) handleFileUpload(f, "bom");
+                    }}
+                  />
+                  {uploadingBom ? (
+                    <div className="flex items-center justify-center gap-2 py-3 text-xs text-[#0052B4]">
+                      <Loader2 className="h-5 w-5 animate-spin" /> Uploading and reading your BOM...
+                    </div>
+                  ) : bomFile ? (
+                    <div className="flex items-center justify-between gap-3 px-2">
+                      <div className="flex min-w-0 items-center gap-2.5 text-left text-xs font-semibold text-slate-800">
+                        <FileSpreadsheet className="h-6 w-6 shrink-0 text-emerald-600" />
+                        <div className="min-w-0">
+                          <div className="truncate">{bomFile.name}</div>
+                          <div className="text-[11px] font-normal text-slate-500">
+                            {(bomFile.size / 1024).toFixed(1)} KB · {bomRows.length} part lines
+                            found
                           </div>
                         </div>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setBomFile(null);
-                            setBomRows([]);
-                            setBomLcscLines([]);
-                            setBomLcscWarnings([]);
-                          }}
-                          className="h-8 text-xs text-rose-600"
-                        >
-                          Remove
-                        </Button>
                       </div>
-                    ) : (
-                      <div className="py-2">
-                        <FileSpreadsheet className="mx-auto h-7 w-7 text-indigo-600 mb-2" />
-                        <span className="text-xs font-bold text-slate-800">
-                          Click to upload your BOM (.xlsx, .xls, .csv)
-                        </span>
-                        <p className="mt-1 text-[11px] text-slate-500">
-                          Include Designator, Part Number, Footprint, and Quantity
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                  <BomPreview bomRows={bomRows} />
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setBomFile(null);
+                          setBomRows([]);
+                          setBomLcscLines([]);
+                          setBomLcscWarnings([]);
+                        }}
+                        className="h-8 text-xs text-rose-600"
+                      >
+                        Remove
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="py-2">
+                      <FileSpreadsheet className="mx-auto mb-2 h-7 w-7 text-[#0052B4]" />
+                      <span className="text-xs font-bold text-slate-800">
+                        Click to upload your BOM (.xlsx, .xls, .csv)
+                      </span>
+                      <p className="mt-1 text-[11px] text-slate-500">
+                        EasyEDA, KiCad, Altium and Excel exports all work
+                      </p>
+                    </div>
+                  )}
                 </div>
+                <BomPreview bomRows={bomRows} />
+              </QuoteStep>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <QuoteStep
+                n={2}
+                title="How many boards' worth?"
+                hint="We price every part for this many sets, plus a few spares for small parts."
+                done={Boolean(bomFile && sourcingQuantity.trim())}
+              >
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
-                    <Label className="text-xs font-medium text-slate-700">
-                      Target Assembly Quantity
-                    </Label>
+                    <Label className="text-xs font-medium text-slate-700">Quantity (sets) *</Label>
                     <Input
                       value={sourcingQuantity}
                       onChange={(e) => setSourcingQuantity(e.target.value)}
@@ -2515,7 +2635,7 @@ export function PcbInstantCalculator({
                   </div>
                   <div>
                     <Label className="text-xs font-medium text-slate-700">
-                      Preferred Suppliers
+                      Preferred suppliers
                     </Label>
                     <Input
                       value={sourcingPreference}
@@ -2525,83 +2645,110 @@ export function PcbInstantCalculator({
                     />
                   </div>
                 </div>
+                <Label className="mt-4 block text-xs font-medium text-slate-700">
+                  Notes / hard-to-find parts (optional)
+                </Label>
+                <textarea
+                  rows={3}
+                  value={clientNotes}
+                  onChange={(e) => setClientNotes(e.target.value)}
+                  placeholder="e.g. Please quote alternatives for out-of-stock microcontrollers..."
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/50 p-3 text-xs leading-relaxed focus:border-[#0052B4] focus:outline-hidden"
+                />
+              </QuoteStep>
 
-                <div>
-                  <Label className="text-xs font-medium text-slate-700">
-                    Special Sourcing Notes / Hard-to-Find ICs
-                  </Label>
-                  <textarea
-                    rows={3}
-                    value={clientNotes}
-                    onChange={(e) => setClientNotes(e.target.value)}
-                    placeholder="e.g. Please quote alternatives for out-of-stock microcontrollers, or let us know if any parts have long lead times..."
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/50 p-3 text-xs leading-relaxed focus:border-indigo-600 focus:outline-hidden"
-                  />
-                </div>
-
+              <QuoteStep
+                n={3}
+                title="Your contact details"
+                hint="Press the submit button — a short form asks for your name, WhatsApp, email and city."
+              >
                 <Button
-                  onClick={() => setShowOrderModal(true)}
-                  className="w-full h-11 bg-[#0052B4] hover:bg-[#004192] text-white font-bold rounded-xl text-sm shadow-sm"
+                  type="button"
+                  onClick={requestServiceQuote}
+                  className="h-10 rounded-xl bg-[#0052B4] px-5 text-sm font-bold text-white hover:bg-[#004192]"
                 >
-                  Submit quote request
+                  Continue to contact details
                 </Button>
-              </div>
-            </div>
+              </QuoteStep>
+            </ServiceQuoteLayout>
           </div>
         )}
 
         {/* VIEW 4: EQUIPMENT SUPPLY QUOTE */}
         {activeTab === "equipment_supply" && (
-          <div className={cn(shellClass, !compactForm && "border-amber-300")}>
-            {showInnerHeader ? (
-              <div className="border-b border-slate-100 pb-4 mb-6 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-xl font-bold text-slate-900 sm:text-2xl flex items-center gap-2">
-                    <Wrench className="h-6 w-6 text-amber-600" />
-                    Equipment & Testing Instruments Supply
-                  </h2>
-                  <p className="text-xs text-slate-500 mt-1">
-                    Procurement and delivery of professional SMT assembly lines, testing tools,
-                    multimeters, and laboratory benches.
-                  </p>
+          <div className={cn(shellClass, !compactForm && "border-[#0052B4]/40")}>
+            <ServiceQuoteLayout
+              image={serviceImage("equipment")}
+              imageAlt="Production and lab equipment supply – SmartZone"
+              badge="Production & lab tools"
+              highlights={[
+                "Soldering, reflow, pick-and-place and inspection equipment",
+                "Oscilloscopes, power supplies and multimeters",
+                "Supplied and installed in Pakistan",
+              ]}
+              steps={["Equipment", "Quantity & brand", "Spec sheet", "Contact", "Submit"]}
+              activeStep={equipmentStep}
+              summary={[
+                { label: "Equipment", value: equipmentType },
+                { label: "Brand / model", value: equipmentBrand },
+                { label: "Quantity", value: equipmentQuantity.trim() || "Not entered yet" },
+                {
+                  label: "Requirements",
+                  value: equipmentNotes.trim() ? "Written" : "—",
+                },
+              ]}
+              priceLabel="Free equipment quote"
+              priceNote="Supplied & installed — price confirmed by our team"
+              files={[{ label: "Photo / spec", name: projectDocsFile?.name ?? null }]}
+              submitLabel="Submit equipment request"
+              submitting={submittingOrder}
+              onSubmit={requestServiceQuote}
+              onWhatsApp={handleWhatsAppInquiry}
+            >
+              <QuoteStep n={1} title="Which equipment do you need?" done>
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    "SMT Soldering & Rework Station",
+                    "Digital Storage Oscilloscope",
+                    "DC Power Supply (Variable)",
+                    "Benchtop Digital Multimeter",
+                    "Desktop Reflow Oven",
+                    "Pick & Place Machine",
+                    "PCB Inspection Microscope / Camera",
+                  ].map((eq) => (
+                    <SelectButton
+                      key={eq}
+                      selected={equipmentType === eq}
+                      onClick={() => setEquipmentType(eq)}
+                      className="h-8"
+                    >
+                      {eq}
+                    </SelectButton>
+                  ))}
                 </div>
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
-                  <Truck className="h-3.5 w-3.5" /> Official Warranty in Pakistan
-                </span>
-              </div>
-            ) : null}
+              </QuoteStep>
 
-            <div className="grid grid-cols-1 gap-6">
-              <div className="space-y-4">
-                <div>
-                  <Label className="text-xs font-medium text-slate-700">
-                    Equipment Category Needed
-                  </Label>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {[
-                      "SMT Soldering & Rework Station",
-                      "Digital Storage Oscilloscope",
-                      "DC Power Supply (Variable)",
-                      "Benchtop Digital Multimeter",
-                      "Desktop Reflow Oven",
-                      "PCB Inspection Microscope / Camera",
-                    ].map((eq) => (
-                      <SelectButton
-                        key={eq}
-                        selected={equipmentType === eq}
-                        onClick={() => setEquipmentType(eq)}
-                        className="h-8"
-                      >
-                        {eq}
-                      </SelectButton>
-                    ))}
+              <QuoteStep
+                n={2}
+                title="Quantity, brand and requirements"
+                done={Boolean(equipmentQuantity.trim())}
+              >
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <Label htmlFor="equipment-qty" className="text-xs font-medium text-slate-700">
+                      Quantity / units *
+                    </Label>
+                    <Input
+                      id="equipment-qty"
+                      value={equipmentQuantity}
+                      onChange={(e) => setEquipmentQuantity(e.target.value)}
+                      placeholder="e.g. 1 unit, 3 lab sets"
+                      className="mt-1 h-9 text-xs"
+                    />
                   </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <Label className="text-xs font-medium text-slate-700">
-                      Preferred Brand / Model
+                      Preferred brand / model
                     </Label>
                     <Input
                       value={equipmentBrand}
@@ -2610,40 +2757,47 @@ export function PcbInstantCalculator({
                       className="mt-1 h-9 text-xs"
                     />
                   </div>
-                  <div>
-                    <Label className="text-xs font-medium text-slate-700">
-                      Target Quantity / Units
-                    </Label>
-                    <Input
-                      value={equipmentQuantity}
-                      onChange={(e) => setEquipmentQuantity(e.target.value)}
-                      placeholder="e.g. 1 unit, 3 lab sets"
-                      className="mt-1 h-9 text-xs"
-                    />
-                  </div>
                 </div>
+                <Label className="mt-4 block text-xs font-medium text-slate-700">
+                  Specifications (optional)
+                </Label>
+                <textarea
+                  rows={3}
+                  value={equipmentNotes}
+                  onChange={(e) => setEquipmentNotes(e.target.value)}
+                  placeholder="e.g. 100 MHz 4-channel scope, 30V 5A supply, lab setup for 20 students..."
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/50 p-3 text-xs leading-relaxed focus:border-[#0052B4] focus:outline-hidden"
+                />
+              </QuoteStep>
 
-                <div>
-                  <Label className="text-xs font-medium text-slate-700">
-                    Model Specifications & Requirements
-                  </Label>
-                  <textarea
-                    rows={4}
-                    value={equipmentNotes}
-                    onChange={(e) => setEquipmentNotes(e.target.value)}
-                    placeholder="Specify bandwidth (e.g. 100MHz / 200MHz), channel count (2-channel / 4-channel), power ratings (30V 5A), or custom lab setup requirements..."
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/50 p-3 text-xs leading-relaxed focus:border-amber-500 focus:outline-hidden"
-                  />
-                </div>
+              <QuoteStep
+                n={3}
+                title="Photo or spec sheet"
+                hint="A product link screenshot, datasheet or photo of the model you want."
+                done={Boolean(projectDocsFile)}
+                optional
+              >
+                {projectDocsUpload(
+                  "your file",
+                  ".pdf,.png,.jpg,.jpeg",
+                  "PDF, PNG or JPG · max 50 MB",
+                )}
+              </QuoteStep>
 
+              <QuoteStep
+                n={4}
+                title="Your contact details"
+                hint="Press the submit button — a short form asks for your name, WhatsApp, email and city."
+              >
                 <Button
-                  onClick={() => setShowOrderModal(true)}
-                  className="w-full h-11 bg-[#0052B4] hover:bg-[#004192] text-white font-bold rounded-xl text-sm shadow-sm"
+                  type="button"
+                  onClick={requestServiceQuote}
+                  className="h-10 rounded-xl bg-[#0052B4] px-5 text-sm font-bold text-white hover:bg-[#004192]"
                 >
-                  Submit quote request
+                  Continue to contact details
                 </Button>
-              </div>
-            </div>
+              </QuoteStep>
+            </ServiceQuoteLayout>
           </div>
         )}
       </div>
@@ -2795,6 +2949,9 @@ export function PcbInstantCalculator({
                   )}
                   {activeTab === "component_sourcing" && (
                     <div>BOM: {bomFile ? bomFile.name : "None"}</div>
+                  )}
+                  {activeTab === "equipment_supply" && (
+                    <div>Photo / spec: {projectDocsFile ? projectDocsFile.name : "None"}</div>
                   )}
                 </div>
 

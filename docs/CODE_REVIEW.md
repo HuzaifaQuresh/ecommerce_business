@@ -137,3 +137,14 @@ Entry template:
   `<Link to="/quote" search={{ service }}>` (correct form, hover preload, open-in-new-tab works);
   removed the unused `handleServiceCardClick`; `CARD_ACCENT` now a background colour for the top strip.
 - Known gaps: not deployed.
+
+---
+
+## PCB-SVC-QUOTES — service quote pages
+- Changed files: `src/components/pcb/ServiceQuoteLayout.tsx` (new), `src/components/pcb/PcbInstantCalculator.tsx`,
+  `src/components/pcb/PcbOrderWizard.tsx` (optional `steps` prop), `src/lib/pcb-file-ref.ts`,
+  `src/lib/pcb-upload-api.ts`, `tests/pcb-upload-types.test.ts` (new), docs.
+- What to review: upload allow-list now includes `pos`, `pdf`, `png`, `jpg/jpeg` with magic-byte checks;
+  PDF/images are refused unless `upload_type=project_docs`; files stay in the private bucket.
+  `projectDocsFile` is shared by the design and equipment forms.
+- Known gaps: not deployed; real upload to storage not exercised in the test (intercepted).

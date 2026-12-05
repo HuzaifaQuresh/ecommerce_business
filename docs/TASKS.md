@@ -21,6 +21,7 @@ Lifecycle and rules: `AGENTS.md`. Findings: `docs/SECURITY_AUDIT.md`.
 | PCB-VAL | BOM/CPL validation fixes (duplicates, DNP, coords, rotation, side, units) | — | `82484ca` | Ready for review |
 | PCB-BOMCPL | BOM/CPL upload step: EasyEDA UTF-16/TSV, KiCad .pos, parse before upload, no page jump, clearer labels | — | `4169998` | Ready for review (deployed `e0afbf96`) |
 | PCB-CARDS | /pcb service cards open the right quote form; professional card design | — | `d0be984` | Ready for review (deployed `38467d33`) |
+| PCB-SVC-QUOTES | Design / sourcing / equipment quotes with photo, steps, summary panel, validation; PDF/image + .pos uploads | — | this commit | Ready for review (not deployed) |
 | SEC-05 | Permission matrix review incl. vendor scope; hide voucher list | SA-14, SA-18 | — | Ready for review |
 | SEC-07 | Per-visitor rate limiting on public POST endpoints (Turnstile later) | SA-10 | this commit | Ready for review (not deployed) |
 | SEC-08 | Two-session concurrency test of last-unit checkout on staging DB | — | — | Planned |
