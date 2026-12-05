@@ -2,6 +2,13 @@
 
 Newest first. Record command, result and commit for every task.
 
+## Release — 2026-12-05 (PCB-CARDS)
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Production deploy | `npm run deploy` | PASS — version `38467d33` |
+| Live card clicks | puppeteer `cards.cjs` on smartzone.pk | 4 cards → correct quote forms; 8 service pages 200; 0 errors |
+
 ## PCB-CARDS — 2026-12-05
 
 | Check | Command | Result |
