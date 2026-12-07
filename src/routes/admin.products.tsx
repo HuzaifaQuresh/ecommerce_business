@@ -17,6 +17,10 @@ import {
   scoreTone,
 } from "@/components/admin/ProductSeoPanel";
 import { ProductDetailsFaqPanel } from "@/components/admin/ProductDetailsFaqPanel";
+import { RichContentEditor } from "@/components/admin/RichContentEditor";
+import { ImagePickField } from "@/components/admin/MediaLibrary";
+import { ProductCategoriesPanel } from "@/components/admin/ProductCategoriesPanel";
+import { Switch } from "@/components/ui/switch";
 import {
   DEFAULT_PRODUCT_EDITORIAL,
   normalizeProductEditorial,
@@ -151,15 +155,6 @@ function autoSlug(title: string): string {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
 }
-
-const DESCRIPTION_SNIPPETS = [
-  { label: "H2", title: "Section heading", text: "## $SEL\n" },
-  { label: "H3", title: "Sub-heading", text: "### $SEL\n" },
-  { label: "• List", title: "Bullet point", text: "- $SEL\n" },
-  { label: "Bold", title: "Bold text", text: "**$SEL**" },
-  { label: "Link", title: "Internal link", text: "[$SEL](/products)" },
-  { label: "Image", title: "Image with alt text", text: "![$SEL](https://)\n" },
-];
 
 const PUBLISH_COLUMNS = ["editorial", "publish_status", "publish_at"] as const;
 
@@ -460,7 +455,6 @@ function AdminProducts() {
   const [viewing, setViewing] = useState<CatalogRow | null>(null);
   const [draftHydrated, setDraftHydrated] = useState(false);
   const [editorTab, setEditorTab] = useState("content");
-  const descriptionRef = useRef<HTMLTextAreaElement>(null);
 
   const seoProduct = {
     title: form.title,
@@ -468,6 +462,10 @@ function AdminProducts() {
     description: form.description,
     image_url: form.image_url,
     price_pkr: form.price_pkr,
+    availability: form.availability,
+    manufacturer: form.manufacturer,
+    category: form.category,
+    sku: form.editorial.card.sku,
   };
   const seoInfo = getProductSeoAnalysis(seoProduct, form.editorial);
   const oldPriceValue = (() => {
@@ -476,19 +474,10 @@ function AdminProducts() {
     return price > 0 && pct > 0 && pct < 100 ? Math.round(price / (1 - pct / 100)) : "";
   })();
 
-  const insertSnippet = (snippet: string) => {
-    const el = descriptionRef.current;
-    const value = form.description || "";
-    const startAt = el?.selectionStart ?? value.length;
-    const endAt = el?.selectionEnd ?? value.length;
-    const selected = value.slice(startAt, endAt);
-    const text = snippet.replace("$SEL", selected || "text");
-    const before = value.slice(0, startAt);
-    const needsBreak = /^(#|-|!)/.test(snippet) && before && !before.endsWith("\n");
-    const next = `${before}${needsBreak ? "\n" : ""}${text}${value.slice(endAt)}`;
-    setForm((prev) => ({ ...prev, description: next }));
-    requestAnimationFrame(() => el?.focus());
-  };
+  const setEditorial = (patch: (e: ProductEditorial) => ProductEditorial) =>
+    setForm((prev) => ({ ...prev, editorial: patch(prev.editorial) }));
+  const setCommerce = (patch: Partial<ProductEditorial["commerce"]>) =>
+    setEditorial((e) => ({ ...e, commerce: { ...e.commerce, ...patch } }));
 
   const toggleMerch = async (product: any, tag: string) => {
     const enabled = !hasProductTag(product.tags, tag);
@@ -588,6 +577,25 @@ function AdminProducts() {
     },
     refetchOnWindowFocus: false,
   });
+
+  /** Photos already used on products — offered in the media library picker. */
+  const productImageUrls = useMemo(() => {
+    const urls = new Set<string>();
+    for (const p of (data ?? []) as ProductRow[]) {
+      if (p.image_url && /^https:/i.test(p.image_url)) urls.add(p.image_url);
+      for (const g of p.gallery_urls ?? []) if (/^https:/i.test(g)) urls.add(g);
+    }
+    return [...urls].slice(0, 400);
+  }, [data]);
+  /** Categories already used on products (incl. custom ones added in the editor). */
+  const usedCategories = useMemo(() => {
+    const set = new Set<string>();
+    for (const p of (data ?? []) as ProductRow[]) {
+      if (p.category) set.add(p.category);
+      for (const c of p.editorial?.commerce?.extraCategories ?? []) set.add(c);
+    }
+    return [...set];
+  }, [data]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -1172,215 +1180,276 @@ function AdminProducts() {
                         </TabsTrigger>
                       </TabsList>
 
-                      <TabsContent value="content" className="mt-4 space-y-3">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <Label htmlFor="prod-desc">Description</Label>
-                          <div className="flex flex-wrap gap-1">
-                            {DESCRIPTION_SNIPPETS.map((snip) => (
-                              <Button
-                                key={snip.label}
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                className="h-7 px-2 text-xs"
-                                title={snip.title}
-                                onClick={() => insertSnippet(snip.text)}
-                              >
-                                {snip.label}
-                              </Button>
-                            ))}
-                          </div>
-                        </div>
-                        <Textarea
-                          id="prod-desc"
-                          ref={descriptionRef}
-                          value={form.description || ""}
-                          onChange={(e) => setForm({ ...form, description: e.target.value })}
-                          rows={14}
-                          className="font-mono text-sm"
-                          placeholder={
-                            "Opening paragraph that mentions the product name...\n\n## Key features\n- Feature one\n- Feature two\n\n## How it works\nExplain setup. Link to [related sensors](/zigbee-sensors)."
-                          }
-                        />
-                        <p className="text-xs text-muted-foreground">
-                          {seoInfo.analysis.wordCount} words · use the buttons above for headings,
-                          lists, links and images
-                        </p>
-                      </TabsContent>
-
-                      <TabsContent value="product" className="mt-4">
-                        <div className="mb-4 flex gap-2 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-100">
-                          <Info className="mt-0.5 h-4 w-4 shrink-0" />
-                          <p>
-                            Empty price = <strong>Get a quote</strong> instead of Add to cart.
+                      <TabsContent value="content" className="mt-4 space-y-5">
+                        <div>
+                          <Label htmlFor="prod-lead">Lead paragraph / summary</Label>
+                          <Textarea
+                            id="prod-lead"
+                            rows={3}
+                            value={form.editorial.card.summary}
+                            onChange={(e) =>
+                              setEditorial((ed) => ({
+                                ...ed,
+                                card: { ...ed.card, summary: e.target.value },
+                              }))
+                            }
+                            placeholder="One or two sentences that introduce the product."
+                          />
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            Shown directly under the title as the introduction. Also used on listing
+                            cards and as the meta description fallback.
                           </p>
                         </div>
-                        <div className="grid sm:grid-cols-2 gap-3">
-                          <div>
-                            <Label>Brand / manufacturer</Label>
-                            <Input
-                              value={form.manufacturer || ""}
-                              onChange={(e) => setForm({ ...form, manufacturer: e.target.value })}
-                              placeholder="Tuya, Hikvision…"
-                            />
-                          </div>
-                          <div>
-                            <Label>Category</Label>
-                            <Select
-                              value={form.category || "Components"}
-                              onValueChange={(v) => setForm({ ...form, category: v })}
-                            >
-                              <SelectTrigger>
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent className="max-h-[300px]">
-                                {CATEGORY_CATALOG.map((dept) => (
-                                  <SelectGroup key={dept.name}>
-                                    <SelectLabel>{dept.name}</SelectLabel>
-                                    <SelectItem value={dept.name}>{dept.name} (all)</SelectItem>
-                                    {(dept.children ?? []).map((sub) => (
-                                      <SelectItem key={sub} value={sub}>
-                                        {sub}
-                                      </SelectItem>
-                                    ))}
-                                  </SelectGroup>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          </div>
-                          <div>
-                            <Label>Availability</Label>
-                            <Select
-                              value={form.availability || "in_stock"}
-                              onValueChange={(v) => setForm({ ...form, availability: v })}
-                            >
-                              <SelectTrigger>
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="in_stock">In Stock</SelectItem>
-                                <SelectItem value="on_demand">On Demand</SelectItem>
-                                <SelectItem value="coming_soon">Coming Soon</SelectItem>
-                                <SelectItem value="obsolete">Obsolete</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </div>
-                          <div>
-                            <Label>Price (PKR)</Label>
-                            <Input
-                              type="number"
-                              min="0"
-                              placeholder="Empty = Get a quote"
-                              value={form.price_pkr}
-                              onChange={(e) => {
-                                const v = e.target.value;
-                                setForm({ ...form, price_pkr: v === "" ? "" : Number(v) });
-                              }}
-                            />
-                          </div>
-                          <div>
-                            <Label>Stock qty</Label>
-                            <Input
-                              type="number"
-                              min="0"
-                              placeholder="0 = out of stock"
-                              value={form.stock}
-                              onChange={(e) => {
-                                const v = e.target.value;
-                                setForm({ ...form, stock: v === "" ? "" : Number(v) });
-                              }}
-                            />
-                          </div>
-                          <div>
-                            <Label>Old price (optional)</Label>
-                            <Input
-                              type="number"
-                              min="0"
-                              placeholder="Shown struck through"
-                              value={oldPriceValue}
-                              onChange={(e) => {
-                                const old = Number(e.target.value);
-                                const price = Number(form.price_pkr) || 0;
-                                const pct =
-                                  e.target.value === "" || !(old > price) || !price
-                                    ? ""
-                                    : Math.round((1 - price / old) * 100);
-                                setForm({ ...form, discount_pct: pct });
-                              }}
-                            />
-                            <p className="mt-1 text-xs text-muted-foreground">
-                              Must be higher than the price. Discount:{" "}
-                              {Number(form.discount_pct) > 0 ? `${form.discount_pct}%` : "none"}
+                        <div>
+                          <Label htmlFor="prod-desc" className="mb-1.5 block">
+                            Content
+                          </Label>
+                          <RichContentEditor
+                            id="prod-desc"
+                            value={form.description || ""}
+                            onChange={(description) =>
+                              setForm((prev) => ({ ...prev, description }))
+                            }
+                            imageExtraUrls={productImageUrls}
+                            placeholder={
+                              "Write about the product here. Use the toolbar for headings, lists, links, images and tables."
+                            }
+                          />
+                          <p className="mt-1.5 text-xs text-muted-foreground">
+                            Use Heading 2 / Heading 3 for sections (the page title is already the
+                            main heading). Press <kbd className="rounded border px-1">Ctrl</kbd>+
+                            <kbd className="rounded border px-1">K</kbd> to add a link, or the eye
+                            button to preview.
+                          </p>
+                        </div>
+                      </TabsContent>
+
+                      <TabsContent value="product" className="mt-4 space-y-5">
+                        <section className="space-y-4 rounded-lg border p-4">
+                          <p className="font-semibold">Price &amp; availability</p>
+                          <div className="flex gap-2 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-100">
+                            <Info className="mt-0.5 h-4 w-4 shrink-0" />
+                            <p>
+                              <strong>How the buy button works:</strong> with a price, visitors see{" "}
+                              <em>Add to cart</em> and can check out. Leave the price empty and the
+                              page shows a <em>Get a quote</em> button instead (the request lands in
+                              your Inbox).
                             </p>
                           </div>
+                          <div className="grid gap-4 sm:grid-cols-2">
+                            <div>
+                              <Label htmlFor="prod-price">Price (Rs)</Label>
+                              <Input
+                                id="prod-price"
+                                type="number"
+                                min="0"
+                                placeholder="e.g. 12500"
+                                value={form.price_pkr}
+                                onChange={(e) => {
+                                  const v = e.target.value;
+                                  setForm({ ...form, price_pkr: v === "" ? "" : Number(v) });
+                                }}
+                              />
+                              <p className="mt-1 text-xs text-muted-foreground">
+                                Numbers only. Leave empty to show “Get a quote” instead of “Add to
+                                cart”.
+                              </p>
+                            </div>
+                            <div>
+                              <Label htmlFor="prod-old-price">Old price (optional)</Label>
+                              <Input
+                                id="prod-old-price"
+                                type="number"
+                                min="0"
+                                placeholder="e.g. 15000"
+                                value={oldPriceValue}
+                                onChange={(e) => {
+                                  const old = Number(e.target.value);
+                                  const price = Number(form.price_pkr) || 0;
+                                  const pct =
+                                    e.target.value === "" || !(old > price) || !price
+                                      ? ""
+                                      : Math.round((1 - price / old) * 100);
+                                  setForm({ ...form, discount_pct: pct });
+                                }}
+                              />
+                              <p className="mt-1 text-xs text-muted-foreground">
+                                Shown struck through next to the price when it is higher — good for
+                                sales. Discount:{" "}
+                                {Number(form.discount_pct) > 0 ? `${form.discount_pct}%` : "none"}
+                              </p>
+                            </div>
+                            <div>
+                              <Label>Stock status</Label>
+                              <Select
+                                value={form.availability || "in_stock"}
+                                onValueChange={(v) => setForm({ ...form, availability: v })}
+                              >
+                                <SelectTrigger>
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="in_stock">In stock</SelectItem>
+                                  <SelectItem value="on_demand">On order</SelectItem>
+                                  <SelectItem value="coming_soon">Coming soon</SelectItem>
+                                  <SelectItem value="obsolete">Discontinued</SelectItem>
+                                </SelectContent>
+                              </Select>
+                              <p className="mt-1 text-xs text-muted-foreground">
+                                Out-of-stock products are sold “on order”.
+                              </p>
+                            </div>
+                            <div>
+                              <Label htmlFor="prod-stock">Stock quantity</Label>
+                              <Input
+                                id="prod-stock"
+                                type="number"
+                                min="0"
+                                placeholder="0 = none in stock"
+                                value={form.stock}
+                                onChange={(e) => {
+                                  const v = e.target.value;
+                                  setForm({ ...form, stock: v === "" ? "" : Number(v) });
+                                }}
+                              />
+                            </div>
+                            <div>
+                              <Label htmlFor="prod-badge">Badge (optional)</Label>
+                              <Input
+                                id="prod-badge"
+                                value={form.editorial.card.badge}
+                                onChange={(e) =>
+                                  setEditorial((ed) => ({
+                                    ...ed,
+                                    card: { ...ed.card, badge: e.target.value },
+                                  }))
+                                }
+                                placeholder="e.g. New, Best seller"
+                              />
+                              <p className="mt-1 text-xs text-muted-foreground">
+                                A small label on the product card.
+                              </p>
+                            </div>
+                            <div>
+                              <Label htmlFor="prod-sku">SKU / model number</Label>
+                              <Input
+                                id="prod-sku"
+                                value={form.editorial.card.sku}
+                                onChange={(e) =>
+                                  setEditorial((ed) => ({
+                                    ...ed,
+                                    card: { ...ed.card, sku: e.target.value },
+                                  }))
+                                }
+                                placeholder="e.g. TS0202-ZB"
+                              />
+                            </div>
+                            <div className="sm:col-span-2 sm:w-1/2 sm:pr-2">
+                              <Label htmlFor="prod-brand">Brand</Label>
+                              <Input
+                                id="prod-brand"
+                                value={form.manufacturer || ""}
+                                onChange={(e) => setForm({ ...form, manufacturer: e.target.value })}
+                                placeholder="e.g. Tuya, Hikvision"
+                              />
+                            </div>
+                          </div>
+                          <label className="flex items-start gap-3 border-t pt-4">
+                            <Switch
+                              checked={form.editorial.commerce.advancePaymentOnly}
+                              onCheckedChange={(v) => setCommerce({ advancePaymentOnly: v })}
+                            />
+                            <span>
+                              <span className="block text-sm font-medium">
+                                Advance payment only (no cash on delivery)
+                              </span>
+                              <span className="text-xs text-muted-foreground">
+                                For imported-to-order items: when this product is in the cart,
+                                checkout hides cash on delivery and asks for bank transfer,
+                                JazzCash, Easypaisa or card.
+                              </span>
+                            </span>
+                          </label>
+                        </section>
+
+                        <section className="space-y-3 rounded-lg border p-4">
                           <div>
-                            <Label>Badge (optional)</Label>
-                            <Input
-                              value={form.editorial.card.badge}
-                              onChange={(e) =>
-                                setForm({
-                                  ...form,
-                                  editorial: {
-                                    ...form.editorial,
-                                    card: { ...form.editorial.card, badge: e.target.value },
-                                  },
-                                })
-                              }
-                              placeholder="e.g. New, Best seller"
-                            />
+                            <p className="font-semibold">More photos</p>
+                            <p className="text-xs text-muted-foreground">
+                              The <strong>Featured image</strong> (right column) is the main photo.
+                              Add more angles here; they appear as thumbnails on the product page.
+                            </p>
                           </div>
-                          <div>
-                            <Label>SKU / model number</Label>
-                            <Input
-                              value={form.editorial.card.sku}
-                              onChange={(e) =>
-                                setForm({
-                                  ...form,
-                                  editorial: {
-                                    ...form.editorial,
-                                    card: { ...form.editorial.card, sku: e.target.value },
-                                  },
-                                })
-                              }
-                              placeholder="e.g. TS0202-ZB"
-                            />
+                          <div className="grid gap-3 sm:grid-cols-2">
+                            {[0, 1, 2].map((slot) => (
+                              <div key={slot}>
+                                <p className="mb-1 text-sm font-medium">Photo {slot + 2}</p>
+                                <ImagePickField
+                                  compact
+                                  title={`Photo ${slot + 2}`}
+                                  extraUrls={productImageUrls}
+                                  value={form.gallery_urls[slot] ?? ""}
+                                  onChange={(url) =>
+                                    setForm((prev) => {
+                                      const next = [...prev.gallery_urls];
+                                      next[slot] = url;
+                                      // Empty slots close up, so photos never have gaps.
+                                      return { ...prev, gallery_urls: next.filter(Boolean) };
+                                    })
+                                  }
+                                />
+                              </div>
+                            ))}
                           </div>
-                          <div className="sm:col-span-2">
-                            <MultiImageOptimizerUploader
-                              primaryImage={form.image_url || ""}
-                              onPrimaryImageChange={(url) =>
-                                setForm((prev) => ({ ...prev, image_url: url }))
-                              }
-                              galleryImages={form.gallery_urls || []}
-                              onGalleryImagesChange={(urls) =>
-                                setForm((prev) => ({ ...prev, gallery_urls: urls }))
-                              }
-                              label="Product Images & Multi-Angle Gallery"
-                              description="Upload & compress multiple product photos to WebP format or provide CDN URLs."
-                            />
-                          </div>
-                          <div className="sm:col-span-2">
-                            <TechnicalSpecsEditor
-                              value={{
-                                protocol: form.protocol,
-                                power: form.power,
-                                ecosystem: form.ecosystem,
-                                tags: form.tags,
-                                customSpecs: form.customSpecs,
-                              }}
-                              onChange={(ts) =>
-                                setForm((prev) => ({
-                                  ...prev,
-                                  protocol: ts.protocol,
-                                  power: ts.power,
-                                  ecosystem: ts.ecosystem,
-                                  tags: ts.tags,
-                                  customSpecs: ts.customSpecs,
-                                }))
-                              }
-                            />
-                          </div>
-                        </div>
+                          {form.gallery_urls.length > 3 ? (
+                            <p className="text-xs text-muted-foreground">
+                              +{form.gallery_urls.length - 3} more photo(s) already on this product
+                              are kept.
+                            </p>
+                          ) : null}
+                          <details className="rounded-md border bg-muted/20 p-3 text-sm">
+                            <summary className="cursor-pointer font-medium">
+                              Upload many photos at once
+                            </summary>
+                            <div className="mt-3">
+                              <MultiImageOptimizerUploader
+                                primaryImage={form.image_url || ""}
+                                onPrimaryImageChange={(url) =>
+                                  setForm((prev) => ({ ...prev, image_url: url }))
+                                }
+                                galleryImages={form.gallery_urls || []}
+                                onGalleryImagesChange={(urls) =>
+                                  setForm((prev) => ({ ...prev, gallery_urls: urls }))
+                                }
+                                label="Product photos"
+                                description="Photos are compressed to WebP before upload."
+                              />
+                            </div>
+                          </details>
+                        </section>
+
+                        <section className="rounded-lg border p-4">
+                          <p className="mb-3 font-semibold">Specifications</p>
+                          <TechnicalSpecsEditor
+                            value={{
+                              protocol: form.protocol,
+                              power: form.power,
+                              ecosystem: form.ecosystem,
+                              tags: form.tags,
+                              customSpecs: form.customSpecs,
+                            }}
+                            onChange={(ts) =>
+                              setForm((prev) => ({
+                                ...prev,
+                                protocol: ts.protocol,
+                                power: ts.power,
+                                ecosystem: ts.ecosystem,
+                                tags: ts.tags,
+                                customSpecs: ts.customSpecs,
+                              }))
+                            }
+                          />
+                        </section>
                       </TabsContent>
 
                       <TabsContent value="details" className="mt-4">
@@ -1394,6 +1463,8 @@ function AdminProducts() {
                       <TabsContent value="seo" className="mt-4">
                         <ProductSeoPanel
                           product={seoProduct}
+                          imageExtraUrls={productImageUrls}
+                          faqs={form.editorial.content.faqs}
                           editorial={form.editorial}
                           onChange={(seo) =>
                             setForm((prev) => ({ ...prev, editorial: { ...prev.editorial, seo } }))
@@ -1518,31 +1589,74 @@ function AdminProducts() {
                         </Button>
                       ) : null}
                     </div>
+                    <div className="space-y-4 rounded-lg border p-4">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        Images
+                      </p>
+                      <div>
+                        <p className="mb-1 text-sm font-medium">Featured image</p>
+                        <ImagePickField
+                          title="Featured image"
+                          extraUrls={productImageUrls}
+                          value={form.image_url}
+                          onChange={(url) => setForm((prev) => ({ ...prev, image_url: url }))}
+                          help="Cards, search results and social sharing."
+                        />
+                      </div>
+                      <div>
+                        <p className="mb-1 text-sm font-medium">Hero image</p>
+                        <ImagePickField
+                          title="Hero image"
+                          extraUrls={productImageUrls}
+                          value={form.editorial.media.heroImageUrl}
+                          onChange={(url) =>
+                            setEditorial((ed) => ({
+                              ...ed,
+                              media: { ...ed.media, heroImageUrl: url },
+                            }))
+                          }
+                          help="Large image beside the title on the product page. Empty = featured image."
+                        />
+                      </div>
+                    </div>
                     <div className="space-y-2 rounded-lg border p-4">
                       <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                        Featured image
+                        Product categories
                       </p>
-                      {form.image_url ? (
-                        <img
-                          src={form.image_url}
-                          alt=""
-                          className="h-40 w-full rounded-md border bg-white object-contain"
-                          onError={(e) => {
-                            (e.target as HTMLImageElement).style.display = "none";
-                          }}
-                        />
-                      ) : (
-                        <p className="text-xs text-muted-foreground">No image yet.</p>
-                      )}
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="w-full"
-                        onClick={() => setEditorTab("product")}
-                      >
-                        {form.image_url ? "Change images" : "Add images"}
-                      </Button>
+                      <ProductCategoriesPanel
+                        main={form.category}
+                        extra={form.editorial.commerce.extraCategories}
+                        customOptions={usedCategories}
+                        onChange={(main, extra) =>
+                          setForm((prev) => ({
+                            ...prev,
+                            category: main,
+                            editorial: {
+                              ...prev.editorial,
+                              commerce: { ...prev.editorial.commerce, extraCategories: extra },
+                            },
+                          }))
+                        }
+                      />
+                    </div>
+                    <div className="space-y-2 rounded-lg border p-4">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        Product attributes
+                      </p>
+                      <Label htmlFor="prod-order">Order</Label>
+                      <Input
+                        id="prod-order"
+                        type="number"
+                        step="1"
+                        value={form.editorial.commerce.sortOrder}
+                        onChange={(e) =>
+                          setCommerce({ sortOrder: Math.round(Number(e.target.value) || 0) })
+                        }
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        Lower numbers come first in shop lists. Use a negative number (e.g. -1) to
+                        pin a product to the top.
+                      </p>
                     </div>
                   </aside>
                 </div>
@@ -1572,7 +1686,12 @@ function AdminProducts() {
             setFilterStock("all");
           }}
         >
-          <StatCard label="Total products" value={stats.total} icon={Package} hint="On the website" />
+          <StatCard
+            label="Total products"
+            value={stats.total}
+            icon={Package}
+            hint="On the website"
+          />
         </button>
         <button
           type="button"
@@ -1989,7 +2108,9 @@ function AdminProducts() {
                                     ? "Remove from Featured"
                                     : "Show in Featured (home)"}
                                 </DropdownMenuItem>
-                                <DropdownMenuItem onClick={() => void toggleMerch(p, HOT_SELLING_TAG)}>
+                                <DropdownMenuItem
+                                  onClick={() => void toggleMerch(p, HOT_SELLING_TAG)}
+                                >
                                   <Flame className="mr-2 h-4 w-4 text-orange-600" />
                                   {hasProductTag(p.tags, HOT_SELLING_TAG)
                                     ? "Remove from Hot selling"
@@ -2000,7 +2121,11 @@ function AdminProducts() {
                                   <Eye className="mr-2 h-4 w-4" /> View images
                                 </DropdownMenuItem>
                                 <DropdownMenuItem asChild>
-                                  <Link to="/products/$slug" params={{ slug: p.slug || p.id }} target="_blank">
+                                  <Link
+                                    to="/products/$slug"
+                                    params={{ slug: p.slug || p.id }}
+                                    target="_blank"
+                                  >
                                     <ExternalLink className="mr-2 h-4 w-4" /> View on website
                                   </Link>
                                 </DropdownMenuItem>

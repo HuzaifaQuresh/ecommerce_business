@@ -8,9 +8,13 @@ import {
 } from "@/lib/product-editorial";
 import { cn } from "@/lib/utils";
 
-const INLINE_RE = /\[([^\]]+)\]\(([^)\s]+)\)|\*\*([^*]+)\*\*/g;
+const INLINE_RE =
+  /\[([^\]]+)\]\(([^)\s]+)\)|\*\*([^*]+)\*\*|~~([^~]+)~~|`([^`]+)`|(?<![*\w])\*([^*\s][^*]*?)\*(?!\*)|(?<!\w)_([^_\s][^_]*?)_(?!\w)/g;
 
-/** Inline Markdown-lite: [links](/path) and **bold**. Everything else stays plain text (no HTML injection). */
+/**
+ * Inline Markdown-lite: [links](/path), **bold**, *italic*, ~~strike~~ and `code`.
+ * Everything else stays plain text (no HTML injection).
+ */
 function renderInline(text: string, keyPrefix: string): ReactNode[] {
   const out: ReactNode[] = [];
   let last = 0;
@@ -25,6 +29,19 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
           {match[3]}
         </strong>,
       );
+    } else if (match[4]) {
+      out.push(<s key={key}>{match[4]}</s>);
+    } else if (match[5]) {
+      out.push(
+        <code
+          key={key}
+          className="rounded bg-muted px-1 py-0.5 font-mono text-[0.9em] text-foreground"
+        >
+          {match[5]}
+        </code>,
+      );
+    } else if (match[6] || match[7]) {
+      out.push(<em key={key}>{match[6] || match[7]}</em>);
     } else {
       const [label, href] = [match[1], match[2]];
       if (!isSafeHref(href)) {
@@ -107,6 +124,47 @@ function Block({ block, index }: { block: ContentBlock; index: number }) {
           ) : null}
         </figure>
       ) : null;
+    case "quote":
+      return (
+        <blockquote className="my-4 border-l-4 border-primary/40 bg-muted/40 py-2 pl-4 pr-3 italic text-foreground/80">
+          {renderInline(block.text, key)}
+        </blockquote>
+      );
+    case "code":
+      return (
+        <pre className="my-4 overflow-x-auto rounded-lg border bg-slate-950 p-4 font-mono text-[13px] leading-relaxed text-slate-100">
+          {block.text}
+        </pre>
+      );
+    case "hr":
+      return <hr className="my-6 border-border" />;
+    case "table":
+      return (
+        <div className="my-4 overflow-x-auto rounded-lg border">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-muted/60 text-foreground">
+              <tr>
+                {block.head.map((cell, j) => (
+                  <th key={j} className="px-3 py-2 font-semibold">
+                    {renderInline(cell, `${key}-h${j}`)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {block.rows.map((row, r) => (
+                <tr key={r} className="border-t">
+                  {row.map((cell, j) => (
+                    <td key={j} className="px-3 py-2 align-top">
+                      {renderInline(cell, `${key}-${r}-${j}`)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
     default:
       return <p className="my-3 leading-relaxed">{renderInline(block.text, key)}</p>;
   }
@@ -122,7 +180,9 @@ export function ProductRichText({
   className?: string;
 }) {
   const blocks = parseProductContent(content);
-  const toc = blocks.filter((b): b is Extract<ContentBlock, { type: "h2" | "h3" }> => b.type === "h2");
+  const toc = blocks.filter(
+    (b): b is Extract<ContentBlock, { type: "h2" | "h3" }> => b.type === "h2",
+  );
 
   return (
     <div className={cn("text-[15px] text-muted-foreground", className)}>

@@ -47,7 +47,7 @@ export function ProductDetailsFaqPanel({
         </div>
         <div>
           <div className="flex items-center justify-between">
-            <Label htmlFor="ed-summary">Lead paragraph / card summary (1–2 sentences)</Label>
+            <Label htmlFor="ed-summary">Card summary (1–2 sentences)</Label>
             <span
               className={cn(
                 "text-xs",
@@ -62,10 +62,11 @@ export function ProductDetailsFaqPanel({
             rows={3}
             value={card.summary}
             onChange={(e) => setCard({ summary: e.target.value })}
-            placeholder="Opens the product overview and feeds the meta description when that is empty."
+            placeholder="Short teaser for cards and search results."
           />
           <p className="mt-1 text-xs text-muted-foreground">
-            Keep it short (under ~300 characters). Put the long description in the Content tab.
+            Same text as the <strong>Lead paragraph</strong> in the Content tab — edit it in either
+            place. Keep it under ~300 characters.
           </p>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">

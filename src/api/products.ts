@@ -32,9 +32,28 @@ import type { ProductMarketRefs } from "@/types/commerce";
 import { readStoredEditorial } from "@/lib/product-editorial";
 import { customerProductDescription } from "@/lib/catalog-description";
 
+/** Main category or any extra category ticked in the admin editor. */
+export function productInCategory(p: ProductRow, filter: string): boolean {
+  if (productMatchesCategory(p.category, filter)) return true;
+  return (p.editorial?.commerce?.extraCategories ?? []).some((c) =>
+    productMatchesCategory(c, filter),
+  );
+}
+
+/** Admin "Order" number: lower first. Stable, so products without one keep their place. */
+function productSortOrder(p: ProductRow): number {
+  return Number(p.editorial?.commerce?.sortOrder) || 0;
+}
+
 function filterByOpts(list: ProductRow[], opts?: { category?: string; limit?: number }) {
   let next = list.filter((p) => !isDemoOrTestProduct(p));
-  if (opts?.category) next = next.filter((p) => productMatchesCategory(p.category, opts.category));
+  if (opts?.category) {
+    const category = opts.category;
+    next = next.filter((p) => productInCategory(p, category));
+  }
+  if (next.some((p) => productSortOrder(p) !== 0)) {
+    next = [...next].sort((a, b) => productSortOrder(a) - productSortOrder(b));
+  }
   if (opts?.limit) next = next.slice(0, opts.limit);
   return next;
 }
@@ -65,6 +84,8 @@ export function toStorefrontProduct(input: ProductRow) {
     tags: p.tags ?? null,
     card_heading: p.editorial?.card.heading?.trim() || undefined,
     badge: p.editorial?.card.badge?.trim() || undefined,
+    /** Checkout must not offer cash on delivery for this product (enforced server-side too). */
+    advance_only: p.editorial?.commerce?.advancePaymentOnly === true ? true : undefined,
   };
 }
 
@@ -305,7 +326,7 @@ export async function fetchRelatedProducts(category: string, excludeId: string, 
         p.id !== excludeId &&
         !isDemoOrTestProduct(p) &&
         isStorefrontListedProduct(p) &&
-        productMatchesCategory(p.category, category),
+        productInCategory(p, category),
     )
     .slice(0, limit);
   await ensureInventoryForProducts(related);

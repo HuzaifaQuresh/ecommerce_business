@@ -15,6 +15,12 @@ export class CheckoutError extends Error {
   }
 }
 
+/** Shown when the cart holds an "advance payment only" product and cash on delivery was chosen. */
+export function advancePaymentMessage(titles: string[]): string {
+  const names = titles.slice(0, 2).join(", ") + (titles.length > 2 ? " and others" : "");
+  return `${names} must be paid in advance. Please choose bank transfer, JazzCash, Easypaisa or card instead of cash on delivery.`;
+}
+
 export const MAX_LINE_QTY = 99;
 export const MAX_CART_LINES = 50;
 

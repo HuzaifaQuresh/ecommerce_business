@@ -148,3 +148,19 @@ Entry template:
   PDF/images are refused unless `upload_type=project_docs`; files stay in the private bucket.
   `projectDocsFile` is shared by the design and equipment forms.
 - Known gaps: not deployed; real upload to storage not exercised in the test (intercepted).
+
+## PRODUCT-EDITOR — admin product editor sections
+- Changed files: `src/routes/admin.products.tsx`, `src/components/admin/RichContentEditor.tsx` (new),
+  `src/components/admin/MediaLibrary.tsx` (new), `src/components/admin/ProductCategoriesPanel.tsx` (new),
+  `src/routes/admin.media.tsx` (new), `src/routes/admin.tsx` (menu), `src/components/admin/ProductSeoPanel.tsx`,
+  `src/components/admin/ProductDetailsFaqPanel.tsx`, `src/lib/product-editorial.ts` (media/commerce fields,
+  parser: quote/code/hr/table), `src/components/product/ProductRichText.tsx`, `src/lib/seo.ts`
+  (`productPageStructuredData`), `src/routes/products.$slug.tsx`, `src/api/products.ts`
+  (extra categories, sort order, `advance_only`), `src/api/checkout.ts` + `src/lib/checkout-pricing.ts`
+  (COD refused for advance-only), `src/routes/checkout.tsx`, `tests/product-editor-content.test.ts` (new).
+- What to review: COD check uses the server catalogue (`fetchProducts` → `advance_only`), not the browser;
+  rich text stays Markdown-lite rendered as React text (links still pass `isSafeHref`); media library
+  lists the public `product-images` bucket (existing public SELECT policy) and uploads through
+  `uploadImageBlob` (authenticated insert policy).
+- Known gaps: not deployed; "Source & automatic price" not built; the writing box shows formatting marks
+  while typing (Preview shows the final look); media library lists the 8 newest folders × 200 files.

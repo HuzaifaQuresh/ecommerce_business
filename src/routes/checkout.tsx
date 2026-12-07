@@ -1,6 +1,8 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { fetchProducts } from "@/api/products";
+import { catalogListKey } from "@/lib/catalog-version";
 import { z } from "zod";
 import { useCart } from "@/contexts/CartContext";
 import { fmtPKR } from "@/lib/format";
@@ -147,9 +149,24 @@ function Checkout() {
   );
   const expectedDeliveryLabel = formatDeliveryDate(expectedDeliveryAt, deliveryMethod);
 
+  // Products marked "advance payment only" in admin: hide cash on delivery (the server refuses it too).
+  const { data: catalog } = useQuery({
+    queryKey: catalogListKey(),
+    queryFn: () => fetchProducts(),
+    staleTime: 60_000,
+  });
+  const advanceOnlyTitles = useMemo(() => {
+    const flagged = new Set(
+      (catalog ?? []).filter((p) => p.advance_only).map((p) => p.slug.toLowerCase()),
+    );
+    return items.filter((i) => flagged.has(String(i.slug).toLowerCase())).map((i) => i.title);
+  }, [catalog, items]);
   const enabledPayments = useMemo(
-    () => (config?.payment_methods ?? []).filter((p) => p.enabled),
-    [config],
+    () =>
+      (config?.payment_methods ?? []).filter(
+        (p) => p.enabled && !(advanceOnlyTitles.length && p.id === "cod"),
+      ),
+    [config, advanceOnlyTitles.length],
   );
   const enabledDelivery = useMemo(
     () => (config?.delivery_methods ?? []).filter((d) => d.enabled),
@@ -626,6 +643,16 @@ function Checkout() {
               )}
 
               <h2 className="font-semibold text-lg pt-2">Payment method</h2>
+              {advanceOnlyTitles.length ? (
+                <p className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                  <Info className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>
+                    {advanceOnlyTitles.slice(0, 2).join(", ")}
+                    {advanceOnlyTitles.length > 2 ? " and others" : ""} is imported to order, so it
+                    is paid in advance. Cash on delivery is not available for this order.
+                  </span>
+                </p>
+              ) : null}
               <RadioGroup
                 value={paymentMethod}
                 onValueChange={setPaymentMethod}

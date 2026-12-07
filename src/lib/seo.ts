@@ -413,6 +413,54 @@ export function productJsonLd(input: {
   };
 }
 
+/**
+ * Everything Google gets for one product page: Product, breadcrumb and (when filled) FAQ.
+ * Shared by the product page head and the admin "structured data" preview so they never differ.
+ */
+export function productPageStructuredData(input: {
+  title: string;
+  slug: string;
+  description?: string | null;
+  image_url?: string | null;
+  price_pkr?: number | null;
+  availability?: string | null;
+  manufacturer?: string | null;
+  category?: string | null;
+  sku?: string | null;
+  faqs?: { question: string; answer: string }[];
+}): Record<string, unknown>[] {
+  const product = productJsonLd({
+    title: input.title,
+    slug: input.slug,
+    description: input.description,
+    image_url: input.image_url,
+    price_pkr: input.price_pkr,
+    availability: input.availability,
+    manufacturer: input.manufacturer,
+    rating: null,
+    reviewCount: 0,
+  });
+  const sku = input.sku?.trim();
+  const faqs = (input.faqs ?? []).filter((f) => f.question.trim() && f.answer.trim());
+  return [
+    sku ? { ...product, sku, mpn: sku } : product,
+    breadcrumbJsonLd([
+      { name: "Home", path: "/" },
+      { name: "Products", path: "/products" },
+      ...(input.category
+        ? [
+            {
+              name: input.category,
+              path: `/products?category=${encodeURIComponent(input.category)}`,
+            },
+          ]
+        : []),
+      { name: input.title, path: `/products/${input.slug}` },
+    ]),
+    ...(faqs.length ? [faqPageJsonLd(faqs.map((f) => ({ q: f.question, a: f.answer })))] : []),
+  ];
+}
+
 export function collectionPageJsonLd(input: {
   name: string;
   description: string;

@@ -20,6 +20,8 @@ import {
   type SeoCheck,
 } from "@/lib/product-editorial";
 import { cn } from "@/lib/utils";
+import { ImagePickField } from "@/components/admin/MediaLibrary";
+import { productPageStructuredData } from "@/lib/seo";
 
 type Seo = ProductEditorial["seo"];
 
@@ -29,6 +31,10 @@ export type SeoPanelProduct = {
   description: string;
   image_url: string;
   price_pkr: number | "";
+  availability?: string;
+  manufacturer?: string;
+  category?: string;
+  sku?: string;
 };
 
 export function getProductSeoAnalysis(product: SeoPanelProduct, editorial: ProductEditorial) {
@@ -106,10 +112,14 @@ export function ProductSeoPanel({
   product,
   editorial,
   onChange,
+  imageExtraUrls,
+  faqs = [],
 }: {
   product: SeoPanelProduct;
   editorial: ProductEditorial;
   onChange: (seo: Seo) => void;
+  imageExtraUrls?: string[];
+  faqs?: { question: string; answer: string }[];
 }) {
   const seo = editorial.seo;
   const set = (patch: Partial<Seo>) => onChange({ ...seo, ...patch });
@@ -290,25 +300,19 @@ export function ProductSeoPanel({
             />
           </div>
           <div>
-            <Label htmlFor="seo-share-image">Share image URL</Label>
-            <Input
-              id="seo-share-image"
+            <p className="mb-1 text-sm font-medium">Share image</p>
+            <ImagePickField
+              compact
+              title="Share image"
+              extraUrls={imageExtraUrls}
               value={seo.shareImageUrl}
-              onChange={(e) => set({ shareImageUrl: e.target.value })}
-              placeholder="Defaults to the featured image"
+              onChange={(url) => set({ shareImageUrl: url })}
+              help={
+                seo.shareImageUrl
+                  ? "Best at 1200 × 630."
+                  : "Best at 1200 × 630. Defaults to the featured image."
+              }
             />
-            {(seo.shareImageUrl || product.image_url) && (
-              <div className="mt-2 flex items-center gap-3">
-                <img
-                  src={seo.shareImageUrl || product.image_url}
-                  alt=""
-                  className="h-16 w-28 rounded border bg-white object-contain"
-                />
-                <span className="text-xs text-muted-foreground">
-                  Best at 1200 × 630.{!seo.shareImageUrl && " Using the featured image."}
-                </span>
-              </div>
-            )}
           </div>
         </div>
         <div>
@@ -322,6 +326,34 @@ export function ProductSeoPanel({
           />
         </div>
       </div>
+
+      <details className="group rounded-lg border p-4">
+        <summary className="cursor-pointer font-semibold">
+          Advanced: structured data (JSON-LD)
+        </summary>
+        <p className="mt-2 text-xs text-muted-foreground">
+          This is what Google reads about the product (built automatically from the fields above,
+          including the FAQ). Check it with Google’s Rich Results Test after saving.
+        </p>
+        <pre className="mt-3 max-h-80 overflow-auto rounded-md bg-slate-950 p-3 text-[11px] leading-relaxed text-slate-100">
+          {JSON.stringify(
+            productPageStructuredData({
+              title: product.title || "Product title",
+              slug,
+              description: effectiveDescription,
+              image_url: product.image_url || null,
+              price_pkr: Number(product.price_pkr) || null,
+              availability: product.availability,
+              manufacturer: product.manufacturer,
+              category: product.category,
+              sku: product.sku,
+              faqs,
+            }),
+            null,
+            2,
+          )}
+        </pre>
+      </details>
 
       <div className="rounded-lg border p-4">
         <p className="mb-2 font-semibold">Analysis</p>

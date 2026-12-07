@@ -22,6 +22,7 @@ import {
   FileText,
   CircuitBoard,
   PanelsTopLeft,
+  Images,
 } from "lucide-react";
 import { buildPageHead } from "@/lib/seo";
 export const Route = createFileRoute("/admin")({
@@ -104,6 +105,13 @@ function AdminLayout() {
       icon: PanelsTopLeft,
       group: "Website",
       hint: "Edit the Home, IoT Solutions and PCB pages — banners, text and images",
+    },
+    {
+      to: "/admin/media",
+      label: "Media library",
+      icon: Images,
+      group: "Website",
+      hint: "All uploaded photos — upload new ones or copy a photo's link",
     },
     {
       to: "/admin/settings",

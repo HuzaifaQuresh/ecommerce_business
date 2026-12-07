@@ -33,6 +33,18 @@ export type ProductEditorial = {
     shareDescription: string;
     shareImageUrl: string;
   };
+  media: {
+    /** Large image beside / above the title on the product page (featured image is for cards). */
+    heroImageUrl: string;
+  };
+  commerce: {
+    /** Imported-to-order items: checkout refuses cash on delivery when this product is in the cart. */
+    advancePaymentOnly: boolean;
+    /** Lower numbers come first in shop lists (0 = default). */
+    sortOrder: number;
+    /** More shop categories besides the main `category` column. */
+    extraCategories: string[];
+  };
 };
 
 export const DEFAULT_PRODUCT_EDITORIAL: ProductEditorial = {
@@ -61,6 +73,8 @@ export const DEFAULT_PRODUCT_EDITORIAL: ProductEditorial = {
     shareDescription: "",
     shareImageUrl: "",
   },
+  media: { heroImageUrl: "" },
+  commerce: { advancePaymentOnly: false, sortOrder: 0, extraCategories: [] },
 };
 
 function record(value: unknown): Record<string, unknown> {
@@ -78,6 +92,9 @@ export function normalizeProductEditorial(value: unknown): ProductEditorial {
   const card = record(raw.card);
   const content = record(raw.content);
   const seo = record(raw.seo);
+  const media = record(raw.media);
+  const commerce = record(raw.commerce);
+  const sortOrder = Math.round(Number(commerce.sortOrder));
   const visibility =
     seo.visibility === "noindex_follow" || seo.visibility === "noindex_nofollow"
       ? seo.visibility
@@ -113,6 +130,18 @@ export function normalizeProductEditorial(value: unknown): ProductEditorial {
       shareTitle: text(seo.shareTitle),
       shareDescription: text(seo.shareDescription),
       shareImageUrl: text(seo.shareImageUrl),
+    },
+    media: { heroImageUrl: text(media.heroImageUrl) },
+    commerce: {
+      advancePaymentOnly: commerce.advancePaymentOnly === true,
+      sortOrder: Number.isFinite(sortOrder) ? Math.max(-9999, Math.min(9999, sortOrder)) : 0,
+      extraCategories: Array.isArray(commerce.extraCategories)
+        ? [
+            ...new Set(
+              commerce.extraCategories.map((c) => text(c).trim().slice(0, 80)).filter(Boolean),
+            ),
+          ].slice(0, 12)
+        : [],
     },
   };
 }
@@ -154,7 +183,11 @@ export type ContentBlock =
   | { type: "h2" | "h3"; text: string; id: string }
   | { type: "p"; text: string }
   | { type: "ul" | "ol"; items: string[] }
-  | { type: "img"; alt: string; src: string };
+  | { type: "img"; alt: string; src: string }
+  | { type: "quote"; text: string }
+  | { type: "code"; text: string }
+  | { type: "hr" }
+  | { type: "table"; head: string[]; rows: string[][] };
 
 export function slugifyText(value: string): string {
   return value
@@ -206,6 +239,9 @@ export function parseProductContent(raw: string): ContentBlock[] {
   const usedIds = new Map<string, number>();
   let para: string[] = [];
   let list: { type: "ul" | "ol"; items: string[] } | null = null;
+  let quote: string[] = [];
+  let table: string[][] = [];
+  let code: string[] | null = null;
 
   const flushPara = () => {
     if (para.length) blocks.push({ type: "p", text: para.join(" ").trim() });
@@ -215,18 +251,76 @@ export function parseProductContent(raw: string): ContentBlock[] {
     if (list && list.items.length) blocks.push(list);
     list = null;
   };
+  const flushQuote = () => {
+    if (quote.length) blocks.push({ type: "quote", text: quote.join(" ").trim() });
+    quote = [];
+  };
+  const flushTable = () => {
+    if (table.length) {
+      const [head, ...rows] = table;
+      const width = Math.max(head.length, ...rows.map((r) => r.length));
+      const pad = (r: string[]) => [...r, ...new Array(width - r.length).fill("")].slice(0, width);
+      blocks.push({ type: "table", head: pad(head), rows: rows.map(pad) });
+    }
+    table = [];
+  };
+  const flushAll = () => {
+    flushPara();
+    flushList();
+    flushQuote();
+    flushTable();
+  };
 
   for (const rawLine of source.split("\n")) {
     const line = rawLine.trim();
-    if (!line) {
-      flushPara();
-      flushList();
+    // Fenced code block: everything up to the closing fence is shown as-is.
+    if (code) {
+      if (/^```/.test(line)) {
+        blocks.push({ type: "code", text: code.join("\n") });
+        code = null;
+      } else {
+        code.push(rawLine.replace(/\s+$/, ""));
+      }
       continue;
     }
-    const heading = line.match(/^(#{1,6})\s+(.+)$/);
-    if (heading) {
+    if (/^```/.test(line)) {
+      flushAll();
+      code = [];
+      continue;
+    }
+    if (!line) {
+      flushAll();
+      continue;
+    }
+    // Table row: | a | b |  (the |---|---| separator row is skipped)
+    if (line.startsWith("|") && line.endsWith("|") && line.length > 2) {
       flushPara();
       flushList();
+      flushQuote();
+      const cells = line
+        .slice(1, -1)
+        .split("|")
+        .map((c) => c.trim());
+      if (!cells.every((c) => /^:?-{2,}:?$/.test(c))) table.push(cells);
+      continue;
+    }
+    flushTable();
+    if (/^(-{3,}|\*{3,}|_{3,})$/.test(line)) {
+      flushAll();
+      blocks.push({ type: "hr" });
+      continue;
+    }
+    const quoted = line.match(/^>\s?(.*)$/);
+    if (quoted) {
+      flushPara();
+      flushList();
+      if (quoted[1].trim()) quote.push(quoted[1].trim());
+      continue;
+    }
+    flushQuote();
+    const heading = line.match(/^(#{1,6})\s+(.+)$/);
+    if (heading) {
+      flushAll();
       const text = heading[2].replace(/#+$/, "").trim();
       const base = slugifyText(text) || "section";
       const n = usedIds.get(base) ?? 0;
@@ -240,8 +334,7 @@ export function parseProductContent(raw: string): ContentBlock[] {
     }
     const image = line.match(/^!\[([^\]]*)\]\(([^)\s]+)\)$/);
     if (image) {
-      flushPara();
-      flushList();
+      flushAll();
       blocks.push({ type: "img", alt: image[1].trim(), src: image[2] });
       continue;
     }
@@ -261,8 +354,8 @@ export function parseProductContent(raw: string): ContentBlock[] {
     flushList();
     para.push(line);
   }
-  flushPara();
-  flushList();
+  if (code) blocks.push({ type: "code", text: (code as string[]).join("\n") });
+  flushAll();
   return blocks;
 }
 
@@ -271,7 +364,10 @@ export function contentToPlainText(raw: string): string {
   return htmlToMarkdownLite(raw || "")
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, " ")
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/[#*_>`]/g, " ")
+    // Inline marks vanish ("**sensor**." → "sensor."); block marks become spaces.
+    .replace(/(\*\*|~~|`|(?<![\w*])\*(?=\S)|(?<=\S)\*(?![\w*]))/g, "")
+    .replace(/^\s*(-{3,}|\|?\s*:?-{2,}.*)$/gm, " ")
+    .replace(/[#*_>`~|]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 }

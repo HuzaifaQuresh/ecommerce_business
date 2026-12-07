@@ -15,12 +15,10 @@ import { PageContainer, Breadcrumbs } from "@/components/site/PageLayout";
 import { buildProductGalleryImages } from "@/lib/product-image";
 import {
   absoluteUrl,
-  breadcrumbJsonLd,
   buildPageHead,
-  faqPageJsonLd,
   DEFAULT_META,
   ldJsonScript,
-  productJsonLd,
+  productPageStructuredData,
 } from "@/lib/seo";
 import type { ProductRow } from "@/types/commerce";
 
@@ -42,7 +40,6 @@ export const Route = createFileRoute("/products/$slug")({
     const editorial = normalizeProductEditorial(product.editorial);
     const seo = resolveProductSeo(product, editorial);
     const image = seo.shareImageUrl || absoluteUrl("/og-image.svg");
-    const faqs = editorial.content.faqs.filter((f) => f.question.trim() && f.answer.trim());
     const head = buildPageHead({
       title: seo.title || `${product.title || "Product"} | SmartZone`,
       description: seo.description,
@@ -57,39 +54,18 @@ export const Route = createFileRoute("/products/$slug")({
         .join(", "),
       ogImage: image,
       ogType: "product",
-      scripts: [
-        ldJsonScript(
-          productJsonLd({
-            title: product.title,
-            slug: product.slug,
-            description: seo.description,
-            image_url: product.image_url,
-            price_pkr: product.price_pkr,
-            availability: product.availability,
-            manufacturer: product.manufacturer,
-            rating: null,
-            reviewCount: 0,
-          }),
-        ),
-        ldJsonScript(
-          breadcrumbJsonLd([
-            { name: "Home", path: "/" },
-            { name: "Products", path: "/products" },
-            ...(product.category
-              ? [
-                  {
-                    name: product.category,
-                    path: `/products?category=${encodeURIComponent(product.category)}`,
-                  },
-                ]
-              : []),
-            { name: product.title, path: `/products/${product.slug}` },
-          ]),
-        ),
-        ...(faqs.length
-          ? [ldJsonScript(faqPageJsonLd(faqs.map((f) => ({ q: f.question, a: f.answer }))))]
-          : []),
-      ],
+      scripts: productPageStructuredData({
+        title: product.title,
+        slug: product.slug,
+        description: seo.description,
+        image_url: product.image_url,
+        price_pkr: product.price_pkr,
+        availability: product.availability,
+        manufacturer: product.manufacturer,
+        category: product.category,
+        sku: editorial.card.sku,
+        faqs: editorial.content.faqs,
+      }).map(ldJsonScript),
     });
     return {
       ...head,
@@ -156,9 +132,12 @@ function ProductDetailPage() {
   }
 
   const data = productData;
-  const gallery = buildProductGalleryImages(data.image_url, data.gallery_urls);
-
   const editorial = normalizeProductEditorial(data.editorial);
+  // Hero image (if set) is the large photo beside the title; the featured image follows it.
+  const hero = editorial.media.heroImageUrl.trim();
+  const gallery = hero
+    ? buildProductGalleryImages(hero, [data.image_url ?? "", ...(data.gallery_urls ?? [])])
+    : buildProductGalleryImages(data.image_url, data.gallery_urls);
   const showQuote = editorial.content.showQuoteForm || !(Number(data.price_pkr) > 0);
 
   return (

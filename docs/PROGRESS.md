@@ -2,6 +2,27 @@
 
 Newest first. Each entry: date · task · author · summary · commits · open issues.
 
+## 2026-12-07 · PRODUCT-EDITOR · Claude
+- Admin product editor brought up to the owner's reference layout (WordPress-style CMS):
+  - Content tab: "Lead paragraph / summary" box + writing toolbar (Paragraph/Heading 2/3, bold, italic,
+    strike, bullet/numbered list, quote, link/unlink, image from media library, table, line, code, clear
+    formatting, undo/redo, preview, full screen, word · character count). Stored as Markdown-lite; the
+    product page now also renders italic, strike, code, quotes, tables and lines (no raw HTML).
+  - Product tab: "Price & availability" (how-the-buy-button-works note, price, old price, stock status,
+    stock qty, badge, SKU, brand, **Advance payment only** switch), "More photos" (Photo 2–4 pickers +
+    bulk uploader), "Specifications".
+  - Side column: Publish box, **Images** (Featured + new **Hero image**), **Product categories**
+    (tick several, "Main" marker, add your own category), **Product attributes → Order**.
+  - SEO tab: share image picker + "Advanced: structured data (JSON-LD)" preview (same builder the
+    product page uses: `productPageStructuredData` in `src/lib/seo.ts`).
+  - New admin page **Media library** (`/admin/media`): all uploaded photos, search, upload (WebP), copy link.
+- Storefront effects: extra categories list the product in those shop categories; Order sorts shop lists
+  (lower first); hero image is the large photo on the product page; advance-only products hide cash on
+  delivery at checkout and `placeOrderSecure` refuses COD for them server-side.
+- No database migration: new settings live in the existing `products.editorial` JSON.
+- Not done (needs owner decision): "Source & automatic price" (daily supplier-price fetch + margin).
+- Open: not deployed.
+
 ## 2026-12-05 · REL-11 · Claude
 - Deployed PCB-SVC-QUOTES with owner approval (version `511b1762`). Live: 3 service quote flows pass
   (uploads/inbox intercepted); `/api/pcb-upload` refuses a PDF sent as a BOM (new rule live).

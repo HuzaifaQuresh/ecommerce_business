@@ -2,6 +2,18 @@
 
 Newest first. Record command, result and commit for every task.
 
+## PRODUCT-EDITOR — 2026-12-07
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Editor components | puppeteer `editor.cjs` on a temporary local harness page (deleted before commit) | toolbar bold/italic (Ctrl+I)/heading/bullet/link/table/line, undo + redo, preview + full screen, word count; categories tick / add / untick-main; media library lists 349 bucket photos and picks one; JSON-LD = Product, BreadcrumbList, FAQPage with SKU; 0 page errors |
+| Product page render | same harness | h2 with italic, bold, list link, 2×2 table, line render |
+| Unit tests | `npm test` | 77/77 PASS (new `tests/product-editor-content.test.ts`) |
+| Type-check | `npx tsc --noEmit -p .` | 264 (vs 262 baseline: only repo-wide lucide-react TS7016 in new files) |
+| Lint | eslint changed files (CRLF noise ignored) | 0 errors |
+| Build + pages | `npm run build`; `vite preview` → /, /products, product page, /products?category=Sensors, /checkout, /admin/media | Success; 0 page errors; product page JSON-LD has Product + BreadcrumbList |
+| Not tested | admin editor save while signed in; checkout with a real advance-only product | needs owner login (anon key cannot write) |
+
 ## Release — 2026-12-05 (PCB-SVC-QUOTES)
 
 | Check | Command | Result |

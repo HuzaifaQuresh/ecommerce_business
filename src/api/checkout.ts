@@ -74,6 +74,7 @@ export const placeOrderSecure = createServerFn({ method: "POST" })
       voucherDiscount,
       computeServerTotals,
       describeOrderDbError,
+      advancePaymentMessage,
     } = await import("@/lib/checkout-pricing");
     const { fetchProducts } = await import("@/api/products");
     const { fetchCheckoutConfig } = await import("@/api/settings");
@@ -100,6 +101,15 @@ export const placeOrderSecure = createServerFn({ method: "POST" })
           : null;
       });
       const subtotal = subtotalOf(priced);
+
+      // Imported-to-order products are paid in advance: no cash on delivery.
+      const advanceOnly = lines
+        .map((l) => bySlug.get(l.slug))
+        .filter((p) => p?.advance_only)
+        .map((p) => p!.title);
+      if (advanceOnly.length && data.payment_method === "cod") {
+        throw new CheckoutError(advancePaymentMessage(advanceOnly));
+      }
 
       // 2. Voucher — database only (never the demo list).
       let discount = 0;
