@@ -2,6 +2,17 @@
 
 Newest first. Record command, result and commit for every task.
 
+## SEO-SCORE — 2026-12-07
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Unit tests | `npm test` (new `tests/product-seo-score.test.ts`, 5 tests) | 82/82 PASS |
+| Type-check | `npx tsc --noEmit -p .` | 264 (unchanged; only the accepted lucide TS7016 in touched files) |
+| Lint | `eslint` on touched files | no new issues (CRLF warnings are from the Windows checkout) |
+| Build | `npm run build` | Success |
+| Production deploy | `npm run deploy` | PASS — version `125ce29f` |
+| Live pages | curl /, /products, /products/tysh-as81, /admin/products | all 200; product page title "Tuya TYSH-AS01 SOS Alarm Button - Zigbee \| SmartZone" |
+
 ## Release — 2026-12-07 (TYSH-PHOTOS)
 
 | Check | Command | Result |

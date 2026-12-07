@@ -24,6 +24,7 @@ Lifecycle and rules: `AGENTS.md`. Findings: `docs/SECURITY_AUDIT.md`.
 | PCB-SVC-QUOTES | Design / sourcing / equipment quotes with photo, steps, summary panel, validation; PDF/image + .pos uploads | — | `4700446` | Ready for review (deployed `511b1762`) |
 | PRODUCT-EDITOR | Product editor like owner's reference CMS: writing toolbar, lead paragraph, media library + hero image, multi-category, order, advance-payment-only (COD blocked server-side), JSON-LD preview | — | `587b26d` | Ready for review (deployed `59cc3c9d`) |
 | TYSH-PHOTOS | Photos for 7 TYSH products with none (incl. tysh-as81 → corrected to TYSH-AS01 Zigbee SOS button) | — | `9c2678d` | Ready for review (deployed `7c35485d`) |
+| SEO-SCORE | Admin SEO score reacts properly to the product title (short/generic titles, long-name shortening, auto counters) | — | this commit | Ready for review (deployed `125ce29f`) |
 | PRODUCT-AUTOPRICE | "Source & automatic price" (supplier URL + margin, daily refresh) | — | — | Awaiting owner decision |
 | SEC-05 | Permission matrix review incl. vendor scope; hide voucher list | SA-14, SA-18 | — | Ready for review |
 | SEC-07 | Per-visitor rate limiting on public POST endpoints (Turnstile later) | SA-10 | this commit | Ready for review (not deployed) |

@@ -164,3 +164,12 @@ Entry template:
   `uploadImageBlob` (authenticated insert policy).
 - Known gaps: not deployed; "Source & automatic price" not built; the writing box shows formatting marks
   while typing (Preview shows the final look); media library lists the 8 newest folders × 200 files.
+
+## SEO-SCORE — admin SEO score follows the product title
+- Changed files: `src/lib/product-editorial.ts` (`analyzeProductSeo` gets `productTitle`; short-name and
+  generic-meta checks; `suggestSeoTitle` shortens long names with `clipWords`),
+  `src/components/admin/ProductSeoPanel.tsx` (passes the product title; counters show auto length),
+  `tests/product-seo-score.test.ts` (new).
+- What to review: storefront `<title>` for products with names over ~48 characters now ends at a whole
+  word + "| SmartZone" instead of "…" (same `resolveProductSeo` path); custom SEO titles are scored as before.
+- Known gaps: saving in the signed-in admin editor not re-tested live (needs owner login).

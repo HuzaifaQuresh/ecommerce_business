@@ -436,6 +436,8 @@ export type ProductSeoInput = {
   featuredImage: string;
   /** True when the SEO title field is empty and the title is generated. */
   titleIsAuto?: boolean;
+  /** The product name itself (the auto SEO title is built from it). */
+  productTitle?: string;
   /** True when the meta description field is empty and it is generated. */
   descriptionIsAuto?: boolean;
 };
@@ -469,12 +471,23 @@ export function analyzeProductSeo(input: ProductSeoInput) {
   const checks: SeoCheck[] = [];
 
   const titleLen = title.length;
+  const productName = (input.productTitle ?? "").replace(/\s+/g, " ").trim();
   if (!titleLen) {
     checks.push({
       id: "title",
       status: "bad",
       label: "SEO title is missing",
-      detail: "Add a title for search results.",
+      detail: input.titleIsAuto
+        ? "Type the product title — the search title is made from it."
+        : "Add a title for search results.",
+    });
+  } else if (input.titleIsAuto && input.productTitle !== undefined && productName.length < 15) {
+    // The auto title pads short names with "Price in Pakistan | SmartZone", so judge the name itself.
+    checks.push({
+      id: "title",
+      status: "warn",
+      label: "Product title is too short",
+      detail: `${s(productName.length, "character")} — use the full name buyers search for (brand, type, model).`,
     });
   } else if (titleLen < 30) {
     checks.push({
@@ -528,6 +541,16 @@ export function analyzeProductSeo(input: ProductSeoInput) {
       label: "Meta description length is good",
       detail: `${descLen} characters`,
     });
+  }
+  if (descLen && input.descriptionIsAuto && !input.lead.trim() && !plain) {
+    // Built from the title alone ("Buy X online in Pakistan…") — not a real summary yet.
+    const meta = checks.find((c) => c.id === "meta");
+    if (meta) {
+      meta.status = "warn";
+      meta.label = "Meta description is generic";
+      meta.detail =
+        "Made from the title only. Add a lead paragraph or description, or write your own.";
+    }
   }
 
   if (!keyword) {
@@ -733,7 +756,29 @@ export function suggestSeoTitle(input: {
     `${lead} | ${site}`,
     lead,
   ];
-  return candidates.find((c) => c.length <= 60 && c.length >= 30) ?? clipAtWord(candidates[2], 60);
+  const fit = candidates.find((c) => c.length <= 60 && c.length >= 30);
+  if (fit) return fit;
+  if (lead.length < 30) return lead;
+  // Too long: shorten at a whole word (no "…" — Google adds its own) and keep the shop name.
+  const suffix = ` | ${site}`;
+  const short = clipWords(lead, 60 - suffix.length);
+  return short.length >= 30 ? `${short}${suffix}` : clipWords(lead, 60);
+}
+
+/** Cut at a word boundary without an ellipsis, dropping dangling joiners ("with", "and", "–"). */
+function clipWords(value: string, max: number): string {
+  const clean = value.replace(/\s+/g, " ").trim();
+  if (clean.length <= max) return clean;
+  const cut = clean.slice(0, max + 1);
+  const space = cut.lastIndexOf(" ");
+  let out = space > max * 0.5 ? cut.slice(0, space) : clean.slice(0, max);
+  for (;;) {
+    const next = out
+      .replace(/[\s,;:.|&/–-]+$/, "")
+      .replace(/\s+(with|and|for|or|in|of|the|to|by|plus)$/i, "");
+    if (next === out) return out;
+    out = next;
+  }
 }
 
 /** 120–160 character meta description, keyword included, cut at a word boundary. */

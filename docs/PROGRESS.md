@@ -2,6 +2,18 @@
 
 Newest first. Each entry: date · task · author · summary · commits · open issues.
 
+## 2026-12-07 · SEO-SCORE · Claude
+- Owner report: the SEO score "doesn't work properly" when typing a product title.
+- Cause: the auto SEO title pads any name with "Price in Pakistan | SmartZone", so even a one-letter title
+  got full title points; the auto meta description ("Buy X online in Pakistan…") also counted as a good
+  summary; long names were cut with "…" and lost the shop name; the counters showed "0 / 60" while an
+  auto title was in use.
+- Fix (`src/lib/product-editorial.ts`, `src/components/admin/ProductSeoPanel.tsx`): auto titles are judged
+  on the product name (under 15 characters → "Product title is too short", half points); a meta built
+  from the title alone → "Meta description is generic" (half points); long names shortened at a whole
+  word with "| SmartZone" kept, no "…"; counters show the auto length with "(auto)".
+- Deployed with owner approval (version `125ce29f`).
+
 ## 2026-12-07 · REL-13 · Claude
 - Deployed TYSH-PHOTOS with owner approval (version `7c35485d`). Live: tysh-as81 shows the SOS button photo and
   "TYSH-AS01 SOS Alarm Button - Zigbee"; LWB1, S1, S4 and EU05F photos load; / and /products 200.

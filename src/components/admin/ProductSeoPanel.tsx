@@ -56,6 +56,7 @@ export function getProductSeoAnalysis(product: SeoPanelProduct, editorial: Produ
     lead: editorial.card.summary,
     featuredImage: product.image_url,
     titleIsAuto: resolved.titleIsAuto,
+    productTitle: product.title,
     descriptionIsAuto: resolved.descriptionIsAuto,
   });
   return {
@@ -182,8 +183,8 @@ export function ProductSeoPanel({
         <div>
           <div className="flex items-center justify-between gap-2">
             <Label htmlFor="seo-title">SEO title</Label>
-            <span className={cn("text-xs", counterClass(seo.title.trim().length, 30, 60))}>
-              {seo.title.trim().length} / 60
+            <span className={cn("text-xs", counterClass(effectiveTitle.length, 30, 60))}>
+              {effectiveTitle.length} / 60{seo.title.trim() ? "" : " (auto)"}
             </span>
           </div>
           <div className="flex gap-2">
@@ -216,8 +217,8 @@ export function ProductSeoPanel({
         <div>
           <div className="flex items-center justify-between gap-2">
             <Label htmlFor="seo-desc">Meta description</Label>
-            <span className={cn("text-xs", counterClass(seo.description.trim().length, 120, 160))}>
-              {seo.description.trim().length} / 160
+            <span className={cn("text-xs", counterClass(effectiveDescription.length, 120, 160))}>
+              {effectiveDescription.length} / 160{seo.description.trim() ? "" : " (auto)"}
             </span>
           </div>
           <Textarea
