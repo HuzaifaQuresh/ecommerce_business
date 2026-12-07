@@ -1,5 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
-import { productMatchesCategory } from "@/lib/categories";
+import { normalizeProductCategory, productMatchesCategory } from "@/lib/categories";
 import {
   getMockProductBySlug,
   MOCK_PRODUCTS,
@@ -119,7 +119,8 @@ function normalizeDbProduct(row: Record<string, unknown>): ProductRow {
       row.description as string | null,
       row.category as string | null,
     ),
-    category: String(row.category ?? "Components"),
+    // Older admin/imported rows use names outside the shop menu — list them where shoppers look.
+    category: normalizeProductCategory(String(row.category ?? "Components"), String(row.title ?? "")),
     price_pkr: Number(row.price_pkr) || 0,
     stock: Number(row.stock) || 0,
     image_url: (row.image_url as string | null) ?? null,

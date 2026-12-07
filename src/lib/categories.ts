@@ -82,6 +82,8 @@ export const CATEGORY_CATALOG: CategoryNode[] = [
     children: [
       "Smart Security Cameras",
       "Smart Video Doorbells",
+      "CCTV Cameras",
+      "NVR / DVR Recorders",
       "AI Surveillance",
       "AI Cameras",
       "License Plate Recognition",
@@ -176,18 +178,32 @@ export const STORE_NAV: StoreNavGroup[] = [
   {
     name: "Cameras & Doorbells",
     blurb: "WiFi cameras & video doorbells",
-    children: ["Smart Security Cameras", "Smart Video Doorbells"],
+    children: [
+      "Smart Security Cameras",
+      "Smart Video Doorbells",
+      "CCTV Cameras",
+      "NVR / DVR Recorders",
+    ],
   },
   {
     name: "Electronics",
     blurb: "Boards, modules & parts",
-    children: ["Raspberry Pi", "ESP32 / MCU Boards", "Connectors"],
+    children: [
+      "Arduino",
+      "Raspberry Pi",
+      "ESP32 / MCU Boards",
+      "Sensor Modules",
+      "Power Module",
+      "Motors",
+      "Connectors",
+    ],
   },
   {
     name: "Industrial & Tools",
     blurb: "Automation, power & test gear",
     children: [
       "Programmable Logic Controller (PLC)",
+      "Electrical Parts",
       "DC Power Supplies",
       "Multimeters",
       "3D Printer",
@@ -218,11 +234,19 @@ export const STORE_NAV_LABELS: Record<string, string> = {
   "ESP32 / MCU Boards": "ESP32 / MCU",
   "Programmable Logic Controller (PLC)": "PLC Controllers",
   "3D Printer": "3D Printers",
+  "CCTV Cameras": "CCTV Cameras",
+  "NVR / DVR Recorders": "NVR / DVR Recorders",
+  Arduino: "Arduino Boards & Kits",
+  "Sensor Modules": "Sensor Modules",
+  "Power Module": "Power & Battery Modules",
+  Motors: "Motors",
+  "Electrical Parts": "Timers & Protectors",
 };
 
 /** Representative product photo per menu category (mega-menu tiles). */
 const T = "/product-images/tysh-v2/TYSH-";
-const P = "https://sperknmkbyrbmebipnfq.supabase.co/storage/v1/object/public/product-images/products/";
+const P =
+  "https://sperknmkbyrbmebipnfq.supabase.co/storage/v1/object/public/product-images/products/";
 export const STORE_NAV_IMAGES: Record<string, string> = {
   "Smart Door Locks": `${T}LWD2.webp`,
   "Smart Switches": `${T}1424.webp`,
@@ -376,8 +400,6 @@ export function resolveCategoryFilter(filter: string): string {
 /** Older/shopper filter names that should also show these stocked categories. */
 const EXTRA_FILTER_MATCHES: Record<string, string[]> = {
   "Tuya Sensors": ["Tuya Smart Sensors"],
-  // Voltage protectors are DIN-rail devices listed with the smart breakers.
-  "Electrical Parts": ["Smart Circuit Breakers"],
 };
 
 /** All DB `category` values that match a shop filter (parent or leaf). */
@@ -403,4 +425,46 @@ export function productMatchesCategory(productCat: string, filter: string): bool
   if (productCat === filter) return true;
   const filterValues = getCategoryFilterValues(filter);
   return filterValues.includes(productCat);
+}
+
+/**
+ * Category names used by older admin/imported products that are not in the shop menu
+ * (so those products were not reachable from any menu category) → the menu category they belong to.
+ */
+export const CATEGORY_FIXES: Record<string, string> = {
+  "Motion Sensor": "Tuya Smart Sensors",
+  "Door / Window Sensor": "Tuya Smart Sensors",
+  "Smoke Sensor": "Tuya Smart Sensors",
+  "Water Leak Sensor": "Tuya Smart Sensors",
+  "Gas / CO Sensors": "Tuya Smart Sensors",
+  "Temperature & Humidity Sensor": "Tuya Smart Sensors",
+  "Tuya Sensors": "Tuya Smart Sensors",
+  "Gas Sensor": "Sensor Modules",
+  "WiFi Camera 2MP": "Smart Security Cameras",
+  CCTV: "NVR / DVR Recorders",
+  NVR: "NVR / DVR Recorders",
+  DVR: "NVR / DVR Recorders",
+  "Development Boards": "Arduino",
+  Kits: "Arduino",
+  DIY: "Power Module",
+  Remotes: "Gateways",
+  Timers: "Electrical Parts",
+  "Voltage Protectors": "Electrical Parts",
+};
+
+/** Hobby sensor modules (Arduino) filed under a smart-home sensor name. */
+const SENSOR_MODULE_RE = /\b(arduino|module|hc-sr\d+|dht\d+|mq-?\d+)\b/i;
+
+/** The menu category a product should be listed under. */
+export function normalizeProductCategory(category: string, title = ""): string {
+  const raw = (category || "").trim();
+  const fixed = CATEGORY_FIXES[raw] ?? raw;
+  if (
+    fixed === "Tuya Smart Sensors" &&
+    raw !== "Tuya Smart Sensors" &&
+    SENSOR_MODULE_RE.test(title)
+  ) {
+    return "Sensor Modules";
+  }
+  return fixed;
 }

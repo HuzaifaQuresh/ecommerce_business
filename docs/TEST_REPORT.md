@@ -2,6 +2,18 @@
 
 Newest first. Record command, result and commit for every task.
 
+## CATEGORY-FIX — 2026-12-07
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Catalogue audit | tsx dump of built-in + DB rows, title-vs-category keyword check | built-in clean; 31 DB rows off-menu |
+| Mapping | `normalizeProductCategory` over all rows | 31/31 now in a menu category |
+| Unit tests | `npm test` (new `tests/product-categories.test.ts`, 4 tests) | 86/86 PASS |
+| Type-check | `npx tsc --noEmit -p .` | 264 (unchanged) |
+| Build | `npm run build` | Success |
+| Production deploy | `npm run deploy` | PASS — version `a9867e94` |
+| Live pages | curl /products?category= NVR / DVR Recorders, CCTV Cameras, Arduino, Sensor Modules, Electrical Parts, Tuya Smart Sensors | all 200, expected products present |
+
 ## SEO-SCORE — 2026-12-07
 
 | Check | Command | Result |

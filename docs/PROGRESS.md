@@ -2,6 +2,22 @@
 
 Newest first. Each entry: date · task · author · summary · commits · open issues.
 
+## 2026-12-07 · CATEGORY-FIX · Claude
+- Owner request: fix product categorisation.
+- Audit of all 445 built-in + 98 database products: every built-in product's title matches its category;
+  31 database products used 20 category names that are not in the shop menu (e.g. "Motion Sensor", "NVR",
+  "Timers", "Development Boards"), so no menu category showed them.
+- `CATEGORY_FIXES` + `normalizeProductCategory()` in `src/lib/categories.ts`, applied in
+  `normalizeDbProduct`: smart sensors → Sensors; Arduino sensor modules (HC-SR501, DHT11, MQ2) → Sensor
+  Modules; NVR/DVR → new "NVR / DVR Recorders"; Dahua/Hikvision cameras → new "CCTV Cameras" menu item;
+  Arduino boards/kits → Arduino; IR remote → Gateways; timers + voltage protector → "Timers & Protectors".
+- Menu: Cameras & Doorbells + CCTV Cameras, NVR / DVR Recorders; Electronics + Arduino Boards & Kits, Sensor
+  Modules, Power & Battery Modules, Motors; Industrial & Tools + Timers & Protectors. "Electrical Parts" no
+  longer pulls in all circuit breakers.
+- `supabase/manual/2026-12-07_fix_product_categories.sql` for the owner to run so the admin list shows the
+  same names.
+- Deployed with owner approval (version `a9867e94`).
+
 ## 2026-12-07 · SEO-SCORE · Claude
 - Owner report: the SEO score "doesn't work properly" when typing a product title.
 - Cause: the auto SEO title pads any name with "Price in Pakistan | SmartZone", so even a one-letter title

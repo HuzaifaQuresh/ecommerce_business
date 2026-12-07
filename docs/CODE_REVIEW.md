@@ -173,3 +173,11 @@ Entry template:
 - What to review: storefront `<title>` for products with names over ~48 characters now ends at a whole
   word + "| SmartZone" instead of "…" (same `resolveProductSeo` path); custom SEO titles are scored as before.
 - Known gaps: saving in the signed-in admin editor not re-tested live (needs owner login).
+
+## CATEGORY-FIX — products in off-menu categories
+- Changed files: `src/lib/categories.ts` (menu items, labels, `CATEGORY_FIXES`, `normalizeProductCategory`,
+  removed Electrical Parts → breakers filter), `src/api/products.ts` (`normalizeDbProduct` uses it),
+  `supabase/manual/2026-12-07_fix_product_categories.sql` (new), `tests/product-categories.test.ts` (new).
+- What to review: mapping is display-only until the manual SQL runs; admin list still shows old names
+  until then. Sensor rows with "module/arduino/HC-SR/DHT/MQ" in the title go to Sensor Modules.
+- Known gaps: new menu tiles (CCTV, NVR, Arduino, etc.) show a generic icon until photos are picked.
