@@ -2,6 +2,21 @@
 
 Newest first. Record command, result and commit for every task.
 
+## TYSH-PHOTOS — 2026-12-07
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Missing photos found | HEAD each storage packshot for TYSH SKUs without a clean photo | 7 of 18 missing (AS81, LWB1, EU05F…, S1–S4) |
+| Product pages | puppeteer `pview.cjs` on `vite preview`: tysh-as81, tysh-lwb1, tysh-s2, tysh-eu05f… | new photos load (ok=true); AS81 title "TYSH-AS01 SOS Alarm Button - Zigbee"; 0 page errors |
+| Unit tests / build | `npm test`, `npm run build` | 77/77 PASS / Success |
+
+## Release — 2026-12-07 (PRODUCT-EDITOR)
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Production deploy | `npm run deploy` | PASS — version `59cc3c9d` |
+| Live pages | `errs.cjs` on smartzone.pk: /, /products, product page, category, /admin/media, /checkout | all 200, 0 page errors |
+
 ## PRODUCT-EDITOR — 2026-12-07
 
 | Check | Command | Result |

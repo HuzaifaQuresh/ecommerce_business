@@ -22,7 +22,8 @@ Lifecycle and rules: `AGENTS.md`. Findings: `docs/SECURITY_AUDIT.md`.
 | PCB-BOMCPL | BOM/CPL upload step: EasyEDA UTF-16/TSV, KiCad .pos, parse before upload, no page jump, clearer labels | — | `4169998` | Ready for review (deployed `e0afbf96`) |
 | PCB-CARDS | /pcb service cards open the right quote form; professional card design | — | `d0be984` | Ready for review (deployed `38467d33`) |
 | PCB-SVC-QUOTES | Design / sourcing / equipment quotes with photo, steps, summary panel, validation; PDF/image + .pos uploads | — | `4700446` | Ready for review (deployed `511b1762`) |
-| PRODUCT-EDITOR | Product editor like owner's reference CMS: writing toolbar, lead paragraph, media library + hero image, multi-category, order, advance-payment-only (COD blocked server-side), JSON-LD preview | — | this commit | Ready for review (not deployed) |
+| PRODUCT-EDITOR | Product editor like owner's reference CMS: writing toolbar, lead paragraph, media library + hero image, multi-category, order, advance-payment-only (COD blocked server-side), JSON-LD preview | — | `587b26d` | Ready for review (deployed `59cc3c9d`) |
+| TYSH-PHOTOS | Photos for 7 TYSH products with none (incl. tysh-as81 → corrected to TYSH-AS01 Zigbee SOS button) | — | this commit | Ready for review (not deployed) |
 | PRODUCT-AUTOPRICE | "Source & automatic price" (supplier URL + margin, daily refresh) | — | — | Awaiting owner decision |
 | SEC-05 | Permission matrix review incl. vendor scope; hide voucher list | SA-14, SA-18 | — | Ready for review |
 | SEC-07 | Per-visitor rate limiting on public POST endpoints (Turnstile later) | SA-10 | this commit | Ready for review (not deployed) |

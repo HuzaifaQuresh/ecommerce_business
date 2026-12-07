@@ -2,6 +2,20 @@
 
 Newest first. Each entry: date · task · author · summary · commits · open issues.
 
+## 2026-12-07 · TYSH-PHOTOS · Claude
+- Owner report: smartzone.pk/products/tysh-as81 "has no product". The page loaded (title, price, cart) but
+  had no photo: 7 TYSH catalogue products had neither a clean photo nor a storage packshot
+  (AS81, LWB1, EU05F/EU04F/EU03F, S1–S4).
+- Cut clean photos from the TYSH 2026 catalogue PDF (pages 13, 38, 40, 54) into
+  `public/product-images/tysh-v2/` and added the SKUs to `TYSH_CLEAN_IMAGE_SKUS`.
+- "AS81" was a catalogue-reading typo: page 54 shows **TYSH-AS01 SOS Alarm Button, Zigbee $4.3**. Title,
+  model, protocol (Zigbee) and description fixed; slug `tysh-as81` kept so existing links still work.
+- Not deployed yet (needs owner approval).
+
+## 2026-12-07 · REL-12 · Claude
+- Deployed PRODUCT-EDITOR with owner approval (version `59cc3c9d`). Live: /, /products, product page,
+  /products?category=Sensors, /admin/media, /checkout → 200, 0 page errors.
+
 ## 2026-12-07 · PRODUCT-EDITOR · Claude
 - Admin product editor brought up to the owner's reference layout (WordPress-style CMS):
   - Content tab: "Lead paragraph / summary" box + writing toolbar (Paragraph/Heading 2/3, bold, italic,
@@ -21,7 +35,7 @@ Newest first. Each entry: date · task · author · summary · commits · open i
   delivery at checkout and `placeOrderSecure` refuses COD for them server-side.
 - No database migration: new settings live in the existing `products.editorial` JSON.
 - Not done (needs owner decision): "Source & automatic price" (daily supplier-price fetch + margin).
-- Open: not deployed.
+- Deployed in REL-12.
 
 ## 2026-12-05 · REL-11 · Claude
 - Deployed PCB-SVC-QUOTES with owner approval (version `511b1762`). Live: 3 service quote flows pass

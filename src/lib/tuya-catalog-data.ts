@@ -12748,7 +12748,8 @@ export const TUYA_PRODUCTS: ProductRow[] = [
   },
   {
     id: "tysh-as81",
-    title: "Tuya TYSH-AS81 Tuya SOS Alarm Sensor - WiFi",
+    // Catalogue page 54 model is TYSH-AS01 (Zigbee $4.3); slug kept so existing links keep working.
+    title: "Tuya TYSH-AS01 SOS Alarm Button - Zigbee",
     slug: "tysh-as81",
     category: "Tuya Smart Sensors",
     price_pkr: 2699,
@@ -12760,11 +12761,11 @@ export const TUYA_PRODUCTS: ProductRow[] = [
     color: null,
     image_url: "https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=800&auto=format&fit=crop&q=80",
     gallery_urls: [],
-    description: "Tuya SOS Alarm Sensor from the official TYSH / Tuya 2026 catalogue. SOS alarm. Works with Tuya Smart and Smart Life.",
+    description: "Tuya Zigbee SOS emergency button from the official TYSH / Tuya 2026 catalogue. One press sends an alert to your phone through the Tuya Smart / Smart Life app — ideal for elderly care, patients and shops. Needs a Tuya Zigbee gateway.",
     specs: {
-      "Model": "TYSH-AS81",
-      "Highlights": "SOS alarm",
-      "protocol": "WiFi 2.4GHz",
+      "Model": "TYSH-AS01",
+      "Highlights": "SOS emergency alarm button",
+      "protocol": "Zigbee 3.0 (needs Tuya Zigbee gateway)",
       "ecosystem": "Tuya Smart / Smart Life / Alexa / Google",
     },
     tags: ["Tuya", "TYSH", "Tuya Smart Sensors"],

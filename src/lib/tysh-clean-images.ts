@@ -1,5 +1,13 @@
 /** Generated from the TYSH 2026 catalogue: SKUs with a clean photo in public/product-images/tysh-v2/. */
 export const TYSH_CLEAN_IMAGE_SKUS = new Set<string>([
+  // Added 2026-12-07: products that had no photo at all (cut from catalogue pages 13, 38, 40, 54).
+  "AS81",
+  "LWB1",
+  "EU05F-TYSH-EU04F-TYSH-EU03F",
+  "S1",
+  "S2",
+  "S3",
+  "S4",
   "0111A",
   "0117A",
   "0145",
