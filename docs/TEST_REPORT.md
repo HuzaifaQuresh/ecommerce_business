@@ -2,6 +2,14 @@
 
 Newest first. Record command, result and commit for every task.
 
+## Release — 2026-12-07 (TYSH-PHOTOS)
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Production deploy | `npm run deploy` | PASS — version `7c35485d` |
+| Live product pages | `pview.cjs` on smartzone.pk: tysh-as81, tysh-lwb1, tysh-s1, tysh-s4, tysh-eu05f… | photos load (ok=true), 0 page errors |
+| Live pages | curl / and /products | HTTP 200 |
+
 ## TYSH-PHOTOS — 2026-12-07
 
 | Check | Command | Result |

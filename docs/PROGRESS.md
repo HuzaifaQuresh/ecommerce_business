@@ -2,6 +2,10 @@
 
 Newest first. Each entry: date · task · author · summary · commits · open issues.
 
+## 2026-12-07 · REL-13 · Claude
+- Deployed TYSH-PHOTOS with owner approval (version `7c35485d`). Live: tysh-as81 shows the SOS button photo and
+  "TYSH-AS01 SOS Alarm Button - Zigbee"; LWB1, S1, S4 and EU05F photos load; / and /products 200.
+
 ## 2026-12-07 · TYSH-PHOTOS · Claude
 - Owner report: smartzone.pk/products/tysh-as81 "has no product". The page loaded (title, price, cart) but
   had no photo: 7 TYSH catalogue products had neither a clean photo nor a storage packshot
@@ -10,7 +14,7 @@ Newest first. Each entry: date · task · author · summary · commits · open i
   `public/product-images/tysh-v2/` and added the SKUs to `TYSH_CLEAN_IMAGE_SKUS`.
 - "AS81" was a catalogue-reading typo: page 54 shows **TYSH-AS01 SOS Alarm Button, Zigbee $4.3**. Title,
   model, protocol (Zigbee) and description fixed; slug `tysh-as81` kept so existing links still work.
-- Not deployed yet (needs owner approval).
+- Deployed in REL-13.
 
 ## 2026-12-07 · REL-12 · Claude
 - Deployed PRODUCT-EDITOR with owner approval (version `59cc3c9d`). Live: /, /products, product page,
