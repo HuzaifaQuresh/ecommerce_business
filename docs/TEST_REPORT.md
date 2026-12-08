@@ -2,6 +2,13 @@
 
 Newest first. Record command, result and commit for every task.
 
+## Release — 2026-12-08 (ZERO-STOCK)
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Production deploy | `npm run deploy` | PASS — version `b2dabbda` |
+| Live pages | curl smartzone.pk /, /products, /products/creality-ender-3-v3, /products/tysh-cm06 | all 200; sold-out items absent from / and /products; product pages show "Out of stock" |
+
 ## ZERO-STOCK — 2026-12-08
 
 | Check | Command | Result |

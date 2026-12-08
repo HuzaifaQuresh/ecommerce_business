@@ -12,7 +12,7 @@ Newest first. Each entry: date · task · author · summary · commits · open i
 - Checkout refuses sold-out items with "… is out of stock" (browser check and server check).
 - Admin product list shows "Hidden · 0 stock" so the owner knows why an item is not on the site.
 - Live data at the time: 2 products affected (creality-ender-3-v3, tysh-cm06).
-- Open: not deployed yet (needs owner approval).
+- Deployed with owner approval: version `b2dabbda` (REL-16).
 
 ## 2026-12-08 · SHOP-CATEGORIES · Claude
 - Owner report: "Shop By Categories" tiles do not show matching products.
