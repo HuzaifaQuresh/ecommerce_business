@@ -45,6 +45,7 @@ import { Route as AdminProductsRouteImport } from './routes/admin.products'
 import { Route as AdminQuotationsRouteImport } from './routes/admin.quotations'
 import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
 import { Route as AdminSiteSurveyRouteImport } from './routes/admin.site-survey'
+import { Route as AdminTopProductsRouteImport } from './routes/admin.top-products'
 import { Route as AdminUsersRouteImport } from './routes/admin.users'
 import { Route as AdminVouchersRouteImport } from './routes/admin.vouchers'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
@@ -248,6 +249,11 @@ const AdminSiteSurveyRoute = AdminSiteSurveyRouteImport.update({
   path: '/site-survey',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminTopProductsRoute = AdminTopProductsRouteImport.update({
+  id: '/top-products',
+  path: '/top-products',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminUsersRoute = AdminUsersRouteImport.update({
   id: '/users',
   path: '/users',
@@ -394,6 +400,7 @@ export interface FileRoutesByFullPath {
   '/admin/quotations': typeof AdminQuotationsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/site-survey': typeof AdminSiteSurveyRoute
+  '/admin/top-products': typeof AdminTopProductsRoute
   '/admin/users': typeof AdminUsersRoute
   '/admin/vouchers': typeof AdminVouchersRoute
   '/auth/callback': typeof AuthCallbackRoute
@@ -448,6 +455,7 @@ export interface FileRoutesByTo {
   '/admin/quotations': typeof AdminQuotationsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/site-survey': typeof AdminSiteSurveyRoute
+  '/admin/top-products': typeof AdminTopProductsRoute
   '/admin/users': typeof AdminUsersRoute
   '/admin/vouchers': typeof AdminVouchersRoute
   '/auth/callback': typeof AuthCallbackRoute
@@ -509,6 +517,7 @@ export interface FileRoutesById {
   '/admin/quotations': typeof AdminQuotationsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/site-survey': typeof AdminSiteSurveyRoute
+  '/admin/top-products': typeof AdminTopProductsRoute
   '/admin/users': typeof AdminUsersRoute
   '/admin/vouchers': typeof AdminVouchersRoute
   '/auth/callback': typeof AuthCallbackRoute
@@ -571,6 +580,7 @@ export interface FileRouteTypes {
     | '/admin/quotations'
     | '/admin/settings'
     | '/admin/site-survey'
+    | '/admin/top-products'
     | '/admin/users'
     | '/admin/vouchers'
     | '/auth/callback'
@@ -625,6 +635,7 @@ export interface FileRouteTypes {
     | '/admin/quotations'
     | '/admin/settings'
     | '/admin/site-survey'
+    | '/admin/top-products'
     | '/admin/users'
     | '/admin/vouchers'
     | '/auth/callback'
@@ -685,6 +696,7 @@ export interface FileRouteTypes {
     | '/admin/quotations'
     | '/admin/settings'
     | '/admin/site-survey'
+    | '/admin/top-products'
     | '/admin/users'
     | '/admin/vouchers'
     | '/auth/callback'
@@ -992,6 +1004,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminSiteSurveyRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/top-products': {
+      id: '/admin/top-products'
+      path: '/top-products'
+      fullPath: '/admin/top-products'
+      preLoaderRoute: typeof AdminTopProductsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/users': {
       id: '/admin/users'
       path: '/users'
@@ -1202,6 +1221,7 @@ interface AdminRouteChildren {
   AdminQuotationsRoute: typeof AdminQuotationsRoute
   AdminSettingsRoute: typeof AdminSettingsRoute
   AdminSiteSurveyRoute: typeof AdminSiteSurveyRoute
+  AdminTopProductsRoute: typeof AdminTopProductsRoute
   AdminUsersRoute: typeof AdminUsersRoute
   AdminVouchersRoute: typeof AdminVouchersRoute
   AdminIndexRoute: typeof AdminIndexRoute
@@ -1219,6 +1239,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminQuotationsRoute: AdminQuotationsRoute,
   AdminSettingsRoute: AdminSettingsRoute,
   AdminSiteSurveyRoute: AdminSiteSurveyRoute,
+  AdminTopProductsRoute: AdminTopProductsRoute,
   AdminUsersRoute: AdminUsersRoute,
   AdminVouchersRoute: AdminVouchersRoute,
   AdminIndexRoute: AdminIndexRoute,
