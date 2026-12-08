@@ -25,6 +25,7 @@ Lifecycle and rules: `AGENTS.md`. Findings: `docs/SECURITY_AUDIT.md`.
 | PRODUCT-EDITOR | Product editor like owner's reference CMS: writing toolbar, lead paragraph, media library + hero image, multi-category, order, advance-payment-only (COD blocked server-side), JSON-LD preview | — | `587b26d` | Ready for review (deployed `59cc3c9d`) |
 | TYSH-PHOTOS | Photos for 7 TYSH products with none (incl. tysh-as81 → corrected to TYSH-AS01 Zigbee SOS button) | — | `9c2678d` | Ready for review (deployed `7c35485d`) |
 | SHOP-CATEGORIES | Shop By Categories tiles from the menu; all imported categories mapped; GA landing page views | — | `9a6ada3` | Ready for review (deployed `d219a794`; owner to run manual SQL) |
+| ZERO-STOCK | Hide "In stock" products with 0 left from the shop; On demand stays visible; Out of stock on direct links; checkout refuses; admin "Hidden · 0 stock" hint | — | (this commit) | Ready for review (not deployed) |
 | HOME-MIX | Home page shows a mix of all product types, rotates every 3 hours, adds New Arrivals | — | `cca37be` | Ready for review (deployed `d219a794`) |
 | MENU-PHOTOS | Photos for the new menu categories | — | `ca2605f` | Ready for review (deployed `133ecba9`) |
 | PRODUCT-VIEWS | Views / people / from-Google per product + top 20/30 products page | — | `ca2605f` | Ready for review (deployed `133ecba9`) |

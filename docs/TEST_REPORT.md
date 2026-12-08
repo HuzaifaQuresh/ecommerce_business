@@ -2,6 +2,16 @@
 
 Newest first. Record command, result and commit for every task.
 
+## ZERO-STOCK — 2026-12-08
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Unit tests | `npm test` (new `tests/zero-stock-hidden.test.ts`) | 102/102 PASS |
+| Type-check | `npx tsc --noEmit -p .` | 264 (unchanged) |
+| Lint | eslint on touched files | no new issues (CRLF warnings pre-existing) |
+| Build | `npm run build` | Success |
+| Preview | curl on `vite preview`: /, /products, /products/creality-ender-3-v3, /products/tysh-cm06 | sold-out items absent from / and /products; product pages 200 with "Out of stock" |
+
 ## Release — 2026-12-08 (HOME-MIX + SHOP-CATEGORIES)
 
 | Check | Command | Result |

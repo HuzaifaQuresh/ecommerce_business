@@ -80,7 +80,11 @@ export function priceCartLines(
 ): PricedLine[] {
   return lines.map((line) => {
     const product = lookup(line.slug);
-    if (!product) throw new CheckoutError(`“${line.slug}” is no longer available.`);
+    if (!product) {
+      throw new CheckoutError(
+        `“${line.slug}” is out of stock or no longer available. Please remove it from your cart.`,
+      );
+    }
     if (product.availability === "obsolete" || product.availability === "coming_soon") {
       throw new CheckoutError(`“${product.title}” cannot be ordered right now.`);
     }

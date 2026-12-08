@@ -13,3 +13,11 @@ export function isStorefrontListedProduct(row: ProductRow): boolean {
 export function hasStorefrontQualityImage(row: ProductRow): boolean {
   return productHasAcceptableStorefrontImage(row);
 }
+
+/**
+ * Storefront rule: an "In stock" product with 0 units left is hidden from the shop (lists, home,
+ * search, related). Products the owner set to "On demand" / "Coming soon" stay visible.
+ */
+export function isSoldOutInStock(p: { availability?: string | null; stock?: number | null }) {
+  return (p.availability || "in_stock") === "in_stock" && !(Number(p.stock) > 0);
+}

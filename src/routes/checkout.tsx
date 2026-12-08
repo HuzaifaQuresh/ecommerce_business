@@ -385,9 +385,10 @@ function Checkout() {
             ? item.maxStock
             : Number(product?.stock) || 0;
         if (available < 1) {
-          // Sold out → ordered on demand (supplier lead time); keep it in the order.
-          adjusted.push(item);
-          continue;
+          // Sold out — no longer sold until the owner restocks it.
+          toast.error(`“${item.title}” is out of stock. Please remove it from your cart.`);
+          setSubmitting(false);
+          return;
         }
         if (item.quantity > available) {
           setQty(item.id, available);

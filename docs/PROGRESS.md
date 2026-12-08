@@ -2,6 +2,18 @@
 
 Newest first. Each entry: date · task · author · summary · commits · open issues.
 
+## 2026-12-08 · ZERO-STOCK · Claude
+- Owner request: products with zero stock should not show on the site; "On demand" products should still show.
+- "In stock" products with 0 left are now hidden from the shop list, categories, home page, search and
+  related products (new `isSoldOutInStock` in `src/lib/storefront-visibility.ts`). Before, they were
+  silently turned into "on demand" and stayed visible and orderable.
+- "On demand" / "Coming soon" products stay visible whatever their stock.
+- Old direct links still open and show "Out of stock" with the cart buttons disabled.
+- Checkout refuses sold-out items with "… is out of stock" (browser check and server check).
+- Admin product list shows "Hidden · 0 stock" so the owner knows why an item is not on the site.
+- Live data at the time: 2 products affected (creality-ender-3-v3, tysh-cm06).
+- Open: not deployed yet (needs owner approval).
+
 ## 2026-12-08 · SHOP-CATEGORIES · Claude
 - Owner report: "Shop By Categories" tiles do not show matching products.
 - Causes: (1) saved tiles were 15 smart-home only, some pointing at the wrong products ("Timer Switches" →

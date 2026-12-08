@@ -63,7 +63,9 @@ export function ProductPurchasePanel({
   /** No price = quote-only product: hide cart buttons, show "Get a quote". */
   const quoteOnly = !(pricePkr > 0);
   const inStock = !quoteOnly && product.availability === "in_stock" && product.stock > 0;
-  /** Sold out items are still sold — "Available on demand" (supplier lead time). */
+  /** "In stock" with 0 left = sold out (hidden from the shop; direct links show "Out of stock"). */
+  const soldOut = !quoteOnly && product.availability === "in_stock" && !(product.stock > 0);
+  /** "On demand" items are still sold (supplier lead time). */
   const orderable = !quoteOnly && (inStock || product.availability === "on_demand");
   const maxStock =
     product.availability === "in_stock" ? Math.max(0, Number(product.stock) || 0) : undefined;
@@ -238,7 +240,9 @@ export function ProductPurchasePanel({
                 : ""
           }
         >
-          {AVAILABILITY_LABEL[product.availability || "in_stock"] || "In Stock"}
+          {soldOut
+            ? "Out of stock"
+            : AVAILABILITY_LABEL[product.availability || "in_stock"] || "In Stock"}
           {inStock && ` • ${product.stock} available`}
         </Badge>
       </div>
@@ -312,7 +316,7 @@ export function ProductPurchasePanel({
             </span>
           ) : (
             <span className="text-xs text-slate-600 font-semibold bg-slate-100 px-3 py-1.5 rounded-full border border-slate-200">
-              Currently unavailable
+              {soldOut ? "Out of stock" : "Currently unavailable"}
             </span>
           )}
         </div>

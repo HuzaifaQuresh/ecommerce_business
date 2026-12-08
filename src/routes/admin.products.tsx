@@ -107,7 +107,11 @@ import {
 } from "@/lib/mock-products";
 import { MultiImageOptimizerUploader } from "@/components/ui/ImageOptimizerUploader";
 import { fetchCatalogEnrichmentReport } from "@/api/products";
-import { hasStorefrontQualityImage, isStorefrontListedProduct } from "@/lib/storefront-visibility";
+import {
+  hasStorefrontQualityImage,
+  isSoldOutInStock,
+  isStorefrontListedProduct,
+} from "@/lib/storefront-visibility";
 import type { ProductRow } from "@/types/commerce";
 import { TechnicalSpecsEditor, TechSpecItem } from "@/components/product/TechnicalSpecsEditor";
 import { ProductImportModal } from "@/components/admin/ProductImportModal";
@@ -1975,7 +1979,12 @@ function AdminProducts() {
                           Number(p.stock) < LOW_STOCK_QTY && "text-amber-600",
                         )}
                       >
-                        Stock{Number(p.stock) < LOW_STOCK_QTY ? " · low" : ""}
+                        Stock
+                        {isSoldOutInStock(p)
+                          ? " · hidden (0)"
+                          : Number(p.stock) < LOW_STOCK_QTY
+                            ? " · low"
+                            : ""}
                       </p>
                       <QuickNumberField
                         label={`Stock of ${p.title}`}
@@ -2153,7 +2162,14 @@ function AdminProducts() {
                             className="w-20"
                             onSave={(stock) => quickUpdate(p, { stock })}
                           />
-                          {low ? (
+                          {isSoldOutInStock(p) ? (
+                            <span
+                              title="0 left and status is In stock — customers can't see it. Add stock or set On demand."
+                              className="mt-0.5 block text-[10px] font-bold uppercase tracking-wide text-red-600"
+                            >
+                              Hidden · 0 stock
+                            </span>
+                          ) : low ? (
                             <span className="mt-0.5 block text-[10px] font-bold uppercase tracking-wide text-amber-600">
                               Low
                             </span>

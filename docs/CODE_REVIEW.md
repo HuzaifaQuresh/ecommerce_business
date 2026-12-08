@@ -217,3 +217,13 @@ Entry template:
   names not in `CATEGORY_FIXES`.
 - Known gaps: Motors has no menu photo (NEMA 17 photo is wrong); the Water Level Indicator 4 Level
   product photo shows another seller phone number.
+
+## ZERO-STOCK — hide sold-out "In stock" products
+- Changed files: `src/lib/storefront-visibility.ts` (`isSoldOutInStock`), `src/api/products.ts`
+  (fetchProducts / fetchHomeProducts / fetchRelatedProducts filter after live stock is applied;
+  fetchProductBySlug no longer turns 0-stock into on demand), `src/components/product/ProductPurchasePanel.tsx`
+  ("Out of stock"), `src/routes/checkout.tsx` and `src/lib/checkout-pricing.ts` (refuse sold-out),
+  `src/routes/admin.products.tsx` ("Hidden · 0 stock"), `tests/zero-stock-hidden.test.ts`.
+- What to review: the filter runs only when `storefrontOnly !== false`, so admin lists are unaffected;
+  checkout's server catalogue is the storefront list, so a sold-out item is refused server-side.
+- Known gaps: carts saved before the change still hold sold-out items until checkout tells the customer.

@@ -27,7 +27,11 @@ import {
   storefrontImageIssue,
   type StorefrontImageIssue,
 } from "@/lib/product-image";
-import { hasStorefrontQualityImage, isStorefrontListedProduct } from "@/lib/storefront-visibility";
+import {
+  hasStorefrontQualityImage,
+  isSoldOutInStock,
+  isStorefrontListedProduct,
+} from "@/lib/storefront-visibility";
 import type { ProductMarketRefs } from "@/types/commerce";
 import { readStoredEditorial } from "@/lib/product-editorial";
 import { customerProductDescription } from "@/lib/catalog-description";
@@ -59,7 +63,9 @@ function filterByOpts(list: ProductRow[], opts?: { category?: string; limit?: nu
 }
 
 /** Compact card payload — no description/specs/gallery, so SSR HTML stays light. */
-/** Storefront rule: an in-stock item with 0 units left is sold "on demand" (never hidden/greyed). */
+export { isSoldOutInStock };
+
+/** Admin-only views: an in-stock item with 0 units left is labelled "on demand". */
 export function withOnDemandWhenEmpty<T extends { availability: string; stock: number }>(p: T): T {
   return p.availability === "in_stock" && !(Number(p.stock) > 0)
     ? { ...p, availability: "on_demand" }
@@ -246,8 +252,13 @@ export async function fetchProducts(opts?: {
   if (opts?.storefrontOnly !== false) {
     merged = merged.filter((p) => isStorefrontListedProduct(p));
   }
-  const base = filterByOpts(merged, opts);
-  return base.map((p) => toStorefrontProduct(applyInventoryToProduct(p, inventory)));
+  const storefront = opts?.storefrontOnly !== false;
+  // Hide sold-out "In stock" products before the limit is applied.
+  const stocked = merged
+    .map((p) => applyInventoryToProduct(p, inventory))
+    .filter((p) => !storefront || !isSoldOutInStock(p));
+  const base = filterByOpts(stocked, opts);
+  return base.map((p) => toStorefrontProduct(p));
 }
 
 export type HomeProduct = ReturnType<typeof toStorefrontProduct>;
@@ -264,8 +275,10 @@ export async function fetchHomeProducts(
   const builtinSlugs = new Set((MOCK_PRODUCTS as ProductRow[]).map((p) => p.slug));
   const rows = catalog
     .filter((p) => isStorefrontListedProduct(p))
+    .map((p) => applyInventoryToProduct(p, inventory))
+    .filter((p) => !isSoldOutInStock(p))
     .map((p) => ({
-      ...toStorefrontProduct(applyInventoryToProduct(p, inventory)),
+      ...toStorefrontProduct(p),
       created_at: builtinSlugs.has(p.slug) ? null : (p.created_at ?? null),
     }));
   const sections = buildHomeSections(rows, seed);
@@ -329,7 +342,8 @@ export async function fetchProductBySlug(slug: string) {
               };
           if (!isStorefrontListedProduct(merged)) return null;
           const inventory = await inventoryReady;
-          return withOnDemandWhenEmpty(applyInventoryToProduct(merged, inventory));
+          // Direct links still open; a sold-out item shows "Out of stock" with no cart buttons.
+          return applyInventoryToProduct(merged, inventory);
         }
       }
     } catch (err) {
@@ -356,10 +370,14 @@ export async function fetchRelatedProducts(category: string, excludeId: string, 
         isStorefrontListedProduct(p) &&
         productInCategory(p, category),
     )
-    .slice(0, limit);
+    .slice(0, limit * 3);
   await ensureInventoryForProducts(related);
   const inventory = await fetchInventoryMap(related.map((p) => p.slug));
-  return related.map((p) => toStorefrontProduct(applyInventoryToProduct(p, inventory)));
+  return related
+    .map((p) => applyInventoryToProduct(p, inventory))
+    .filter((p) => !isSoldOutInStock(p))
+    .slice(0, limit)
+    .map((p) => toStorefrontProduct(p));
 }
 
 export async function upsertProduct(
