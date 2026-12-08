@@ -2,6 +2,14 @@
 
 Newest first. Record command, result and commit for every task.
 
+## Release — 2026-12-08 (HOME-MIX + SHOP-CATEGORIES)
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Production deploy | `npm run deploy` | PASS — version `d219a794` |
+| Live pages | curl /, /products, CCTV Cameras, /admin/top-products, menu tile | all 200 |
+| Live home / tiles | puppeteer `home.cjs`, `tiles.cjs` on smartzone.pk | Featured 8, New Arrivals 8, Hot 6, Just For You 8; 32 tiles; Timers / CCTV / Arduino pages correct; 0 page errors |
+
 ## SHOP-CATEGORIES — 2026-12-08
 
 | Check | Command | Result |

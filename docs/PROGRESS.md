@@ -17,7 +17,7 @@ Newest first. Each entry: date · task · author · summary · commits · open i
 - Google Analytics: the saved GA4 ID was loaded after the first page view fired, so landing pages
   were never counted; the landing page view is now sent once gtag loads.
 - `supabase/manual/2026-12-08_fix_product_categories.sql` (173 products, replaces the 12-07 file).
-- Not deployed (waiting for owner approval).
+- Deployed with owner approval (version `d219a794`).
 
 ## 2026-12-08 · HOME-MIX · Claude
 - Owner report: the home page always shows the same type of products and does not update.
@@ -28,7 +28,7 @@ Newest first. Each entry: date · task · author · summary · commits · open i
   Electronics / Industrial), new **New Arrivals** (8 newest admin-added products), Just For You (another
   mix), no repeats; order reshuffles every 3 hours (Pakistan time, same on server and browser); hot
   selling / brands / category tiles use a larger pool.
-- Not deployed (waiting for owner approval).
+- Deployed with owner approval (version `d219a794`).
 
 ## 2026-12-08 · MENU-PHOTOS / PRODUCT-VIEWS / QUICK-EDIT · Claude
 - Menu photos: small self-hosted tiles in `public/product-images/menu/` for CCTV Cameras, NVR / DVR
