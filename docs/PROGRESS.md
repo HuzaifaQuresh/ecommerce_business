@@ -2,6 +2,17 @@
 
 Newest first. Each entry: date · task · author · summary · commits · open issues.
 
+## 2026-12-08 · HOME-MIX · Claude
+- Owner report: the home page always shows the same type of products and does not update.
+- Cause: `pickHomeFeaturedProducts` always took the first item of 9 smart-home categories (16 cards, all
+  Tuya); hot selling / brands were picked from those same 16.
+- Fix (`src/lib/home-featured.ts`, `fetchHomeProducts`, `src/routes/index.tsx`): sections built by
+  `buildHomeSections` — Featured (admin-featured first, then a mix across Smart Home / Cameras /
+  Electronics / Industrial), new **New Arrivals** (8 newest admin-added products), Just For You (another
+  mix), no repeats; order reshuffles every 3 hours (Pakistan time, same on server and browser); hot
+  selling / brands / category tiles use a larger pool.
+- Not deployed (waiting for owner approval).
+
 ## 2026-12-08 · MENU-PHOTOS / PRODUCT-VIEWS / QUICK-EDIT · Claude
 - Menu photos: small self-hosted tiles in `public/product-images/menu/` for CCTV Cameras, NVR / DVR
   Recorders, Arduino, Sensor Modules, Power Module and Timers & Protectors (`STORE_NAV_IMAGES`).

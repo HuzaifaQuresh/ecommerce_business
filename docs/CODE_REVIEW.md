@@ -197,3 +197,11 @@ Entry template:
   session (RLS), same path as the editor.
 - Known gaps: Google Analytics not installed (needs Measurement ID); Search Console data is
   not shown in admin; NEMA 17 product photo is wrong.
+
+## HOME-MIX — home page product mix
+- Changed files: `src/lib/home-featured.ts` (seeded rotation, group mix, `buildHomeSections`),
+  `src/api/products.ts` (`fetchHomeProducts` returns sections), `src/routes/index.tsx` (New Arrivals section,
+  seed in query key), `tests/home-sections.test.ts` (new).
+- What to review: seed comes from a 3-hour Pakistan-time window, computed in the loader and reused by the
+  client query key, so SSR and hydration agree; built-in items saved in admin are not treated as new.
+- Known gaps: rotation is time-based, not per visitor.

@@ -2,6 +2,15 @@
 
 Newest first. Record command, result and commit for every task.
 
+## HOME-MIX — 2026-12-08
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Unit tests | `npm test` (new `tests/home-sections.test.ts`: group mix, no repeats, newest first, rotation) | 94/94 PASS |
+| Type-check | `npx tsc --noEmit -p .` | 264 (unchanged) |
+| Build | `npm run build` | Success |
+| Home page | puppeteer `home.cjs` on `vite preview` | Featured 8, New Arrivals 8, Hot Selling 6, Just For You 8; products from all groups; 0 page errors |
+
 ## MENU-PHOTOS / PRODUCT-VIEWS / QUICK-EDIT — 2026-12-08
 
 | Check | Command | Result |

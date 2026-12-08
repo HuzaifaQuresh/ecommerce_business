@@ -24,6 +24,7 @@ Lifecycle and rules: `AGENTS.md`. Findings: `docs/SECURITY_AUDIT.md`.
 | PCB-SVC-QUOTES | Design / sourcing / equipment quotes with photo, steps, summary panel, validation; PDF/image + .pos uploads | — | `4700446` | Ready for review (deployed `511b1762`) |
 | PRODUCT-EDITOR | Product editor like owner's reference CMS: writing toolbar, lead paragraph, media library + hero image, multi-category, order, advance-payment-only (COD blocked server-side), JSON-LD preview | — | `587b26d` | Ready for review (deployed `59cc3c9d`) |
 | TYSH-PHOTOS | Photos for 7 TYSH products with none (incl. tysh-as81 → corrected to TYSH-AS01 Zigbee SOS button) | — | `9c2678d` | Ready for review (deployed `7c35485d`) |
+| HOME-MIX | Home page shows a mix of all product types, rotates every 3 hours, adds New Arrivals | — | this commit | Ready for review (not deployed) |
 | MENU-PHOTOS | Photos for the new menu categories | — | `ca2605f` | Ready for review (deployed `133ecba9`) |
 | PRODUCT-VIEWS | Views / people / from-Google per product + top 20/30 products page | — | `ca2605f` | Ready for review (deployed `133ecba9`) |
 | QUICK-EDIT | Change price, stock and stock status directly in the product list | — | `ca2605f` | Ready for review (deployed `133ecba9`) |

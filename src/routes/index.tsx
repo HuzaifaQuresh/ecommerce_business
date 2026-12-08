@@ -3,7 +3,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { fetchHomeProducts } from "@/api/products";
+import { fetchHomeProducts, type HomeProduct } from "@/api/products";
+import { homeRotationSeed, type HomeSections } from "@/lib/home-featured";
 import { ProductCard, type Product } from "@/components/site/ProductCard";
 import {
   HomeHotSelling,
@@ -21,24 +22,36 @@ import { buildPageHead, DEFAULT_META, ldJsonScript, websiteJsonLd } from "@/lib/
 import { BRAND_ENTITY, speakableWebPageJsonLd } from "@/lib/geo-aeo";
 import { ChevronRight } from "lucide-react";
 
+const EMPTY_SECTIONS: HomeSections<HomeProduct> = { featured: [], fresh: [], forYou: [], pool: [] };
+
+async function loadHomeSections(seed: number): Promise<HomeSections<HomeProduct>> {
+  try {
+    return await fetchHomeProducts(seed);
+  } catch {
+    return EMPTY_SECTIONS;
+  }
+}
+
+const validCards = (list: unknown): Product[] =>
+  (Array.isArray(list) ? list : []).filter((p): p is Product =>
+    Boolean(
+      p && typeof p === "object" && typeof (p as Product).id === "string" && (p as Product).id,
+    ),
+  );
+
 export const Route = createFileRoute("/")({
   loader: async ({ context: { queryClient } }) => {
-    const [settings, products] = await Promise.all([
+    const seed = homeRotationSeed();
+    const [settings, sections] = await Promise.all([
       queryClient.ensureQueryData({
         queryKey: SITE_SETTINGS_QUERY_KEY,
         staleTime: SITE_SETTINGS_STALE_MS,
         queryFn: fetchSiteSettings,
       }),
       queryClient.ensureQueryData({
-        queryKey: catalogHomeKey(),
+        queryKey: [...catalogHomeKey(), "sections", seed],
         staleTime: 60_000,
-        queryFn: async () => {
-          try {
-            return (await fetchHomeProducts(16)) as Product[];
-          } catch {
-            return [] as Product[];
-          }
-        },
+        queryFn: () => loadHomeSections(seed),
       }),
       queryClient.ensureQueryData({
         queryKey: ["home-shop-category-thumbs"],
@@ -48,7 +61,7 @@ export const Route = createFileRoute("/")({
     ]);
     // Settings travel with the page so the hero renders identically on server and client
     // (otherwise React hydration fails and the whole home page re-renders).
-    return { products: Array.isArray(products) ? products : [], settings: settings ?? null };
+    return { sections: sections ?? EMPTY_SECTIONS, seed, settings: settings ?? null };
   },
   head: () =>
     buildPageHead({
@@ -72,7 +85,7 @@ export const Route = createFileRoute("/")({
 });
 
 function Index() {
-  const { products: loaderProducts, settings: loaderSettings } = Route.useLoaderData();
+  const { sections: loaderSections, seed, settings: loaderSettings } = Route.useLoaderData();
   const qc = useQueryClient();
   useState(() => {
     if (loaderSettings && !qc.getQueryData(SITE_SETTINGS_QUERY_KEY)) {
@@ -80,30 +93,23 @@ function Index() {
     }
     return null;
   });
-  const { data: products } = useQuery({
-    queryKey: catalogHomeKey(),
-    queryFn: async () => {
-      try {
-        return (await fetchHomeProducts(16)) as Product[];
-      } catch {
-        return [] as Product[];
-      }
-    },
-    initialData: loaderProducts,
+  const { data: sections } = useQuery({
+    queryKey: [...catalogHomeKey(), "sections", seed],
+    queryFn: () => loadHomeSections(seed),
+    initialData: loaderSections,
     staleTime: 60_000,
     refetchOnMount: false,
     // Pick up stock changes (sold out ↔ restocked) when the shopper returns to the tab.
     refetchOnWindowFocus: true,
   });
 
-  const list: Product[] = (
-    Array.isArray(products) ? products : Array.isArray(loaderProducts) ? loaderProducts : []
-  ).filter((p): p is Product =>
-    Boolean(p && typeof p === "object" && typeof p.id === "string" && p.id),
-  );
-  const featuredProducts = list.slice(0, 8);
-  // Different products from "Featured" — never repeat the same 8 cards twice on one page.
-  const justForYouProducts = list.slice(8, 16);
+  const current = sections ?? loaderSections ?? EMPTY_SECTIONS;
+  // Pool of mixed products for category tiles, hot selling and brands.
+  const list = validCards(current.pool);
+  // Each section has different products (no card repeats on the page); the mix changes every few hours.
+  const featuredProducts = validCards(current.featured);
+  const newArrivals = validCards(current.fresh);
+  const justForYouProducts = validCards(current.forYou);
 
   return (
     <div className="bg-[#F8FAFC] min-h-screen pb-12">
@@ -136,6 +142,29 @@ function Index() {
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
             {featuredProducts.map((p, idx) => (
               <ProductCard key={p.id} p={p} priority={idx === 0} />
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {newArrivals.length >= 4 ? (
+        <section className="mx-auto max-w-7xl px-4 sm:px-6 mt-6">
+          <HomeSectionHeader
+            className="px-0 pt-0 pb-3 sm:pb-4"
+            title="New Arrivals"
+            subtitle="Just added to our shop."
+            action={
+              <Link
+                to="/products"
+                className="text-xs font-bold text-[#0052B4] hover:underline inline-flex items-center gap-1"
+              >
+                Shop all <ChevronRight className="h-4 w-4" />
+              </Link>
+            }
+          />
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+            {newArrivals.map((p) => (
+              <ProductCard key={p.id} p={p} />
             ))}
           </div>
         </section>

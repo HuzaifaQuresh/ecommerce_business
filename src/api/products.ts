@@ -10,7 +10,7 @@ import {
   isDemoOrTestProduct,
   isCatalogItemDeleted,
 } from "@/lib/mock-products";
-import { pickHomeFeaturedProductsWithFlags } from "@/lib/home-featured";
+import { buildHomeSections, homeRotationSeed, type HomeSections } from "@/lib/home-featured";
 import {
   applyInventoryToProduct,
   ensureInventoryForProducts,
@@ -120,7 +120,10 @@ function normalizeDbProduct(row: Record<string, unknown>): ProductRow {
       row.category as string | null,
     ),
     // Older admin/imported rows use names outside the shop menu — list them where shoppers look.
-    category: normalizeProductCategory(String(row.category ?? "Components"), String(row.title ?? "")),
+    category: normalizeProductCategory(
+      String(row.category ?? "Components"),
+      String(row.title ?? ""),
+    ),
     price_pkr: Number(row.price_pkr) || 0,
     stock: Number(row.stock) || 0,
     image_url: (row.image_url as string | null) ?? null,
@@ -247,9 +250,33 @@ export async function fetchProducts(opts?: {
   return base.map((p) => toStorefrontProduct(applyInventoryToProduct(p, inventory)));
 }
 
-export async function fetchHomeProducts(limit = 24) {
-  const list = await fetchProducts();
-  return pickHomeFeaturedProductsWithFlags(list, limit);
+export type HomeProduct = ReturnType<typeof toStorefrontProduct>;
+
+/**
+ * Home page sections: rotating mix (changes every few hours), newest admin-added products,
+ * and a second mix — no product repeats between sections.
+ */
+export async function fetchHomeProducts(
+  seed = homeRotationSeed(),
+): Promise<HomeSections<HomeProduct>> {
+  const [catalog, inventory] = await Promise.all([loadMergedCatalog(), fetchInventoryMap()]);
+  // Built-in items saved once in admin get a database date too — they are not "new arrivals".
+  const builtinSlugs = new Set((MOCK_PRODUCTS as ProductRow[]).map((p) => p.slug));
+  const rows = catalog
+    .filter((p) => isStorefrontListedProduct(p))
+    .map((p) => ({
+      ...toStorefrontProduct(applyInventoryToProduct(p, inventory)),
+      created_at: builtinSlugs.has(p.slug) ? null : (p.created_at ?? null),
+    }));
+  const sections = buildHomeSections(rows, seed);
+  const strip = (list: typeof rows): HomeProduct[] =>
+    list.map(({ created_at: _c, ...rest }) => rest);
+  return {
+    featured: strip(sections.featured),
+    fresh: strip(sections.fresh),
+    forYou: strip(sections.forYou),
+    pool: strip(sections.pool),
+  };
 }
 
 export async function fetchProductBySlug(slug: string) {
