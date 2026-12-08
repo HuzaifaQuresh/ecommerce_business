@@ -205,3 +205,15 @@ Entry template:
 - What to review: seed comes from a 3-hour Pakistan-time window, computed in the loader and reused by the
   client query key, so SSR and hydration agree; built-in items saved in admin are not treated as new.
 - Known gaps: rotation is time-based, not per visitor.
+
+## SHOP-CATEGORIES — tiles, imported categories, GA landing view
+- Changed files: `src/lib/categories.ts` (menu items/labels/photos, `CATEGORY_FIXES`, sensor split,
+  keyword fallback, admin taxonomy), `src/lib/home-showcase.ts` (`buildShopCategoryTiles`),
+  `src/components/site/HomeShowcases.tsx`, `src/components/site/GoogleAnalytics.tsx`,
+  `public/product-images/menu/*` (5 new), `supabase/manual/2026-12-08_fix_product_categories.sql` (new;
+  12-07 file removed), tests.
+- What to review: admin-saved tile labels for menu categories are replaced by menu labels (consistency);
+  admin photos are kept only when the tile label equals its category. Keyword fallback only applies to
+  names not in `CATEGORY_FIXES`.
+- Known gaps: Motors has no menu photo (NEMA 17 photo is wrong); the Water Level Indicator 4 Level
+  product photo shows another seller phone number.

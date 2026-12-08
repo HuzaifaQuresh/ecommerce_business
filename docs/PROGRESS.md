@@ -2,6 +2,23 @@
 
 Newest first. Each entry: date · task · author · summary · commits · open issues.
 
+## 2026-12-08 · SHOP-CATEGORIES · Claude
+- Owner report: "Shop By Categories" tiles do not show matching products.
+- Causes: (1) saved tiles were 15 smart-home only, some pointing at the wrong products ("Timer Switches" →
+  smart wall switches) or duplicating each other (Wireless CCTV = Smart Security Cameras, Lights & Sensors =
+  Tuya Smart Sensors); (2) a new import added ~50 category names that are not in the menu — 147 of 254
+  database products were in no menu category (e.g. CCTV Cameras page was empty).
+- Fix: tiles are built from the shop menu (`buildShopCategoryTiles`): menu names and photos, only
+  categories with products, groups interleaved, duplicates dropped. `CATEGORY_FIXES` covers every
+  imported name; sensors are split by product name (smart vs. Arduino module); unknown future names
+  fall back to keywords. New menu items: Smart Lighting, Water Level Controllers, Components &
+  Prototyping, Industrial Controls, Tools & Soldering (with photos); labels Sensors & Alarms, Timers &
+  Electrical, Meters & Testers, Power Supplies & Adapters. All 254 DB products now in a menu category.
+- Google Analytics: the saved GA4 ID was loaded after the first page view fired, so landing pages
+  were never counted; the landing page view is now sent once gtag loads.
+- `supabase/manual/2026-12-08_fix_product_categories.sql` (173 products, replaces the 12-07 file).
+- Not deployed (waiting for owner approval).
+
 ## 2026-12-08 · HOME-MIX · Claude
 - Owner report: the home page always shows the same type of products and does not update.
 - Cause: `pickHomeFeaturedProducts` always took the first item of 9 smart-home categories (16 cards, all

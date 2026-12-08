@@ -39,6 +39,10 @@ export const CATEGORY_CATALOG: CategoryNode[] = [
       "PCB Design",
       "PCB Fabrication",
       "PCB Assembly",
+      "DC Power Supplies",
+      "Multimeters",
+      "Tool Kits",
+      "3D Printer",
     ],
   },
   {
@@ -98,6 +102,8 @@ export const CATEGORY_CATALOG: CategoryNode[] = [
     name: "IoT Solutions",
     children: [
       "Smart Home Automation",
+      "Smart Lighting",
+      "Water Level Controllers",
       "Smart Door Locks",
       "Smart Control Panels",
       "Smart Switches",
@@ -171,7 +177,9 @@ export const STORE_NAV: StoreNavGroup[] = [
       "Smart Circuit Breakers",
       "Tuya Smart Sensors",
       "Gateways",
+      "Smart Lighting",
       "Smart Home Automation",
+      "Water Level Controllers",
       "Mounting Hardware",
     ],
   },
@@ -195,6 +203,7 @@ export const STORE_NAV: StoreNavGroup[] = [
       "Sensor Modules",
       "Power Module",
       "Motors",
+      "Components",
       "Connectors",
     ],
   },
@@ -203,9 +212,11 @@ export const STORE_NAV: StoreNavGroup[] = [
     blurb: "Automation, power & test gear",
     children: [
       "Programmable Logic Controller (PLC)",
+      "Industrial Automation",
       "Electrical Parts",
       "DC Power Supplies",
       "Multimeters",
+      "Tool Kits",
       "3D Printer",
     ],
   },
@@ -226,7 +237,7 @@ export const STORE_NAV_LABELS: Record<string, string> = {
   "Smart Curtain Systems": "Curtain Motors",
   "Smart Control Panels": "Control Panels",
   "Smart Circuit Breakers": "Circuit Breakers",
-  "Tuya Smart Sensors": "Sensors",
+  "Tuya Smart Sensors": "Sensors & Alarms",
   "Smart Home Automation": "Water Valves",
   "Mounting Hardware": "Lock Stands",
   "Smart Security Cameras": "WiFi Cameras",
@@ -240,7 +251,14 @@ export const STORE_NAV_LABELS: Record<string, string> = {
   "Sensor Modules": "Sensor Modules",
   "Power Module": "Power & Battery Modules",
   Motors: "Motors",
-  "Electrical Parts": "Timers & Protectors",
+  "Electrical Parts": "Timers & Electrical",
+  "Smart Lighting": "Smart Lighting",
+  "Water Level Controllers": "Water Level Controllers",
+  Components: "Components & Prototyping",
+  "Industrial Automation": "Industrial Controls",
+  "DC Power Supplies": "Power Supplies & Adapters",
+  Multimeters: "Meters & Testers",
+  "Tool Kits": "Tools & Soldering",
 };
 
 /** Representative product photo per menu category (mega-menu tiles). */
@@ -275,6 +293,11 @@ export const STORE_NAV_IMAGES: Record<string, string> = {
   "Sensor Modules": `${M}menu-sensor.webp`,
   "Power Module": `${M}menu-power.webp`,
   "Electrical Parts": `${M}menu-timer.webp`,
+  "Smart Lighting": `${M}menu-lighting.webp`,
+  "Water Level Controllers": `${M}menu-water.webp`,
+  Components: `${M}menu-components.webp`,
+  "Industrial Automation": `${M}menu-industrial.webp`,
+  "Tool Kits": `${M}menu-tools.webp`,
 };
 
 export function storeNavLabel(value: string): string {
@@ -436,43 +459,139 @@ export function productMatchesCategory(productCat: string, filter: string): bool
 }
 
 /**
- * Category names used by older admin/imported products that are not in the shop menu
- * (so those products were not reachable from any menu category) → the menu category they belong to.
+ * Category names used by admin/imported products that are not in the shop menu → the menu category
+ * they belong to. Sensor names map to "Tuya Smart Sensors" and are then split by the product name
+ * (smart sensors vs. Arduino / hobby modules) in `normalizeProductCategory`.
  */
 export const CATEGORY_FIXES: Record<string, string> = {
+  // Sensors & alarms
   "Motion Sensor": "Tuya Smart Sensors",
+  "Motion / PIR Sensors": "Tuya Smart Sensors",
   "Door / Window Sensor": "Tuya Smart Sensors",
+  "Door / Window Sensors": "Tuya Smart Sensors",
   "Smoke Sensor": "Tuya Smart Sensors",
+  "Smoke Sensors": "Tuya Smart Sensors",
   "Water Leak Sensor": "Tuya Smart Sensors",
+  "Water / Leak Sensors": "Tuya Smart Sensors",
+  "Flood / Rain Sensors": "Tuya Smart Sensors",
   "Gas / CO Sensors": "Tuya Smart Sensors",
   "Temperature & Humidity Sensor": "Tuya Smart Sensors",
+  "Temperature and Humidity Sensors": "Tuya Smart Sensors",
+  "Presence / mmWave Sensors": "Tuya Smart Sensors",
+  "Vibration Sensors": "Tuya Smart Sensors",
+  "Soil Sensors": "Tuya Smart Sensors",
+  "Air Quality Sensors": "Tuya Smart Sensors",
+  "Safety Sensors": "Tuya Smart Sensors",
+  "Alarms / Sirens": "Tuya Smart Sensors",
+  "Doorbells / Alarms": "Tuya Smart Sensors",
   "Tuya Sensors": "Tuya Smart Sensors",
+  Sensors: "Sensor Modules",
   "Gas Sensor": "Sensor Modules",
+  "Gas Sensors - Arduino Modules": "Sensor Modules",
+  "Components - Sensors": "Sensor Modules",
+  "Gas Sensors - Standalone": "Multimeters",
+  // Cameras
   "WiFi Camera 2MP": "Smart Security Cameras",
+  "WiFi Camera 4MP": "Smart Security Cameras",
+  "WiFi Camera 5MP": "Smart Security Cameras",
+  "WiFi Camera 6MP": "Smart Security Cameras",
+  "WiFi Camera 8MP": "Smart Security Cameras",
+  "WiFi Camera 10MP": "Smart Security Cameras",
+  "Doorbell Camera": "Smart Video Doorbells",
+  "CCTV Camera": "CCTV Cameras",
+  "IP Camera": "CCTV Cameras",
   CCTV: "NVR / DVR Recorders",
   NVR: "NVR / DVR Recorders",
   DVR: "NVR / DVR Recorders",
-  "Development Boards": "Arduino",
-  Kits: "Arduino",
-  DIY: "Power Module",
+  // Smart home
+  "Zigbee Hubs / Dongles": "Gateways",
   Remotes: "Gateways",
+  "Curtain Motors": "Smart Curtain Systems",
+  "RGB Lights": "Smart Lighting",
+  "Water Level / Tank Alarms": "Water Level Controllers",
+  // Boards & parts
+  "Development Boards": "Arduino",
+  "Arduino Boards": "Arduino",
+  Kits: "Arduino",
+  "Raspberry Pi Boards": "Raspberry Pi",
+  "Raspberry Pi Accessories": "Raspberry Pi",
+  DIY: "Power Module",
+  Prototyping: "Components",
+  Relays: "Components",
+  Displays: "Components",
+  "Components - ICs": "Components",
+  "Components - PCBs": "Components",
+  "Components - Inverter Boards": "Components",
+  // Industrial & tools
+  "Industrial Controls": "Industrial Automation",
+  "Power Adapters": "DC Power Supplies",
+  "Energy Meters": "Multimeters",
+  "Tool Kits": "Tool Kits",
   Timers: "Electrical Parts",
   "Voltage Protectors": "Electrical Parts",
+  "Light Sensors / Switches": "Electrical Parts",
 };
 
-/** Hobby sensor modules (Arduino) filed under a smart-home sensor name. */
-const SENSOR_MODULE_RE = /\b(arduino|module|hc-sr\d+|dht\d+|mq-?\d+)\b/i;
+/** Hobby / Arduino sensor parts (bare modules and transmitters). */
+const SENSOR_MODULE_RE =
+  /\b(arduino|module|hc-sr\d+|dht\d+|mq-?\d+|ds18b20|sht\d*|rs485|modbus|capacitive|piezo\w*|seeed)\b/i;
+/** Sensors that work with an app or hub. */
+const SMART_SENSOR_RE = /\b(tuya|zigbee|aqara|wi-?fi|smart|sonoff|matter|eve|ewelink)\b/i;
+/** Ready-to-use alarms and monitors (no app needed). */
+const STANDALONE_ALARM_RE = /\b(alarm|detector|monitor|siren)\b/i;
+
+/**
+ * Last resort for category names nobody mapped yet (new imports): match words in the category
+ * name. Order matters — the first match wins.
+ */
+const CATEGORY_KEYWORDS: [RegExp, string][] = [
+  [/doorbell/i, "Smart Video Doorbells"],
+  [/\b(nvr|dvr|recorder)\b/i, "NVR / DVR Recorders"],
+  [/\b(cctv|ip camera|bullet|dome)\b/i, "CCTV Cameras"],
+  [/camera|cam\b/i, "Smart Security Cameras"],
+  [/\block/i, "Smart Door Locks"],
+  [/curtain|blind|shutter|roller/i, "Smart Curtain Systems"],
+  [/thermostat/i, "Smart Thermostats"],
+  [/breaker|mcb|rcbo/i, "Smart Circuit Breakers"],
+  [/socket|plug|outlet/i, "Smart Sockets & Plugs"],
+  [/gateway|hub|dongle|bridge|repeater/i, "Gateways"],
+  [/light|bulb|lamp|led strip|rgb/i, "Smart Lighting"],
+  [/sensor|detector|alarm|siren/i, "Tuya Smart Sensors"],
+  [/raspberry/i, "Raspberry Pi"],
+  [/arduino/i, "Arduino"],
+  [/esp32|esp8266|mcu|microcontroller/i, "ESP32 / MCU Boards"],
+  [/motor/i, "Motors"],
+  [/battery|charger|power module/i, "Power Module"],
+  [/adapter|power supply|psu|smps/i, "DC Power Supplies"],
+  [/meter|tester|multimeter/i, "Multimeters"],
+  [/tool|solder|screwdriver/i, "Tool Kits"],
+  [/timer|protector|contactor/i, "Electrical Parts"],
+  [/\bplc\b|hmi/i, "Programmable Logic Controller (PLC)"],
+  [/connector|terminal|header/i, "Connectors"],
+  [
+    /component|resistor|capacitor|relay|display|lcd|oled|\bic\b|pcb|breadboard|prototyp/i,
+    "Components",
+  ],
+  [/printer|filament/i, "3D Printer"],
+  [/switch/i, "Smart Switches"],
+];
+
+const MENU_CATEGORIES = new Set(STORE_NAV.flatMap((g) => g.children));
 
 /** The menu category a product should be listed under. */
 export function normalizeProductCategory(category: string, title = ""): string {
   const raw = (category || "").trim();
-  const fixed = CATEGORY_FIXES[raw] ?? raw;
-  if (
-    fixed === "Tuya Smart Sensors" &&
-    raw !== "Tuya Smart Sensors" &&
-    SENSOR_MODULE_RE.test(title)
-  ) {
-    return "Sensor Modules";
+  if (MENU_CATEGORIES.has(raw)) return raw;
+  let fixed = CATEGORY_FIXES[raw];
+  if (!fixed) {
+    fixed = CATEGORY_KEYWORDS.find(([re]) => re.test(raw))?.[1] ?? raw;
+  }
+  // Sensors: hobby modules vs. smart-home sensors, decided by the product name.
+  if (fixed === "Tuya Smart Sensors" || fixed === "Sensor Modules") {
+    if (SMART_SENSOR_RE.test(title)) return "Tuya Smart Sensors";
+    if (SENSOR_MODULE_RE.test(title)) return "Sensor Modules";
+    if (STANDALONE_ALARM_RE.test(title)) return "Tuya Smart Sensors";
+    if (/\bprobe\b/i.test(title)) return "Sensor Modules";
   }
   return fixed;
 }

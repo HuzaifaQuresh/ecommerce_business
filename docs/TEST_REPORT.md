@@ -2,6 +2,18 @@
 
 Newest first. Record command, result and commit for every task.
 
+## SHOP-CATEGORIES — 2026-12-08
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Mapping | tsx over all 254 DB products | 0 outside the menu; sensor split reviewed by hand |
+| Unit tests | `npm test` (new `tests/home-shop-tiles.test.ts`; more cases in `product-categories.test.ts`) | 98/98 PASS |
+| Type-check | `npx tsc --noEmit -p .` | 264 (unchanged) |
+| Build | `npm run build` | Success |
+| Tiles | puppeteer `tiles.cjs` on `vite preview` | 32 tiles, no duplicates; Timers / CCTV Cameras / Arduino pages show matching products |
+| Menu | puppeteer `menu.cjs` screenshots | new items with photos; Motors still without photo |
+| Pages | `errs.cjs` /, /products, Smart Lighting, Tool Kits, Water Level Controllers | 0 page errors |
+
 ## HOME-MIX — 2026-12-08
 
 | Check | Command | Result |

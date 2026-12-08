@@ -19,9 +19,18 @@ function readGaId(settings?: Record<string, unknown> | null): string {
   return "";
 }
 
-function ensureGtag(gaId: string) {
-  if (typeof document === "undefined") return;
-  if (document.getElementById("sz-ga4")) return;
+function sendPageView() {
+  window.gtag?.("event", "page_view", {
+    page_path: `${window.location.pathname}${window.location.search}`,
+    page_location: window.location.href,
+    page_title: document.title,
+  });
+}
+
+/** Loads gtag once. Returns true when it was loaded by this call. */
+function ensureGtag(gaId: string): boolean {
+  if (typeof document === "undefined") return false;
+  if (document.getElementById("sz-ga4")) return false;
 
   window.dataLayer = window.dataLayer || [];
   window.gtag = function gtag(...args: unknown[]) {
@@ -38,6 +47,7 @@ function ensureGtag(gaId: string) {
   script.async = true;
   script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(gaId)}`;
   document.head.appendChild(script);
+  return true;
 }
 
 /** Loads GA4 when Admin setting or VITE_GA_MEASUREMENT_ID is set; tracks SPA navigations. */
@@ -50,7 +60,10 @@ export function GoogleAnalytics() {
   useEffect(() => {
     if (!gaId) return;
     // Defer GA until idle so it doesn't compete with LCP / FCP.
-    const run = () => ensureGtag(gaId);
+    // The landing page view fires before gtag exists, so send it once gtag is set up.
+    const run = () => {
+      if (ensureGtag(gaId)) sendPageView();
+    };
     const idle =
       typeof requestIdleCallback === "function"
         ? requestIdleCallback(run, { timeout: 3500 })
@@ -62,13 +75,9 @@ export function GoogleAnalytics() {
   }, [gaId]);
 
   useEffect(() => {
+    // Later in-site navigations (gtag already loaded).
     if (!gaId || typeof window === "undefined" || !window.gtag) return;
-    const pagePath = `${pathname}${search || ""}`;
-    window.gtag("event", "page_view", {
-      page_path: pagePath,
-      page_location: window.location.href,
-      page_title: document.title,
-    });
+    sendPageView();
   }, [gaId, pathname, search]);
 
   return null;

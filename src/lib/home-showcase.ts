@@ -260,9 +260,7 @@ export function pickHotSelling<
 >(products: T[], limit = 6): T[] {
   const inStock = products.filter((p) => p.availability === "in_stock" && p.stock > 0);
   const marked = inStock.filter((p) =>
-    Array.isArray(p.tags)
-      ? p.tags.some((t) => String(t).toLowerCase() === "hot-selling")
-      : false,
+    Array.isArray(p.tags) ? p.tags.some((t) => String(t).toLowerCase() === "hot-selling") : false,
   );
   const scored = [...(marked.length ? marked : inStock)].sort((a, b) => {
     const score = (p: T) =>
@@ -274,4 +272,63 @@ export function pickHotSelling<
     return score(b) - score(a);
   });
   return scored.slice(0, limit);
+}
+
+/**
+ * "Shop By Categories" tiles built from the shop menu, so every tile has the same name, photo and
+ * products as the menu. Only categories with products are shown; groups are interleaved so the
+ * strip mixes smart home, cameras, electronics and tools. Admin-saved tiles still supply photos
+ * and add categories that are not in the menu.
+ */
+export function buildShopCategoryTiles(
+  admin: ShopByCategoryOverride[] | null,
+  products: { category: string; image_url?: string | null }[],
+  nav: { name: string; children: string[] }[],
+  menuImages: Record<string, string>,
+  menuLabel: (category: string) => string,
+  matches: (productCategory: string, filter: string) => boolean,
+): ShopByCategoryItem[] {
+  const catalogImages = catalogImageByCategory(products);
+  const hasProducts = (category: string) => products.some((p) => matches(p.category, category));
+  const adminImage = new Map<string, string>();
+  for (const row of admin ?? []) {
+    const cat = row.category?.trim();
+    const img = row.image_url?.trim();
+    // Only trust an admin photo whose label is the category itself (aliases like "Timer Switches"
+    // pointed at the wrong products, so their photos do not match either).
+    if (cat && img && !adminImage.has(cat) && (row.label?.trim() || cat) === cat) {
+      adminImage.set(cat, img);
+    }
+  }
+
+  const queues = nav.map((g) => g.children.filter(hasProducts));
+  const ordered: string[] = [];
+  for (let i = 0; queues.some((q) => q.length); i++) {
+    const q = queues[i % queues.length];
+    const next = q.shift();
+    if (next && !ordered.includes(next)) ordered.push(next);
+  }
+  const menuCats = new Set(nav.flatMap((g) => g.children));
+  for (const row of admin ?? []) {
+    const cat = row.category?.trim();
+    if (!cat || menuCats.has(cat) || ordered.includes(cat)) continue;
+    // Skip saved tiles that only repeat products already behind another tile ("Tuya Sensors").
+    const adds = products.some(
+      (p) => matches(p.category, cat) && !ordered.some((o) => matches(p.category, o)),
+    );
+    if (adds) ordered.push(cat);
+  }
+
+  const used = new Set<string>();
+  return ordered.map((category) => {
+    const candidates = [menuImages[category], adminImage.get(category), catalogImages[category]];
+    const image_url = candidates.find((u) => u && !used.has(u)) ?? candidates.find(Boolean) ?? null;
+    if (image_url) used.add(image_url);
+    return {
+      label: menuLabel(category),
+      category,
+      icon: iconForCategory(category),
+      image_url,
+    };
+  });
 }

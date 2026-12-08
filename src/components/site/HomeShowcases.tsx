@@ -8,9 +8,8 @@ import { InfiniteMarquee } from "@/components/site/InfiniteMarquee";
 import { ProductCard, type Product } from "@/components/site/ProductCard";
 import { useSiteSettings } from "@/hooks/useSiteSettings";
 import {
-  catalogImageByCategory,
+  buildShopCategoryTiles,
   catalogImagesByBrand,
-  mergeShopCategories,
   mergeTopBrands,
   parseMerchOverrides,
   pickHotSelling,
@@ -19,6 +18,13 @@ import {
   type TopBrandOverride,
 } from "@/lib/home-showcase";
 import { optimizeProductImageUrl } from "@/lib/product-image";
+import { catalogListKey } from "@/lib/catalog-version";
+import {
+  STORE_NAV,
+  STORE_NAV_IMAGES,
+  productMatchesCategory,
+  storeNavLabel,
+} from "@/lib/categories";
 import { HomeSectionBadge, HomeSectionHeader } from "@/components/site/HomeSectionHeader";
 
 function ShowcaseSectionSkeleton({ chips = 8 }: { chips?: number }) {
@@ -76,30 +82,35 @@ function CategoryThumb({
 
 export function HomeShopByCategories({ products }: { products: Product[] }) {
   const { data: settings, isPending } = useSiteSettings();
-  const thumbCatalog = useQuery({
-    queryKey: ["home-shop-category-thumbs"],
-    queryFn: () => fetchProducts({ limit: 200 }),
+  // Whole catalogue (same cache as the shop page) so every tile only appears when it has products.
+  const catalog = useQuery({
+    queryKey: catalogListKey(),
+    queryFn: () => fetchProducts(),
     staleTime: 5 * 60_000,
     refetchOnWindowFocus: false,
   });
-  const catalogImages = useMemo(() => {
-    const source = thumbCatalog.data?.length ? thumbCatalog.data : products;
-    return catalogImageByCategory(source);
-  }, [thumbCatalog.data, products]);
   const items = useMemo(() => {
     const admin = parseMerchOverrides<ShopByCategoryOverride>(settings?.home_shop_categories);
-    if (isPending && admin === null && !Object.keys(catalogImages).length) return [];
-    return mergeShopCategories(admin, catalogImages);
-  }, [settings?.home_shop_categories, catalogImages, isPending]);
+    const source = catalog.data?.length ? catalog.data : products;
+    if (!source.length) return [];
+    return buildShopCategoryTiles(
+      admin,
+      source,
+      STORE_NAV,
+      STORE_NAV_IMAGES,
+      storeNavLabel,
+      productMatchesCategory,
+    );
+  }, [settings?.home_shop_categories, catalog.data, products]);
 
-  if (!items.length && isPending) {
+  if (!items.length && (isPending || catalog.isPending)) {
     return (
       <section className="mx-auto max-w-7xl px-4 sm:px-6 mt-6">
         <div className="bg-white rounded-lg border border-[#E2E8F0] shadow-xs overflow-hidden min-w-0">
           <HomeSectionHeader
             badge={
               <HomeSectionBadge>
-                <Sparkles className="h-3 w-3" /> Tuya Smart Catalog
+                <Sparkles className="h-3 w-3" /> All Categories
               </HomeSectionBadge>
             }
             title="Shop By Categories"
@@ -118,7 +129,7 @@ export function HomeShopByCategories({ products }: { products: Product[] }) {
         <HomeSectionHeader
           badge={
             <HomeSectionBadge>
-              <Sparkles className="h-3 w-3" /> Tuya Smart Catalog
+              <Sparkles className="h-3 w-3" /> All Categories
             </HomeSectionBadge>
           }
           title="Shop By Categories"
