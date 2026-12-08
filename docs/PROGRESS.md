@@ -16,7 +16,7 @@ Newest first. Each entry: date · task · author · summary · commits · open i
   (Enter or click away saves, Esc undoes; built-in items get a database row on first change).
 - Google: Search Console is already verified (`public/google3ecabf862b86af6c.html`); Google Analytics is
   not installed — needs the owner's Measurement ID.
-- Not deployed (waiting for owner approval).
+- Deployed with owner approval (version `133ecba9`).
 
 ## 2026-12-07 · CATEGORY-FIX · Claude
 - Owner request: fix product categorisation.

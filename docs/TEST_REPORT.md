@@ -12,6 +12,8 @@ Newest first. Record command, result and commit for every task.
 | Build | `npm run build` | Success |
 | Menu tiles | puppeteer `menu.cjs` on `vite preview`: hover each menu group | all 6 new tiles load, 0 page errors |
 | New page | GET /admin/top-products on preview | 200 |
+| Production deploy | `npm run deploy` | PASS — version `133ecba9` |
+| Live checks | curl /, /products, /admin/top-products, /admin/products, menu tile; puppeteer `menu.cjs` on smartzone.pk | all 200; 6 menu tiles load; 0 page errors |
 | Not tested | quick edit save and the views page with real data | need the owner's admin login / live KV |
 
 ## CATEGORY-FIX — 2026-12-07

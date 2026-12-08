@@ -24,14 +24,14 @@ Lifecycle and rules: `AGENTS.md`. Findings: `docs/SECURITY_AUDIT.md`.
 | PCB-SVC-QUOTES | Design / sourcing / equipment quotes with photo, steps, summary panel, validation; PDF/image + .pos uploads | — | `4700446` | Ready for review (deployed `511b1762`) |
 | PRODUCT-EDITOR | Product editor like owner's reference CMS: writing toolbar, lead paragraph, media library + hero image, multi-category, order, advance-payment-only (COD blocked server-side), JSON-LD preview | — | `587b26d` | Ready for review (deployed `59cc3c9d`) |
 | TYSH-PHOTOS | Photos for 7 TYSH products with none (incl. tysh-as81 → corrected to TYSH-AS01 Zigbee SOS button) | — | `9c2678d` | Ready for review (deployed `7c35485d`) |
-| MENU-PHOTOS | Photos for the new menu categories | — | this commit | Ready for review (not deployed) |
-| PRODUCT-VIEWS | Views / people / from-Google per product + top 20/30 products page | — | this commit | Ready for review (not deployed) |
-| QUICK-EDIT | Change price, stock and stock status directly in the product list | — | this commit | Ready for review (not deployed) |
+| MENU-PHOTOS | Photos for the new menu categories | — | `ca2605f` | Ready for review (deployed `133ecba9`) |
+| PRODUCT-VIEWS | Views / people / from-Google per product + top 20/30 products page | — | `ca2605f` | Ready for review (deployed `133ecba9`) |
+| QUICK-EDIT | Change price, stock and stock status directly in the product list | — | `ca2605f` | Ready for review (deployed `133ecba9`) |
 | CATEGORY-FIX | 31 products with off-menu categories moved into menu categories; new CCTV / NVR / Arduino / sensor-module / timer menu items | — | this commit | Ready for review (deployed `a9867e94`; owner to run manual SQL) |
 | SEO-SCORE | Admin SEO score reacts properly to the product title (short/generic titles, long-name shortening, auto counters) | — | this commit | Ready for review (deployed `125ce29f`) |
 | PRODUCT-AUTOPRICE | "Source & automatic price" (supplier URL + margin, daily refresh) | — | — | Awaiting owner decision |
 | SEC-05 | Permission matrix review incl. vendor scope; hide voucher list | SA-14, SA-18 | — | Ready for review |
-| SEC-07 | Per-visitor rate limiting on public POST endpoints (Turnstile later) | SA-10 | this commit | Ready for review (not deployed) |
+| SEC-07 | Per-visitor rate limiting on public POST endpoints (Turnstile later) | SA-10 | `ca2605f` | Ready for review (deployed `133ecba9`) |
 | SEC-08 | Two-session concurrency test of last-unit checkout on staging DB | — | — | Planned |
 
 M1 = `supabase/migrations/20261202010000_secure_checkout_payments_inventory.sql`

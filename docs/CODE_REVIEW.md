@@ -195,5 +195,5 @@ Entry template:
   capped at 3000 distinct; KV counters are read-modify-write (same as the existing tracker, so rare
   simultaneous visits can lose a count); quick edit writes through the signed-in admin's Supabase
   session (RLS), same path as the editor.
-- Known gaps: not deployed; Google Analytics not installed (needs Measurement ID); Search Console data is
+- Known gaps: Google Analytics not installed (needs Measurement ID); Search Console data is
   not shown in admin; NEMA 17 product photo is wrong.
