@@ -245,6 +245,7 @@ export const STORE_NAV_LABELS: Record<string, string> = {
 
 /** Representative product photo per menu category (mega-menu tiles). */
 const T = "/product-images/tysh-v2/TYSH-";
+const M = "/product-images/menu/";
 const P =
   "https://sperknmkbyrbmebipnfq.supabase.co/storage/v1/object/public/product-images/products/";
 export const STORE_NAV_IMAGES: Record<string, string> = {
@@ -267,6 +268,13 @@ export const STORE_NAV_IMAGES: Record<string, string> = {
   "DC Power Supplies": `${P}1789201945400-bnr1yy-images-40.webp`,
   Multimeters: `${P}1789201735428-po9wmz-images-36.webp`,
   "3D Printer": `${P}1789201516267-7hbugb-images-32.webp`,
+  // Small copies kept on our own site (public/product-images/menu/), added 2026-12-08.
+  "CCTV Cameras": `${M}menu-cctv.webp`,
+  "NVR / DVR Recorders": `${M}menu-nvr.webp`,
+  Arduino: `${M}menu-arduino.webp`,
+  "Sensor Modules": `${M}menu-sensor.webp`,
+  "Power Module": `${M}menu-power.webp`,
+  "Electrical Parts": `${M}menu-timer.webp`,
 };
 
 export function storeNavLabel(value: string): string {

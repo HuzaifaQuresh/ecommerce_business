@@ -3,6 +3,35 @@ import { useRouterState } from "@tanstack/react-router";
 import { recordVisit } from "@/api/traffic";
 
 const SID_KEY = "sz_traffic_sid";
+const VID_KEY = "sz_visitor_id";
+
+/** Only the first page of a visit can come from a search; later clicks are inside the site. */
+let landingSent = false;
+
+function cameFromGoogle(): boolean {
+  try {
+    const host = document.referrer ? new URL(document.referrer).hostname : "";
+    return /(^|\.)google\.[a-z.]+$/i.test(host);
+  } catch {
+    return false;
+  }
+}
+
+/** Long-lived random id for this browser, so a returning person is counted once per product. */
+function visitorId(): string {
+  try {
+    const existing = localStorage.getItem(VID_KEY);
+    if (existing && existing.length >= 8) return existing;
+    const id =
+      typeof crypto !== "undefined" && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `v${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+    localStorage.setItem(VID_KEY, id);
+    return id;
+  } catch {
+    return "";
+  }
+}
 
 function sessionId(): string {
   if (typeof window === "undefined") return "";
@@ -34,7 +63,9 @@ export function TrafficBeacon() {
 
     const sid = sessionId();
     if (!sid) return;
-    void recordVisit({ data: { sessionId: sid, path } }).catch(() => {
+    const fromGoogle = !landingSent && cameFromGoogle();
+    landingSent = true;
+    void recordVisit({ data: { sessionId: sid, path, visitorId: visitorId(), fromGoogle } }).catch(() => {
       /* non-blocking */
     });
   }, [path]);

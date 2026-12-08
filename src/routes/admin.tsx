@@ -23,6 +23,7 @@ import {
   CircuitBoard,
   PanelsTopLeft,
   Images,
+  TrendingUp,
 } from "lucide-react";
 import { buildPageHead } from "@/lib/seo";
 export const Route = createFileRoute("/admin")({
@@ -155,6 +156,13 @@ function AdminLayout() {
       icon: BarChart3,
       group: "Reports",
       hint: "Revenue, best sellers and traffic",
+    },
+    {
+      to: "/admin/top-products",
+      label: "Product views",
+      icon: TrendingUp,
+      group: "Reports",
+      hint: "Views per product and top 20 / 30 products",
     },
     {
       to: "/admin/audit",

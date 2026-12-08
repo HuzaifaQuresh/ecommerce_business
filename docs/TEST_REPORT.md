@@ -2,6 +2,18 @@
 
 Newest first. Record command, result and commit for every task.
 
+## MENU-PHOTOS / PRODUCT-VIEWS / QUICK-EDIT — 2026-12-08
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Unit tests | `npm test` (new `tests/product-views.test.ts`: slug parsing, views/people, Google visits, ranking) | 90/90 PASS |
+| Type-check | `npx tsc --noEmit -p .` | 264 (unchanged; `env.d.ts` KV `put` options fixed one old error, new files add the accepted lucide TS7016) |
+| Lint | `eslint` on touched files | no new issues |
+| Build | `npm run build` | Success |
+| Menu tiles | puppeteer `menu.cjs` on `vite preview`: hover each menu group | all 6 new tiles load, 0 page errors |
+| New page | GET /admin/top-products on preview | 200 |
+| Not tested | quick edit save and the views page with real data | need the owner's admin login / live KV |
+
 ## CATEGORY-FIX — 2026-12-07
 
 | Check | Command | Result |

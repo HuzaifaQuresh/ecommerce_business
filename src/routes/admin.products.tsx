@@ -49,6 +49,11 @@ import {
 import { DashboardPageHeader, ResponsiveScroll } from "@/components/site/PageLayout";
 import { toast } from "sonner";
 import { mergeProductsWithInventory, upsertInventoryStock } from "@/lib/inventory";
+import {
+  QuickAvailabilitySelect,
+  QuickNumberField,
+  type QuickEditPatch,
+} from "@/components/admin/ProductQuickEdit";
 import { CATALOG_QUERY_VERSION } from "@/lib/catalog-version";
 import {
   Plus,
@@ -518,6 +523,89 @@ function AdminProducts() {
     );
     qc.invalidateQueries({ queryKey: ["admin-products"] });
     qc.invalidateQueries({ queryKey: ["products"] });
+  };
+
+  /** Save price / stock / stock status straight from the list, without opening the editor. */
+  const quickUpdate = async (product: any, patch: QuickEditPatch): Promise<boolean> => {
+    const slug = String(product.slug || "").trim();
+    if (!slug) {
+      toast.error("This product has no web address yet — open it and save once.");
+      return false;
+    }
+    if (isSupabaseConfigured()) {
+      try {
+        await ensureWriteSession();
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Sign in again, then retry.");
+        return false;
+      }
+    }
+    const fields: QuickEditPatch = { ...patch };
+    try {
+      if (patch.stock !== undefined) await upsertInventoryStock(slug, patch.stock);
+      if (isSupabaseConfigured()) {
+        const targetId = isDbProductId(product.id)
+          ? product.id
+          : (await supabase.from("products").select("id").eq("slug", slug).maybeSingle()).data
+              ?.id;
+        let result: any;
+        if (targetId) {
+          result = await withTimeout<any>(
+            supabase.from("products").update(fields).eq("id", targetId).select("id").maybeSingle(),
+            12000,
+          );
+        } else {
+          // Built-in catalogue item: create its database row with everything it shows today.
+          const row = {
+            title: product.title,
+            slug,
+            description: product.description ?? null,
+            category: product.category || "Components",
+            price_pkr: Number(product.price_pkr) || 0,
+            stock: Number(product.stock) || 0,
+            manufacturer: product.manufacturer ?? null,
+            discount_pct: Number(product.discount_pct) || 0,
+            image_url: product.image_url ?? null,
+            gallery_urls: product.gallery_urls ?? [],
+            availability: product.availability || "in_stock",
+            specs: product.specs ?? {},
+            tags: product.tags ?? [],
+            storefront_visible: product.storefront_visible !== false,
+            ...fields,
+          };
+          result = await withTimeout<any>(
+            supabase.from("products").upsert(row, { onConflict: "slug" }).select("id").maybeSingle(),
+            12000,
+          );
+        }
+        if (result?.error) throw result.error;
+        if (!result?.data?.id) throw new Error("Change blocked — sign in as admin and retry");
+      }
+    } catch (err: any) {
+      toast.error(
+        isSessionExpiryError(err)
+          ? "Your login expired. Sign in again, then retry."
+          : err?.code === "42501"
+            ? "This account is not allowed to change products (admin login required)."
+            : err?.message || "Could not save the change",
+      );
+      return false;
+    }
+    saveLocalProduct({ ...product, ...fields, updated_at: new Date().toISOString() });
+    qc.setQueryData(["admin-products"], (old: any) =>
+      Array.isArray(old)
+        ? old.map((p: any) => (p.slug === slug ? { ...p, ...fields } : p))
+        : old,
+    );
+    qc.invalidateQueries({ queryKey: ["products"] });
+    toast.success(
+      patch.price_pkr !== undefined
+        ? `Price updated to ${fmtPKR(patch.price_pkr)}`
+        : patch.stock !== undefined
+          ? `Stock updated to ${patch.stock}`
+          : "Stock status updated",
+    );
+    return true;
   };
 
   const { data, isLoading } = useQuery({
@@ -1829,7 +1917,6 @@ function AdminProducts() {
         <>
           <div className="md:hidden space-y-3">
             {paged.map((p) => {
-              const avail = AVAIL_LABELS[p.availability] ?? AVAIL_LABELS.in_stock;
               const original = listPrice(Number(p.price_pkr), Number(p.discount_pct));
               return (
                 <div key={p.id} className="rounded-xl border bg-card p-3 shadow-xs">
@@ -1869,33 +1956,39 @@ function AdminProducts() {
                       </div>
                     </div>
                   </div>
-                  <div className="flex items-center justify-between mt-3 pt-3 border-t">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={cn(
-                          "text-[10px] rounded-full px-2 py-0.5 border font-semibold",
-                          avail.className,
-                        )}
-                      >
-                        {avail.label}
-                      </span>
-                      <span
-                        className={cn(
-                          "text-xs tabular-nums",
-                          Number(p.stock) < LOW_STOCK_QTY && "text-amber-600 font-semibold",
-                        )}
-                      >
-                        Qty {p.stock}
-                      </span>
-                      {p.availability === "in_stock" ? (
-                        <span
-                          className="text-[9px] uppercase tracking-wide font-semibold text-emerald-700/80"
-                          title="Live inventory (first-come)"
-                        >
-                          Live
-                        </span>
-                      ) : null}
+                  <div className="mt-3 grid grid-cols-[1fr_72px_auto] items-end gap-2 border-t pt-3">
+                    <div>
+                      <p className="mb-0.5 text-[10px] font-semibold uppercase text-muted-foreground">
+                        Price
+                      </p>
+                      <QuickNumberField
+                        label={`Price of ${p.title}`}
+                        prefix="Rs"
+                        value={Number(p.price_pkr) || 0}
+                        onSave={(price_pkr) => quickUpdate(p, { price_pkr })}
+                      />
                     </div>
+                    <div>
+                      <p
+                        className={cn(
+                          "mb-0.5 text-[10px] font-semibold uppercase text-muted-foreground",
+                          Number(p.stock) < LOW_STOCK_QTY && "text-amber-600",
+                        )}
+                      >
+                        Stock{Number(p.stock) < LOW_STOCK_QTY ? " · low" : ""}
+                      </p>
+                      <QuickNumberField
+                        label={`Stock of ${p.title}`}
+                        value={Number(p.stock) || 0}
+                        onSave={(stock) => quickUpdate(p, { stock })}
+                      />
+                    </div>
+                    <QuickAvailabilitySelect
+                      value={p.availability}
+                      onSave={(availability) => quickUpdate(p, { availability })}
+                    />
+                  </div>
+                  <div className="flex items-center justify-end mt-2">
                     <div className="flex gap-1">
                       <Button
                         size="icon"
@@ -1987,7 +2080,6 @@ function AdminProducts() {
                 </thead>
                 <tbody>
                   {paged.map((p) => {
-                    const avail = AVAIL_LABELS[p.availability] ?? AVAIL_LABELS.in_stock;
                     const original = listPrice(Number(p.price_pkr), Number(p.discount_pct));
                     const low = Number(p.stock) < LOW_STOCK_QTY;
                     return (
@@ -2031,9 +2123,13 @@ function AdminProducts() {
                           <span className="line-clamp-2">{p.category}</span>
                         </td>
                         <td className="p-3">
-                          <div className="font-semibold tabular-nums text-[#0B192C]">
-                            {fmtPKR(Number(p.price_pkr))}
-                          </div>
+                          <QuickNumberField
+                            label={`Price of ${p.title}`}
+                            prefix="Rs"
+                            value={Number(p.price_pkr) || 0}
+                            className="w-28"
+                            onSave={(price_pkr) => quickUpdate(p, { price_pkr })}
+                          />
                           <div className="flex items-center gap-1.5 mt-0.5">
                             {original ? (
                               <span className="text-[11px] text-slate-400 line-through tabular-nums">
@@ -2050,25 +2146,24 @@ function AdminProducts() {
                             )}
                           </div>
                         </td>
-                        <td
-                          className={cn("p-3 tabular-nums font-semibold", low && "text-amber-600")}
-                        >
-                          {p.stock}
+                        <td className="p-3">
+                          <QuickNumberField
+                            label={`Stock of ${p.title}`}
+                            value={Number(p.stock) || 0}
+                            className="w-20"
+                            onSave={(stock) => quickUpdate(p, { stock })}
+                          />
                           {low ? (
-                            <span className="block text-[10px] font-bold uppercase tracking-wide">
+                            <span className="mt-0.5 block text-[10px] font-bold uppercase tracking-wide text-amber-600">
                               Low
                             </span>
                           ) : null}
                         </td>
                         <td className="p-3">
-                          <span
-                            className={cn(
-                              "text-[11px] rounded-full px-2.5 py-0.5 border font-semibold whitespace-nowrap",
-                              avail.className,
-                            )}
-                          >
-                            {avail.label}
-                          </span>
+                          <QuickAvailabilitySelect
+                            value={p.availability}
+                            onSave={(availability) => quickUpdate(p, { availability })}
+                          />
                         </td>
                         <td className="p-3">
                           <div className="flex items-center justify-end gap-1.5">

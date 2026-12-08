@@ -181,3 +181,19 @@ Entry template:
 - What to review: mapping is display-only until the manual SQL runs; admin list still shows old names
   until then. Sensor rows with "module/arduino/HC-SR/DHT/MQ" in the title go to Sensor Modules.
 - Known gaps: new menu tiles (CCTV, NVR, Arduino, etc.) show a generic icon until photos are picked.
+
+## MENU-PHOTOS / PRODUCT-VIEWS / QUICK-EDIT — 2026-12-08
+- Changed files: `src/lib/categories.ts` (menu tile images), `public/product-images/menu/*.webp` (new),
+  `src/lib/traffic-store.ts` (per-product counts, `productSlugFromPath`, `loadProductViewStats`),
+  `src/api/traffic.ts` (`fetchProductViewStats`, staff only; `recordVisit` validator),
+  `src/components/site/TrafficBeacon.tsx` (browser id, Google referrer on landing page),
+  `src/lib/top-products.ts` (new, ranking), `src/routes/admin.top-products.tsx` (new),
+  `src/routes/admin.tsx` (menu), `src/components/admin/ProductQuickEdit.tsx` (new),
+  `src/routes/admin.products.tsx` (`quickUpdate`, list cells), `src/env.d.ts` (KV put options),
+  `tests/product-views.test.ts` (new).
+- What to review: view stats are read only through `requireStaff()`; product slugs are validated and
+  capped at 3000 distinct; KV counters are read-modify-write (same as the existing tracker, so rare
+  simultaneous visits can lose a count); quick edit writes through the signed-in admin's Supabase
+  session (RLS), same path as the editor.
+- Known gaps: not deployed; Google Analytics not installed (needs Measurement ID); Search Console data is
+  not shown in admin; NEMA 17 product photo is wrong.

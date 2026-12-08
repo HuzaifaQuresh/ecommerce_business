@@ -2,6 +2,22 @@
 
 Newest first. Each entry: date · task · author · summary · commits · open issues.
 
+## 2026-12-08 · MENU-PHOTOS / PRODUCT-VIEWS / QUICK-EDIT · Claude
+- Menu photos: small self-hosted tiles in `public/product-images/menu/` for CCTV Cameras, NVR / DVR
+  Recorders, Arduino, Sensor Modules, Power Module and Timers & Protectors (`STORE_NAV_IMAGES`).
+  Motors has no tile: the NEMA 17 product's own photo is a building (Unsplash) — needs a real photo.
+- Product views: the existing KV visit tracker now also counts, per product page, views (per day and
+  all time), different people (long-lived browser id, `traffic:pv:<slug>:<id>`, 1-year TTL) and visits
+  that landed straight from a Google search (referrer). New staff page `/admin/top-products`
+  ("Product views", Reports): last 7 / 30 days / all time, sort by views / people / from Google / sold,
+  top 20 / 30 / 50 / all, search any product; sales from `order_items` (cancelled orders excluded).
+  Views from the last 30 days include visits recorded before this change (from page paths).
+- Quick edit: price, stock quantity and stock status are edited directly in the admin product list
+  (Enter or click away saves, Esc undoes; built-in items get a database row on first change).
+- Google: Search Console is already verified (`public/google3ecabf862b86af6c.html`); Google Analytics is
+  not installed — needs the owner's Measurement ID.
+- Not deployed (waiting for owner approval).
+
 ## 2026-12-07 · CATEGORY-FIX · Claude
 - Owner request: fix product categorisation.
 - Audit of all 445 built-in + 98 database products: every built-in product's title matches its category;
