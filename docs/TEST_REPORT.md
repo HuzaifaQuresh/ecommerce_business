@@ -2,6 +2,17 @@
 
 Newest first. Record command, result and commit for every task.
 
+## INBOX-ATTACHMENTS — 2026-12-09
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Unit tests | `npm test` (new `tests/email-attachments.test.ts`: names incl. RFC 2231 / encoded words, bytes, .txt attachment not used as body, unsafe names) | 107/107 PASS |
+| Worker end-to-end | tsx: real `workers/inbox.ts` email() with fake KV — PDF + 300 KB JPG + 21 MB video | body correct; PDF/JPG stored byte-identical; video listed as not stored |
+| Worker bundle | `wrangler deploy --dry-run -c wrangler.inbox.jsonc` | OK, 20.6 KiB |
+| Type-check | `npx tsc --noEmit -p .` | 262 (was 264 — KV typings fixed 2) |
+| Lint | eslint on touched files | no new issues |
+| Build | `npm run build` | Success |
+
 ## Release — 2026-12-08 (ZERO-STOCK)
 
 | Check | Command | Result |

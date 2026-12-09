@@ -2,6 +2,16 @@
 
 Newest first. Each entry: date · task · author · summary · commits · open issues.
 
+## 2026-12-09 · INBOX-ATTACHMENTS · Claude
+- Owner report: files customers attach to emails sent to info@ do not show in Admin Inbox.
+- Cause: the email worker (`workers/inbox.ts`) kept only the message text and dropped every file.
+- Now each attached file (PDF, photo, Excel, ZIP, ...) is saved privately in inbox storage and listed
+  on the message with Open (photos / PDF) and Download buttons; the thread list shows "File attached".
+- Files over 20 MB are listed but not kept ("open the Gmail copy"); the Gmail forward still gets everything.
+- Download is staff-only (`fetchInboxAttachment`); deleting a message also deletes its files.
+- Emails received before this change cannot get their files back (open the Gmail copy).
+- Needs two deploys when approved: site (`npm run deploy`) and email worker (`npm run deploy:inbox`).
+
 ## 2026-12-08 · ZERO-STOCK · Claude
 - Owner request: products with zero stock should not show on the site; "On demand" products should still show.
 - "In stock" products with 0 left are now hidden from the shop list, categories, home page, search and

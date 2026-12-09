@@ -227,3 +227,19 @@ Entry template:
 - What to review: the filter runs only when `storefrontOnly !== false`, so admin lists are unaffected;
   checkout's server catalogue is the storefront list, so a sold-out item is refused server-side.
 - Known gaps: carts saved before the change still hold sold-out items until checkout tells the customer.
+
+## INBOX-ATTACHMENTS — files attached to inbound email
+- Changed files: `src/lib/email-text.ts` (`extractEmailAttachments`, `safeAttachmentName`; attachment
+  parts no longer picked as the message text), `src/lib/inbox-attachments.ts` (new, alias-free: types,
+  limits, storage keys, preview rule), `src/lib/inbox.ts` (re-export, `attachments` on InboxMessage),
+  `src/lib/inbox-store.ts` (delete removes files), `workers/inbox.ts` (store files, list on message,
+  names in admin notify mail), `src/api/inbox.ts` (`fetchInboxAttachment`, requireStaff),
+  `src/components/admin/InboxAttachments.tsx` (new), `src/routes/admin.inbox.tsx`, `src/env.d.ts`
+  (KV binary get/put, list options), `tests/email-attachments.test.ts`.
+- Security: bytes only via a staff-checked server function; only PNG/JPEG/GIF/WebP/BMP/PDF can be
+  opened in a tab — all other types (HTML, SVG, scripts) are saved as octet-stream so they never run on
+  the admin origin. File names are stripped of folders and control characters.
+- What to review: KV value limit is 25 MiB (we keep at most 20 MB); downloads go as base64 through the
+  server function (about 27 MB response at the limit).
+- Known gaps: emails received before deploy have no stored files; files are kept until the message
+  is deleted (no expiry).
