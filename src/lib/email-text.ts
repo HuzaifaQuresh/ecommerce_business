@@ -111,7 +111,8 @@ function splitHeadersBody(raw: string): { headers: string; body: string } | null
 }
 
 function boundaryOf(contentType: string): string | null {
-  const match = contentType.match(/boundary="([^"]+)"/i) || contentType.match(/boundary=([^;\s]+)/i);
+  const match =
+    contentType.match(/boundary="([^"]+)"/i) || contentType.match(/boundary=([^;\s]+)/i);
   return match?.[1]?.trim() || null;
 }
 
@@ -147,7 +148,9 @@ function walk(raw: string, depth: number): { plain: string; html: string } {
   if (depth > 8) return { plain: "", html: "" };
   const split = splitHeadersBody(raw);
   if (!split) {
-    return looksQuotedPrintable(raw) ? { plain: decodeQuotedPrintable(raw), html: "" } : { plain: "", html: "" };
+    return looksQuotedPrintable(raw)
+      ? { plain: decodeQuotedPrintable(raw), html: "" }
+      : { plain: "", html: "" };
   }
   const map = headerMap(split.headers);
   const contentType = map.get("content-type") ?? "";
@@ -165,6 +168,9 @@ function walk(raw: string, depth: number): { plain: string; html: string } {
     }
     return { plain, html };
   }
+
+  // An attached file (even a .txt) is not the message text.
+  if (/^\s*attachment/i.test(map.get("content-disposition") ?? "")) return { plain: "", html: "" };
 
   const stripped = split.body.replace(/(?:^|\n)--[^\n]*--\s*$/g, "");
   const decoded = decodePartBody(stripped, encoding, charset).trim();
@@ -248,7 +254,11 @@ export function stripQuotedReplyHistory(input: string): string {
 
 /** Turn a stored inbox body or raw RFC822 message into readable text. */
 export function readableEmailBody(input: string): string {
-  const text = input.replace(/\r\n/g, "\n").replace(/\r/g, "\n").replace(/\u0000/g, "").trim();
+  const text = input
+    .replace(/\r\n/g, "\n")
+    .replace(/\r/g, "\n")
+    .replace(/\u0000/g, "")
+    .trim();
   if (!text) return "";
 
   let decoded = "";
@@ -264,4 +274,182 @@ export function readableEmailBody(input: string): string {
 
   const fresh = stripQuotedReplyHistory(decoded);
   return (fresh || decoded).slice(0, 20000);
+}
+
+/* ------------------------------------------------------------------ */
+/* Attachments                                                         */
+/* ------------------------------------------------------------------ */
+
+export type EmailAttachmentPart = {
+  name: string;
+  type: string;
+  bytes: Uint8Array;
+};
+
+function bytesFromBinaryString(bin: string): Uint8Array {
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i) & 0xff;
+  return out;
+}
+
+function decodeHeaderWords(value: string): string {
+  const joined = value.replace(/\?=\s+=\?/g, "?==?");
+  return joined.replace(
+    /=\?([^?]+)\?([bqBQ])\?([^?]*)\?=/g,
+    (_all, charset: string, enc: string, text: string) => {
+      try {
+        const bytes =
+          enc.toLowerCase() === "b"
+            ? bytesFromBinaryString(atob(text))
+            : bytesFromBinaryString(
+                text
+                  .replace(/_/g, " ")
+                  .replace(/=([0-9A-Fa-f]{2})/g, (_m, h: string) =>
+                    String.fromCharCode(parseInt(h, 16)),
+                  ),
+              );
+        return new TextDecoder(charset, { fatal: false }).decode(bytes);
+      } catch {
+        return text;
+      }
+    },
+  );
+}
+
+/** Header parameter value, e.g. filename / name — handles quotes, RFC 2231 (`filename*=`) and =?…?= words. */
+function headerParam(header: string, param: string): string {
+  if (!header) return "";
+  // RFC 2231 continuation: filename*0*=…; filename*1*=…
+  const pieces: { idx: number; text: string; encoded: boolean }[] = [];
+  const contRe = new RegExp(String.raw`${param}\*(\d+)(\*?)=("([^"]*)"|[^;\s]+)`, "gi");
+  for (const m of header.matchAll(contRe)) {
+    pieces.push({ idx: Number(m[1]), text: m[4] ?? m[3], encoded: m[2] === "*" });
+  }
+  let charset = "utf-8";
+  const decodePct = (s: string) => {
+    try {
+      const bytes = bytesFromBinaryString(
+        s.replace(/%([0-9A-Fa-f]{2})/g, (_m, h: string) => String.fromCharCode(parseInt(h, 16))),
+      );
+      return new TextDecoder(charset, { fatal: false }).decode(bytes);
+    } catch {
+      return s;
+    }
+  };
+  if (pieces.length) {
+    pieces.sort((a, b) => a.idx - b.idx);
+    return pieces
+      .map((p, i) => {
+        let text = p.text;
+        if (p.encoded && i === 0) {
+          const m = text.match(/^([^']*)'[^']*'(.*)$/);
+          if (m) {
+            charset = m[1] || "utf-8";
+            text = m[2];
+          }
+        }
+        return p.encoded ? decodePct(text) : text;
+      })
+      .join("");
+  }
+  const ext = header.match(new RegExp(String.raw`${param}\*=([^;]+)`, "i"));
+  if (ext) {
+    const m = ext[1]
+      .trim()
+      .replace(/^"|"$/g, "")
+      .match(/^([^']*)'[^']*'(.*)$/);
+    if (m) {
+      charset = m[1] || "utf-8";
+      return decodePct(m[2]);
+    }
+  }
+  const quoted = header.match(new RegExp(String.raw`(?:^|[;\s])${param}="((?:[^"\\]|\\.)*)"`, "i"));
+  if (quoted) return decodeHeaderWords(quoted[1].replace(/\\(.)/g, "$1"));
+  const bare = header.match(new RegExp(String.raw`(?:^|[;\s])${param}=([^;\s]+)`, "i"));
+  return bare ? decodeHeaderWords(bare[1]) : "";
+}
+
+/** Safe display / download name: no folders, no control characters, sensible length. */
+export function safeAttachmentName(name: string, fallback = "attachment"): string {
+  const visible = Array.from(name)
+    .filter((ch) => {
+      const code = ch.charCodeAt(0);
+      return code >= 0x20 && code !== 0x7f;
+    })
+    .join("");
+  const base = visible.split(/[\\/]/).pop()!.replace(/^\.+/, "").trim();
+  const cleaned = base || fallback;
+  if (cleaned.length <= 150) return cleaned;
+  const dot = cleaned.lastIndexOf(".");
+  const ext = dot > 0 && cleaned.length - dot <= 10 ? cleaned.slice(dot) : "";
+  return cleaned.slice(0, 150 - ext.length) + ext;
+}
+
+function partBytes(body: string, encoding: string): Uint8Array {
+  const enc = encoding.toLowerCase();
+  if (enc.includes("base64")) {
+    try {
+      return bytesFromBinaryString(atob(body.replace(/[^A-Za-z0-9+/=]/g, "")));
+    } catch {
+      return new Uint8Array();
+    }
+  }
+  if (enc.includes("quoted-printable")) {
+    const unfolded = body.replace(/=\r?\n/g, "");
+    return bytesFromBinaryString(
+      unfolded.replace(/=([0-9A-Fa-f]{2})/g, (_m, h: string) =>
+        String.fromCharCode(parseInt(h, 16)),
+      ),
+    );
+  }
+  return new TextEncoder().encode(body);
+}
+
+const EXT_BY_TYPE: Record<string, string> = {
+  "image/jpeg": ".jpg",
+  "image/png": ".png",
+  "image/gif": ".gif",
+  "image/webp": ".webp",
+  "application/pdf": ".pdf",
+  "message/rfc822": ".eml",
+};
+
+function collectAttachments(raw: string, depth: number, out: EmailAttachmentPart[]): void {
+  if (depth > 8) return;
+  const split = splitHeadersBody(raw);
+  if (!split) return;
+  const map = headerMap(split.headers);
+  const contentType = map.get("content-type") ?? "";
+  const disposition = map.get("content-disposition") ?? "";
+  const boundary = boundaryOf(contentType);
+
+  if (/multipart\//i.test(contentType) && boundary) {
+    for (const part of splitMultipart(split.body, boundary))
+      collectAttachments(part, depth + 1, out);
+    return;
+  }
+
+  const type = (contentType.split(";")[0] || "application/octet-stream").trim().toLowerCase();
+  const named = headerParam(disposition, "filename") || headerParam(contentType, "name");
+  const isAttachment = /^\s*attachment/i.test(disposition);
+  const isText = type === "text/plain" || type === "text/html";
+  // Message text itself is not a file. A named part, an "attachment" part, or any
+  // non-text part (images, PDFs, forwarded emails) is.
+  if (!named && !isAttachment && (isText || !contentType)) return;
+  if (!named && /multipart\//i.test(type)) return;
+
+  const body = split.body.replace(/\r?\n$/, "");
+  const bytes = partBytes(body, map.get("content-transfer-encoding") ?? "");
+  if (!bytes.length) return;
+  const fallback = `attachment-${out.length + 1}${EXT_BY_TYPE[type] ?? ""}`;
+  out.push({ name: safeAttachmentName(named, fallback), type, bytes });
+}
+
+/** Files attached to a raw RFC822 email (in message order). */
+export function extractEmailAttachments(raw: string, maxCount = 20): EmailAttachmentPart[] {
+  const out: EmailAttachmentPart[] = [];
+  const text = raw.split("\u0000").join("");
+  if (!looksLikeMimeDump(text.replace(/\r\n/g, "\n").trim())) return out;
+  collectAttachments(text, 0, out);
+  return out.slice(0, maxCount);
 }

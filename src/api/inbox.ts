@@ -17,6 +17,7 @@ import {
   type SurveyStage,
 } from "@/lib/inbox";
 import { readableEmailBody } from "@/lib/email-text";
+import { MAX_INBOX_ATTACHMENTS, inboxAttachmentKey } from "@/lib/inbox-attachments";
 
 async function inboxKv(): Promise<KVNamespace> {
   const { env } = await import("cloudflare:workers");
@@ -168,6 +169,44 @@ export const fetchInboxMessages = createServerFn({ method: "GET" })
     await requireStaff();
     const kv = await inboxKv();
     return listInboxMessages(kv);
+  });
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let bin = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(bin);
+}
+
+/** Staff only: one file attached to an inbound email (base64, at most 20 MB). */
+export const fetchInboxAttachment = createServerFn({ method: "POST" })
+  .validator((d: { id: string; n: number }) => {
+    const id = String(d?.id ?? "").trim();
+    const n = Number(d?.n);
+    if (!id || id.length > 80 || !Number.isInteger(n) || n < 0 || n >= MAX_INBOX_ATTACHMENTS) {
+      throw new Error("Invalid attachment");
+    }
+    return { id, n };
+  })
+  .handler(async ({ data }) => {
+    const { requireStaff } = await import("@/lib/server-auth");
+    await requireStaff();
+    const kv = await inboxKv();
+    const message = await getInboxMessage(kv, data.id);
+    const meta = message?.attachments?.find((a) => a.n === data.n);
+    if (!message || !meta) throw new Error("This file is no longer available.");
+    if (!meta.stored) {
+      throw new Error("This file was too large to keep here — open the Gmail copy of the email.");
+    }
+    const buf = await kv.get(inboxAttachmentKey(message.id, data.n), "arrayBuffer");
+    if (!buf) throw new Error("This file is no longer available.");
+    return {
+      name: meta.name,
+      type: meta.type || "application/octet-stream",
+      base64: bytesToBase64(new Uint8Array(buf)),
+    };
   });
 
 export const updateInboxStatus = createServerFn({ method: "POST" })

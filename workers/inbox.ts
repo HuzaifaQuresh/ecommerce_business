@@ -1,4 +1,10 @@
-import { readableEmailBody } from "../src/lib/email-text";
+import { extractEmailAttachments, readableEmailBody } from "../src/lib/email-text";
+import {
+  MAX_INBOX_ATTACHMENTS,
+  MAX_INBOX_ATTACHMENT_BYTES,
+  inboxAttachmentKey,
+  type InboxAttachment,
+} from "../src/lib/inbox-attachments";
 
 type InboxMessage = {
   id: string;
@@ -10,6 +16,7 @@ type InboxMessage = {
   subject: string;
   body: string;
   created_at: string;
+  attachments?: InboxAttachment[];
 };
 
 type IndexEntry = { id: string; created_at: string };
@@ -72,6 +79,46 @@ async function appendToIndex(kv: KVNamespace, entry: IndexEntry): Promise<void> 
   await kv.put(INDEX_KEY, JSON.stringify(next));
 }
 
+/**
+ * Save every attached file privately in inbox storage (one key per file) so Admin Inbox can
+ * offer it for download. Files that are too large or fail to save are still listed, marked
+ * not stored, so staff know to open the Gmail copy.
+ */
+async function storeAttachments(
+  kv: KVNamespace,
+  messageId: string,
+  raw: string,
+): Promise<InboxAttachment[]> {
+  let parts: ReturnType<typeof extractEmailAttachments> = [];
+  try {
+    parts = extractEmailAttachments(raw, MAX_INBOX_ATTACHMENTS);
+  } catch (error) {
+    console.warn("inbox attachment parse failed", error);
+    return [];
+  }
+  const saved: InboxAttachment[] = [];
+  for (let n = 0; n < parts.length; n++) {
+    const part = parts[n];
+    const meta: InboxAttachment = {
+      n,
+      name: part.name,
+      type: part.type,
+      size: part.bytes.byteLength,
+      stored: false,
+    };
+    if (part.bytes.byteLength <= MAX_INBOX_ATTACHMENT_BYTES) {
+      try {
+        await kv.put(inboxAttachmentKey(messageId, n), part.bytes);
+        meta.stored = true;
+      } catch (error) {
+        console.warn("inbox attachment put failed", messageId, n, error);
+      }
+    }
+    saved.push(meta);
+  }
+  return saved;
+}
+
 async function storeMessage(kv: KVNamespace, row: InboxMessage): Promise<void> {
   await kv.put(`msg:${row.id}`, JSON.stringify(row));
   await appendToIndex(kv, { id: row.id, created_at: row.created_at });
@@ -115,7 +162,10 @@ export default {
     const subject = decodeMimeWord(
       headerValue(message.headers, raw, "subject") || message.headers.get("subject") || "(no subject)",
     );
-    const body = (raw ? readableEmailBody(raw) : "") || "(empty message)";
+    const attachments = raw ? await storeAttachments(env.INBOX, id, raw) : [];
+    const body =
+      (raw ? readableEmailBody(raw) : "") ||
+      (attachments.length ? "(File attached — no message text.)" : "(empty message)");
 
     const row: InboxMessage = {
       id,
@@ -127,6 +177,7 @@ export default {
       subject,
       body,
       created_at,
+      ...(attachments.length ? { attachments } : {}),
     };
 
     // Persist first — Admin Inbox must get the mail even if Gmail forward fails.
@@ -163,7 +214,13 @@ export default {
           },
           body: JSON.stringify({
             subject: subject || "New inbox message",
-            body: `From: ${from_name || from_email} <${from_email}>\n\n${body.slice(0, 4000)}`,
+            body:
+              `From: ${from_name || from_email} <${from_email}>\n\n${body.slice(0, 4000)}` +
+              (attachments.length
+                ? `\n\nAttached files (open Admin Inbox to download): ${attachments
+                    .map((a) => a.name)
+                    .join(", ")}`
+                : ""),
             replyTo: from_email.includes("@") ? from_email : undefined,
             skipEmails: [forwardTo],
           }),

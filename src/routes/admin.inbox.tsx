@@ -1,3 +1,4 @@
+import { InboxAttachments } from "@/components/admin/InboxAttachments";
 import { SecurePcbDownload } from "@/components/admin/SecurePcbDownload";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -49,6 +50,7 @@ import {
   Send,
   Trash2,
   FileArchive,
+  Paperclip,
 } from "lucide-react";
 import { buildGmailComposeUrl } from "@/lib/gmail-compose";
 
@@ -267,6 +269,10 @@ function AdminInbox() {
                       {thread.messages.some((m) => Boolean(pcbAttachmentFromBody(m.body))) ? (
                         <span className="mt-1 inline-flex items-center gap-1 rounded border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-[#0052B4]">
                           <FileArchive className="h-3 w-3" /> ZIP Attached
+                        </span>
+                      ) : thread.messages.some((m) => m.attachments?.length) ? (
+                        <span className="mt-1 inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700">
+                          <Paperclip className="h-3 w-3" /> File attached
                         </span>
                       ) : null}
                       <p className="text-[11px] text-muted-foreground mt-1">
@@ -640,6 +646,12 @@ function ThreadDetail({
                   </div>
                 );
               })()}
+              {event.message.attachments?.length ? (
+                <InboxAttachments
+                  messageId={event.message.id}
+                  attachments={event.message.attachments}
+                />
+              ) : null}
               <p className="whitespace-pre-wrap text-sm leading-relaxed">
                 {readableEmailBody(event.message.body) || "(empty message)"}
               </p>

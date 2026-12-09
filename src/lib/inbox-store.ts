@@ -1,4 +1,9 @@
-import type { InboxMessage, InboxReply, InboxStatus } from "@/lib/inbox";
+import {
+  inboxAttachmentPrefix,
+  type InboxMessage,
+  type InboxReply,
+  type InboxStatus,
+} from "@/lib/inbox";
 
 const INDEX_KEY = "inbox:index:v1";
 const DELETED_KEY = "inbox:deleted:v1";
@@ -257,7 +262,18 @@ export async function deleteInboxMessage(kv: KVNamespace, id: string): Promise<b
   };
 
   await kv.put(key, JSON.stringify(tombstone), { expirationTtl: TOMBSTONE_TTL_SEC });
+  await deleteInboxAttachments(kv, bare);
   return true;
+}
+
+/** Remove the stored files of a deleted email. Best effort — never blocks the delete. */
+async function deleteInboxAttachments(kv: KVNamespace, id: string): Promise<void> {
+  try {
+    const page = await kv.list({ prefix: inboxAttachmentPrefix(id), limit: 100 });
+    await Promise.all(page.keys.map((k) => kv.delete(k.name)));
+  } catch (error) {
+    console.warn("inbox attachment cleanup skipped", error);
+  }
 }
 
 export async function appendInboxReply(

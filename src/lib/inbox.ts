@@ -69,6 +69,17 @@ export type InboxLeadMeta = {
   internal_notes?: string;
 };
 
+export {
+  MAX_INBOX_ATTACHMENTS,
+  MAX_INBOX_ATTACHMENT_BYTES,
+  canPreviewInboxAttachment,
+  formatAttachmentSize,
+  inboxAttachmentKey,
+  inboxAttachmentPrefix,
+  type InboxAttachment,
+} from "@/lib/inbox-attachments";
+import type { InboxAttachment } from "@/lib/inbox-attachments";
+
 export type InboxMessage = {
   id: string;
   source: InboxSource;
@@ -81,6 +92,8 @@ export type InboxMessage = {
   created_at: string;
   replies?: InboxReply[];
   meta?: InboxLeadMeta;
+  /** Files attached to an inbound email. */
+  attachments?: InboxAttachment[];
 };
 
 export function inboxSourceLabel(source: InboxSource): string {
