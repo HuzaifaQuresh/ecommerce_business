@@ -1,5 +1,5 @@
 import { fetchProducts } from "@/api/products";
-import { TOP_LEVEL_CATEGORIES } from "@/lib/categories";
+import { STORE_NAV } from "@/lib/categories";
 import {
   SITE_ORIGIN,
   absoluteUrl,
@@ -129,7 +129,7 @@ export async function serveSitemap(): Promise<Response> {
     },
   ];
 
-  for (const category of TOP_LEVEL_CATEGORIES) {
+  for (const category of STORE_NAV.flatMap((g) => [g.name, ...g.children])) {
     const qs = new URLSearchParams({ category });
     entries.push({
       loc: `${SITE_ORIGIN}/products?${qs.toString()}`,

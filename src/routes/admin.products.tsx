@@ -109,6 +109,7 @@ import { MultiImageOptimizerUploader } from "@/components/ui/ImageOptimizerUploa
 import { fetchCatalogEnrichmentReport } from "@/api/products";
 import {
   hasStorefrontQualityImage,
+  isInShopCategories,
   isSoldOutInStock,
   isStorefrontListedProduct,
 } from "@/lib/storefront-visibility";
@@ -1947,6 +1948,11 @@ function AdminProducts() {
                       <p className="text-sm font-semibold text-[#0B192C] line-clamp-2">{p.title}</p>
                       <p className="text-[11px] text-muted-foreground mt-0.5">
                         {p.manufacturer || "SmartZone"} · {p.category}
+                        {isInShopCategories(p) ? null : (
+                          <span className="ml-1 font-semibold text-red-600">
+                            · Hidden (not in shop menu)
+                          </span>
+                        )}
                       </p>
                       <div className="flex items-center gap-2 mt-1.5">
                         <span className="text-sm font-black tabular-nums">
@@ -2130,6 +2136,14 @@ function AdminProducts() {
                         <td className="p-3 text-xs text-slate-600">{p.manufacturer || "—"}</td>
                         <td className="p-3 text-xs text-slate-600 max-w-[140px]">
                           <span className="line-clamp-2">{p.category}</span>
+                          {isInShopCategories(p) ? null : (
+                            <span
+                              title="This category is not in the shop menu, so customers can't see it. Change the category to one of the shop categories to show it."
+                              className="mt-0.5 block text-[10px] font-bold uppercase tracking-wide text-red-600"
+                            >
+                              Hidden · not in menu
+                            </span>
+                          )}
                         </td>
                         <td className="p-3">
                           <QuickNumberField

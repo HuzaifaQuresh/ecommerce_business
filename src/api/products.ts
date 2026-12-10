@@ -1,5 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
-import { normalizeProductCategory, productMatchesCategory } from "@/lib/categories";
+import { normalizeProductCategory, productMatchesCategory, shopCategoryOf } from "@/lib/categories";
 import {
   getMockProductBySlug,
   MOCK_PRODUCTS,
@@ -227,12 +227,21 @@ function mergeCatalog(builtin: ProductRow[], db: ProductRow[]): ProductRow[] {
   return Array.from(bySlug.values());
 }
 
+/**
+ * List the product under its shop menu category (e.g. a Tuya sensor → "Door Sensors", an IR
+ * remote → "IR Remote (AC Control)"). Products outside the shop categories keep their category.
+ */
+export function withShopCategory<T extends { category: string; title: string }>(p: T): T {
+  const shop = shopCategoryOf(p.category, p.title);
+  return shop && shop !== p.category ? { ...p, category: shop } : p;
+}
+
 async function loadMergedCatalog(): Promise<ProductRow[]> {
   // Built-in catalogue chunk and the database query load at the same time.
   const [db] = await Promise.all([fetchDbProducts(), ensureTuyaCatalogLoaded()]);
   initializeMockProductsOnClient();
   const merged = mergeCatalog(MOCK_PRODUCTS as ProductRow[], db);
-  return merged.filter((p) => !isCatalogItemDeleted(p.id, p.slug));
+  return merged.filter((p) => !isCatalogItemDeleted(p.id, p.slug)).map(withShopCategory);
 }
 
 /**
@@ -343,7 +352,7 @@ export async function fetchProductBySlug(slug: string) {
           if (!isStorefrontListedProduct(merged)) return null;
           const inventory = await inventoryReady;
           // Direct links still open; a sold-out item shows "Out of stock" with no cart buttons.
-          return applyInventoryToProduct(merged, inventory);
+          return withShopCategory(applyInventoryToProduct(merged, inventory));
         }
       }
     } catch (err) {
@@ -357,7 +366,7 @@ export async function fetchProductBySlug(slug: string) {
   if (!product || isDemoOrTestProduct(product)) return null;
   if (!isStorefrontListedProduct(product)) return null;
   const inventory = await inventoryReady;
-  return applyInventoryToProduct(product, inventory);
+  return withShopCategory(applyInventoryToProduct(product, inventory));
 }
 
 export async function fetchRelatedProducts(category: string, excludeId: string, limit = 4) {

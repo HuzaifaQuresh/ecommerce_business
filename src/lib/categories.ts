@@ -108,6 +108,16 @@ export const CATEGORY_CATALOG: CategoryNode[] = [
       "Smart Control Panels",
       "Smart Switches",
       "Smart Sockets & Plugs",
+      "Smart Plugs",
+      "Door Sensors",
+      "Human Presence Sensors",
+      "PIR Motion Sensors",
+      "Temperature & Humidity Sensors",
+      "Smoke Detectors",
+      "Gas Detectors",
+      "Water Leak Sensors",
+      "Vibration Sensors",
+      "IR Remote (AC Control)",
       "Smart Curtain Systems",
       "Smart Thermostats",
       "Smart Circuit Breakers",
@@ -152,18 +162,17 @@ export const CATEGORY_CATALOG: CategoryNode[] = [
   },
 ];
 
-/**
- * Shopper menu (header, mobile menu, shop sidebar). Only categories that have
- * products are listed; the full CATEGORY_CATALOG stays for admin selects.
- * Child values are real `products.category` values.
- */
 export type StoreNavGroup = {
   name: string;
   blurb: string;
   children: string[];
 };
 
-export const STORE_NAV: StoreNavGroup[] = [
+/**
+ * Broad categories products are filed under (what `normalizeProductCategory` returns). Until
+ * 2026-12-09 this was the shop menu; the menu is now the shorter `STORE_NAV` below.
+ */
+export const CATALOG_GROUPS: StoreNavGroup[] = [
   {
     name: "Smart Home",
     blurb: "Tuya / Smart Life devices",
@@ -222,6 +231,47 @@ export const STORE_NAV: StoreNavGroup[] = [
   },
 ];
 
+/**
+ * Shopper menu (header, mobile menu, shop sidebar, home tiles) — the owner's 16 shop categories
+ * (2026-12-09). Only products in these categories are shown on the site; everything else stays in
+ * admin but is hidden. Child values are the category each product is listed under
+ * (see `shopCategoryOf`).
+ */
+export const STORE_NAV: StoreNavGroup[] = [
+  {
+    name: "Smart Home",
+    blurb: "Tuya / Smart Life devices",
+    children: [
+      "Gateways",
+      "Smart Switches",
+      "Smart Door Locks",
+      "Smart Plugs",
+      "Smart Circuit Breakers",
+      "Water Level Controllers",
+    ],
+  },
+  {
+    name: "Smart Sensors",
+    blurb: "Door, motion, smoke, gas & more",
+    children: [
+      "Door Sensors",
+      "Human Presence Sensors",
+      "PIR Motion Sensors",
+      "Temperature & Humidity Sensors",
+      "Smoke Detectors",
+      "Gas Detectors",
+      "Water Leak Sensors",
+      "Vibration Sensors",
+      "IR Remote (AC Control)",
+    ],
+  },
+  {
+    name: "Smart Cameras",
+    blurb: "WiFi security cameras",
+    children: ["Smart Security Cameras"],
+  },
+];
+
 /** Page links shown next to the shop groups. */
 export const STORE_NAV_LINKS = [
   { label: "PCB Services", to: "/pcb" as const, blurb: "Design, fabrication & assembly" },
@@ -230,17 +280,28 @@ export const STORE_NAV_LINKS = [
 
 /** Short menu labels for long category values. */
 export const STORE_NAV_LABELS: Record<string, string> = {
-  "Smart Door Locks": "Door Locks",
-  "Smart Switches": "Wall Switches",
+  Gateways: "Gateways (Zigbee / WiFi)",
+  "Smart Plugs": "Smart Plugs",
+  "Door Sensors": "Door Sensors",
+  "Human Presence Sensors": "mmWave Presence Sensors",
+  "PIR Motion Sensors": "PIR Motion Sensors",
+  "Temperature & Humidity Sensors": "Temperature & Humidity",
+  "Smoke Detectors": "Smoke Sensors",
+  "Gas Detectors": "Gas Sensors",
+  "Water Leak Sensors": "Water Leak Sensors",
+  "Vibration Sensors": "Vibration Sensors",
+  "IR Remote (AC Control)": "IR Remote (AC On/Off)",
+  "Smart Door Locks": "Smart Door Locks",
+  "Smart Switches": "Smart Switches",
   "Smart Sockets & Plugs": "Sockets & Plugs",
   "Smart Thermostats": "Thermostats",
   "Smart Curtain Systems": "Curtain Motors",
   "Smart Control Panels": "Control Panels",
-  "Smart Circuit Breakers": "Circuit Breakers",
+  "Smart Circuit Breakers": "Smart Circuit Breakers",
   "Tuya Smart Sensors": "Sensors & Alarms",
   "Smart Home Automation": "Water Valves",
   "Mounting Hardware": "Lock Stands",
-  "Smart Security Cameras": "WiFi Cameras",
+  "Smart Security Cameras": "WiFi / Smart Cameras",
   "Smart Video Doorbells": "Video Doorbells",
   "ESP32 / MCU Boards": "ESP32 / MCU",
   "Programmable Logic Controller (PLC)": "PLC Controllers",
@@ -253,7 +314,7 @@ export const STORE_NAV_LABELS: Record<string, string> = {
   Motors: "Motors",
   "Electrical Parts": "Timers & Electrical",
   "Smart Lighting": "Smart Lighting",
-  "Water Level Controllers": "Water Level Controllers",
+  "Water Level Controllers": "Water Tank Level",
   Components: "Components & Prototyping",
   "Industrial Automation": "Industrial Controls",
   "DC Power Supplies": "Power Supplies & Adapters",
@@ -267,6 +328,16 @@ const M = "/product-images/menu/";
 const P =
   "https://sperknmkbyrbmebipnfq.supabase.co/storage/v1/object/public/product-images/products/";
 export const STORE_NAV_IMAGES: Record<string, string> = {
+  "Smart Plugs": `${T}BR05.webp`,
+  "Door Sensors": `${T}AW34.webp`,
+  "Human Presence Sensors": `${T}AZ72.webp`,
+  "PIR Motion Sensors": `${T}AW32.webp`,
+  "Smoke Detectors": `${T}AW54.webp`,
+  "Water Leak Sensors": `${T}AW31.webp`,
+  "IR Remote (AC Control)": `${T}AW61.webp`,
+  "Temperature & Humidity Sensors": `${M}menu-temp.webp`,
+  "Gas Detectors": `${M}menu-gas.webp`,
+  "Vibration Sensors": `${M}menu-vibration.webp`,
   "Smart Door Locks": `${T}LWD2.webp`,
   "Smart Switches": `${T}1424.webp`,
   "Smart Sockets & Plugs": `${T}US12.webp`,
@@ -429,8 +500,21 @@ export function resolveCategoryFilter(filter: string): string {
 }
 
 /** Older/shopper filter names that should also show these stocked categories. */
+const SENSOR_SHOP_CATEGORIES = [
+  "Door Sensors",
+  "Human Presence Sensors",
+  "PIR Motion Sensors",
+  "Temperature & Humidity Sensors",
+  "Smoke Detectors",
+  "Gas Detectors",
+  "Water Leak Sensors",
+  "Vibration Sensors",
+];
 const EXTRA_FILTER_MATCHES: Record<string, string[]> = {
-  "Tuya Sensors": ["Tuya Smart Sensors"],
+  "Tuya Sensors": SENSOR_SHOP_CATEGORIES,
+  "Tuya Smart Sensors": SENSOR_SHOP_CATEGORIES,
+  "Smart Sockets & Plugs": ["Smart Plugs"],
+  "Cameras & Doorbells": ["Smart Security Cameras"],
 };
 
 /** All DB `category` values that match a shop filter (parent or leaf). */
@@ -576,7 +660,10 @@ const CATEGORY_KEYWORDS: [RegExp, string][] = [
   [/switch/i, "Smart Switches"],
 ];
 
-const MENU_CATEGORIES = new Set(STORE_NAV.flatMap((g) => g.children));
+const MENU_CATEGORIES = new Set([
+  ...CATALOG_GROUPS.flatMap((g) => g.children),
+  ...STORE_NAV.flatMap((g) => g.children),
+]);
 
 /** The menu category a product should be listed under. */
 export function normalizeProductCategory(category: string, title = ""): string {
@@ -594,4 +681,49 @@ export function normalizeProductCategory(category: string, title = ""): string {
     if (/\bprobe\b/i.test(title)) return "Sensor Modules";
   }
   return fixed;
+}
+
+const SHOP_CATEGORIES = new Set(STORE_NAV.flatMap((g) => g.children));
+
+/** Infrared remote / blaster used to switch ACs and TVs. */
+const IR_REMOTE_RE = /\b(ir|infrared)\b.*\b(remote|blaster|control(ler)?)\b|\buniversal remote\b/i;
+
+/**
+ * Smart sensors split by product name. Order matters — the first match wins; `null` = not one of
+ * the shop categories (alarm kits, sirens, soil / rain / air-quality monitors, …).
+ */
+const SENSOR_SHOP_RULES: [RegExp, string | null][] = [
+  [
+    /\b(soil|rain|sprinkler|sos)\b|air quality|pm ?2\.?5|photocell|\bbeam\b|door ?bell|siren alarm|smart siren|alarm kit|power meter|gsm/i,
+    null,
+  ],
+  [/\bgas\b|carbon monoxide|\bco (alarm|detector)\b|\blpg\b/i, "Gas Detectors"],
+  [/\bleak|\bflood|water sensor/i, "Water Leak Sensors"],
+  [/water level|tank level|ultrasonic water/i, "Water Level Controllers"],
+  [/\bsmoke\b/i, "Smoke Detectors"],
+  [/vibration|\bshock\b/i, "Vibration Sensors"],
+  [/mm ?wave|presence|radar/i, "Human Presence Sensors"],
+  [/\bpir\b|\bmotion\b/i, "PIR Motion Sensors"],
+  [/\bdoor\b|\bwindow\b|contact sensor/i, "Door Sensors"],
+  [/temperature|humidity|thermometer|hygrometer/i, "Temperature & Humidity Sensors"],
+  [/repeater/i, "Gateways"],
+];
+
+/**
+ * The shop category a product is listed under, or `null` when it is not in the owner's shop
+ * categories (then it is hidden from the site but stays in admin).
+ */
+export function shopCategoryOf(category: string, title = ""): string | null {
+  const base = normalizeProductCategory(category, title);
+  switch (base) {
+    case "Gateways":
+      return IR_REMOTE_RE.test(title) ? "IR Remote (AC Control)" : "Gateways";
+    case "Tuya Smart Sensors":
+      if (IR_REMOTE_RE.test(title)) return "IR Remote (AC Control)";
+      return SENSOR_SHOP_RULES.find(([re]) => re.test(title))?.[1] ?? null;
+    case "Smart Sockets & Plugs":
+      return /\bplugs?\b|power strip/i.test(title) ? "Smart Plugs" : null;
+    default:
+      return SHOP_CATEGORIES.has(base) ? base : null;
+  }
 }

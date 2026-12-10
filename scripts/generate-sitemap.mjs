@@ -120,12 +120,37 @@ const slugFiles = [
   join(root, "src/lib/mock-catalog.ts"),
 ];
 
+/**
+ * Built-in products hidden from the shop (outside the shop menu categories, or "In stock" with
+ * 0 left) are left out. Needs the TypeScript catalogue, so the build runs this file with tsx;
+ * under plain node the filter is skipped.
+ */
+let isHiddenBuiltin = () => false;
+try {
+  const [{ TUYA_PRODUCTS }, { STATIC_MOCK_PRODUCTS }, { shopCategoryOf }] = await Promise.all([
+    import("../src/lib/tuya-catalog-data.ts"),
+    import("../src/lib/mock-catalog.ts"),
+    import("../src/lib/categories.ts"),
+  ]);
+  const hidden = new Set();
+  for (const p of [...TUYA_PRODUCTS, ...STATIC_MOCK_PRODUCTS]) {
+    const soldOut = (p.availability || "in_stock") === "in_stock" && !(Number(p.stock) > 0);
+    if (!shopCategoryOf(String(p.category ?? ""), String(p.title ?? "")) || soldOut) {
+      hidden.add(p.slug);
+    }
+  }
+  isHiddenBuiltin = (slug) => hidden.has(slug);
+} catch (err) {
+  console.warn("[seo] shop-category filter skipped:", err instanceof Error ? err.message : err);
+}
+
 const seen = new Set();
 for (const file of slugFiles) {
   try {
     for (const slug of extractSlugs(file)) {
       if (seen.has(slug)) continue;
       if (!slugAllowedOnStorefront(slug)) continue;
+      if (isHiddenBuiltin(slug)) continue;
       seen.add(slug);
       entries.push(urlEntry(`${SITE}/products/${encodeURIComponent(slug)}`, "0.6"));
     }

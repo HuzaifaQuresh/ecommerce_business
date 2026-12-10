@@ -1,3 +1,4 @@
+import { shopCategoryOf } from "@/lib/categories";
 import { isProductPublished } from "@/lib/product-editorial";
 import { productHasAcceptableStorefrontImage } from "@/lib/product-image";
 import type { ProductRow } from "@/types/commerce";
@@ -6,7 +7,14 @@ import type { ProductRow } from "@/types/commerce";
 export function isStorefrontListedProduct(row: ProductRow): boolean {
   if (!isProductPublished(row)) return false;
   if (!row.slug?.trim() || !row.title?.trim()) return false;
+  // Only the owner's shop categories are sold on the site; the rest stay in admin, hidden.
+  if (!isInShopCategories(row)) return false;
   return true;
+}
+
+/** Product belongs to one of the shop menu categories (`STORE_NAV`). */
+export function isInShopCategories(row: { category?: string | null; title?: string | null }) {
+  return shopCategoryOf(String(row.category ?? ""), String(row.title ?? "")) !== null;
 }
 
 /** Admin: product has a photo we consider storefront-ready (import / packshot / vendor URL). */

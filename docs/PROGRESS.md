@@ -2,6 +2,26 @@
 
 Newest first. Each entry: date · task · author · summary · commits · open issues.
 
+## 2026-12-10 · SHOP-16 · Claude
+- Owner request: keep only these shop categories and hide everything else — Gateways, Smart
+  Switches, Smart Door Locks, WiFi / Smart Cameras, Door Sensors, mmWave Presence, Zigbee IR (AC),
+  Temperature & Humidity, PIR Motion, Smoke, Gas, Water Tank Level, Smart Circuit Breakers,
+  Vibration, Water Leak, Smart Plugs.
+- `STORE_NAV` is now these 16 categories in 3 groups (Smart Home, Smart Sensors, Smart Cameras);
+  the old menu is kept as `CATALOG_GROUPS` (what `normalizeProductCategory` returns).
+- New `shopCategoryOf(category, title)` files each product under a shop category (sensors split
+  by name; IR remotes out of Gateways; plugs / power strips out of Sockets) or `null` = hidden.
+  `isStorefrontListedProduct` hides `null` products everywhere (shop, home, search, related,
+  product page 404, checkout, sitemap). Stock numbers are NOT changed — hiding is reversible.
+- Result on live data: 407 products shown in the 16 categories, 249 hidden (wall sockets,
+  thermostats, curtains, control panels, video doorbells, CCTV/NVR, Arduino/Raspberry Pi/parts,
+  tools, alarm kits, sirens, soil/rain/air-quality monitors, …).
+- Admin product list marks hidden ones "Hidden · not in menu"; picking a shop category in the
+  editor brings a product back. New menu photos: gas, temperature, vibration.
+- Build sitemap now runs with tsx and skips hidden built-in products (466 → 332 URLs); live
+  sitemap category links follow the new menu.
+- Open: not deployed yet (needs owner approval). Inbox-attachments work is also waiting to deploy.
+
 ## 2026-12-09 · INBOX-ATTACHMENTS · Claude
 - Owner report: files customers attach to emails sent to info@ do not show in Admin Inbox.
 - Cause: the email worker (`workers/inbox.ts`) kept only the message text and dropped every file.

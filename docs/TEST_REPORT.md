@@ -2,6 +2,19 @@
 
 Newest first. Record command, result and commit for every task.
 
+## SHOP-16 — 2026-12-10
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Sorting on live data | tsx over all 656 products (catalogue + DB + stock) | 407 in the 16 categories, 249 hidden; every sensor list reviewed by hand (gas leak ≠ water leak, "No Siren" smoke detector kept) |
+| Unit tests | `npm test` (new cases in `product-categories.test.ts`; home tests moved to new menu) | 109/109 PASS |
+| Type-check | `npx tsc --noEmit -p .` | 262 (unchanged) |
+| Lint | eslint on touched files | no new issues |
+| Build | `npm run build` | Success |
+| Preview | puppeteer `menu.cjs`, `tiles.cjs` on `vite preview` | 3 menu groups with photos; 16 home tiles; Door Sensors / Gas / Smart Plugs / IR pages correct; Arduino empty; 0 page errors |
+| Hidden pages | curl /products/tysh-uk02, creality-ender-3-v3-ke-3d-printer | 404; /products/tysh-aw34 200 |
+| Sitemap | `tsx scripts/generate-sitemap.mjs` | 332 URLs (was 466), no hidden products |
+
 ## INBOX-ATTACHMENTS — 2026-12-09
 
 | Check | Command | Result |

@@ -243,3 +243,17 @@ Entry template:
   server function (about 27 MB response at the limit).
 - Known gaps: emails received before deploy have no stored files; files are kept until the message
   is deleted (no expiry).
+
+## SHOP-16 — owner's 16 shop categories, everything else hidden
+- Changed files: `src/lib/categories.ts` (`CATALOG_GROUPS`, new `STORE_NAV`, labels, photos,
+  `shopCategoryOf`, old-link filters, admin picker values), `src/lib/storefront-visibility.ts`
+  (`isInShopCategories` in `isStorefrontListedProduct`), `src/api/products.ts` (`withShopCategory`
+  in the merged catalogue and product page), `src/routes/admin.products.tsx` (hint),
+  `src/lib/seo-documents.ts` (sitemap categories), `scripts/generate-sitemap.mjs` + `package.json`
+  (tsx, skip hidden), `public/product-images/menu/menu-{gas,temp,vibration}.webp`, tests.
+- What to review: sensor rules in `SENSOR_SHOP_RULES` are order-dependent (gas before leak,
+  leak before water level); `withShopCategory` changes the category shown in storefront data
+  (admin editor saving such a product stores the shop category — intended).
+- Known gaps: hidden product URLs now return 404 (Google will drop them); old saved home tiles
+  for hidden categories are skipped automatically; carts holding hidden items get the
+  "out of stock or no longer available" checkout message.
