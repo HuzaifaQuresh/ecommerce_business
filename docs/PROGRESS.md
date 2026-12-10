@@ -20,7 +20,7 @@ Newest first. Each entry: date · task · author · summary · commits · open i
   editor brings a product back. New menu photos: gas, temperature, vibration.
 - Build sitemap now runs with tsx and skips hidden built-in products (466 → 332 URLs); live
   sitemap category links follow the new menu.
-- Open: not deployed yet (needs owner approval). Inbox-attachments work is also waiting to deploy.
+- Deployed with owner approval (REL-17): site `432352fc`, inbox worker `25d6161c` (also ships INBOX-ATTACHMENTS).
 
 ## 2026-12-09 · INBOX-ATTACHMENTS · Claude
 - Owner report: files customers attach to emails sent to info@ do not show in Admin Inbox.

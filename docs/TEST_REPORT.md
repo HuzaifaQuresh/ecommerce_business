@@ -2,6 +2,16 @@
 
 Newest first. Record command, result and commit for every task.
 
+## Release — 2026-12-10 (SHOP-16 + INBOX-ATTACHMENTS)
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Production deploy (site) | `npm run deploy` | PASS — version `432352fc` |
+| Production deploy (email worker) | `npm run deploy:inbox` | PASS — version `25d6161c` |
+| Live pages | curl /products/tysh-aw34, tysh-aw61, tysh-uk02; menu-gas.webp; sitemap | 200, 200, 404 (hidden), 200; sitemap 332 URLs |
+| Live tiles | puppeteer `tiles.cjs` on smartzone.pk | 16 tiles; Door Sensors / Smart Plugs correct; Arduino empty; 0 page errors |
+| Attachments | — | needs a real email with a file to info@ (owner to try) |
+
 ## SHOP-16 — 2026-12-10
 
 | Check | Command | Result |
