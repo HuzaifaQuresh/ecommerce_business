@@ -28,6 +28,7 @@ Lifecycle and rules: `AGENTS.md`. Findings: `docs/SECURITY_AUDIT.md`.
 | ZERO-STOCK | Hide "In stock" products with 0 left from the shop; On demand stays visible; Out of stock on direct links; checkout refuses; admin "Hidden · 0 stock" hint | — | `9fd8769` | Ready for review (deployed `b2dabbda`) |
 | INBOX-ATTACHMENTS | Email attachments saved and shown in Admin Inbox (Open / Download, staff-only) | — | `addf94d` | Ready for review (deployed: site `432352fc`, inbox worker `25d6161c`) |
 | SHOP-16 | Shop menu = owner's 16 categories; everything else hidden (not deleted, stock untouched); admin "Hidden · not in menu" hint | — | `ee5b73a` | Ready for review (deployed `432352fc`) |
+| INCIDENT-OLD-MAIN | Old `main` auto-deployed by Cloudflare on 2026-12-11; rolled back to `432352fc` | — | — | Fixed — **owner: change Cloudflare build branch / disconnect GitHub** |
 | HOME-MIX | Home page shows a mix of all product types, rotates every 3 hours, adds New Arrivals | — | `cca37be` | Ready for review (deployed `d219a794`) |
 | MENU-PHOTOS | Photos for the new menu categories | — | `ca2605f` | Ready for review (deployed `133ecba9`) |
 | PRODUCT-VIEWS | Views / people / from-Google per product + top 20/30 products page | — | `ca2605f` | Ready for review (deployed `133ecba9`) |

@@ -2,6 +2,18 @@
 
 Newest first. Each entry: date · task · author · summary · commits · open issues.
 
+## 2026-12-15 · INCIDENT-OLD-MAIN · Claude
+- Owner report: sign-in not working and products not showing.
+- Cause: on 2026-12-11 06:03 UTC a README commit on GitHub `main` triggered a Cloudflare
+  auto-deploy (Workers Builds) of `main` — the September 2026 code — as version `d088cd79`.
+  Live site lost the new menu / categories / sign-in fixes. Supabase itself was healthy.
+- Fix (owner approved): `wrangler rollback 432352fc` (the verified 2026-12-10 build; only docs
+  changed on the branch since). Checked live: new menu, Door Sensors 10 products, product page,
+  sign-in reaches Supabase (wrong password rejected), 0 page errors.
+- Open — owner action: in Cloudflare → Workers → ecommerce-business → Settings → Build, disconnect
+  GitHub or set the branch to `feature/smartzone-improvements`; avoid editing `main` on GitHub
+  until then, or the old site goes live again.
+
 ## 2026-12-10 · SHOP-16 · Claude
 - Owner request: keep only these shop categories and hide everything else — Gateways, Smart
   Switches, Smart Door Locks, WiFi / Smart Cameras, Door Sensors, mmWave Presence, Zigbee IR (AC),

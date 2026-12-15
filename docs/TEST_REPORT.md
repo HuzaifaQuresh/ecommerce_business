@@ -2,6 +2,15 @@
 
 Newest first. Record command, result and commit for every task.
 
+## Incident — 2026-12-15 (old main auto-deployed)
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Before | puppeteer `diag.cjs` on smartzone.pk | old menu ("All Departments / Development Boards"), Door Sensors 0 products |
+| Rollback | `wrangler rollback 432352fc` | SUCCESS — 100% traffic |
+| After | puppeteer `diag.cjs` | /, /products (24), Door Sensors (10), /products/tysh-aw34, /auth — new menu, 0 page errors |
+| Sign-in | puppeteer `signin.cjs` (made-up account) | request reaches Supabase, rejected with 400 as expected |
+
 ## Release — 2026-12-10 (SHOP-16 + INBOX-ATTACHMENTS)
 
 | Check | Command | Result |
