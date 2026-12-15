@@ -2,6 +2,15 @@
 
 Newest first. Record command, result and commit for every task.
 
+## ADMIN-PAGER — 2026-12-15
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Unit tests | `npm test` | 119/119 PASS |
+| Type-check | `npx tsc --noEmit -p .` | 264 (unchanged) |
+| Lint | eslint on touched files | no new issues |
+| Build | `npm run build` | Success |
+
 ## STORE-IMPROVEMENTS — 2026-12-15
 
 | Check | Command | Result |

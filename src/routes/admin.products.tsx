@@ -2277,22 +2277,24 @@ function AdminProducts() {
           </div>
 
           {pageCount > 1 && (
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-xs text-muted-foreground">
-                Page {safePage} of {pageCount}
-              </p>
-              <div className="flex items-center gap-1">
+            <div className="flex flex-col items-center gap-2 pb-20 sm:pb-0">
+              <div className="flex items-center gap-2">
                 <Button
                   variant="outline"
-                  size="sm"
+                  className="min-h-[44px] min-w-[44px]"
+                  aria-label="Previous page"
                   disabled={safePage <= 1}
                   onClick={() => setPage((n) => Math.max(1, n - 1))}
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </Button>
+                <span className="min-w-[110px] text-center text-sm text-muted-foreground">
+                  Page {safePage} of {pageCount}
+                </span>
                 <Button
                   variant="outline"
-                  size="sm"
+                  className="min-h-[44px] min-w-[44px]"
+                  aria-label="Next page"
                   disabled={safePage >= pageCount}
                   onClick={() => setPage((n) => Math.min(pageCount, n + 1))}
                 >

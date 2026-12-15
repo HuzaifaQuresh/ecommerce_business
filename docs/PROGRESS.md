@@ -2,6 +2,11 @@
 
 Newest first. Each entry: date · task · author · summary · commits · open issues.
 
+## 2026-12-15 · ADMIN-PAGER · Claude
+- Owner: page arrows on Admin → Products sat bottom-right under the WhatsApp bubble.
+- Arrows now centred with "Page X of Y" between them (44 px buttons, extra bottom space on
+  mobile); WhatsApp bubble also checks the path itself and never shows on /admin or /vendor.
+
 ## 2026-12-15 · STORE-IMPROVEMENTS · Claude
 - Owner request: "sab karo / also update the home banners etc" (12-point improvement list).
 - Home page: new hero slides (smart home, door locks, sensors, gateway), promo pair (plugs &

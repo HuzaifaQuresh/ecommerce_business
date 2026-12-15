@@ -1,3 +1,4 @@
+import { useRouterState } from "@tanstack/react-router";
 import { useSiteSettings } from "@/hooks/useSiteSettings";
 import { buildWhatsAppUrl, cleanSetting, settingEnabled } from "@/lib/whatsapp";
 
@@ -9,8 +10,11 @@ export function WhatsAppWidget() {
   const phone = cleanSetting(settings?.whatsapp_number) || cleanSetting(settings?.contact_phone);
   const message = cleanSetting(settings?.whatsapp_message, DEFAULT_MESSAGE) || DEFAULT_MESSAGE;
   const href = buildWhatsAppUrl(phone, message);
+  const path = useRouterState({ select: (st) => st.location.pathname });
+  // Never on the admin / seller dashboard: it covers buttons there (page arrows, delete).
+  const onDashboard = path.startsWith("/admin") || path.startsWith("/vendor");
 
-  if (!enabled || !href) return null;
+  if (!enabled || !href || onDashboard) return null;
 
   return (
     <a

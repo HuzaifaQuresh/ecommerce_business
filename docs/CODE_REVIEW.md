@@ -277,3 +277,9 @@ Entry template:
   Workers cannot reach private networks anyway).
 - Known gaps: Merchant feed uses slug as id and "identifier_exists no"; WhatsApp alerts to the
   owner need the WhatsApp Business API (email with wa.me links instead).
+
+## ADMIN-PAGER — centred page arrows
+- Changed files: `src/routes/admin.products.tsx` (pager layout), `src/components/site/WhatsAppWidget.tsx`
+  (returns null on /admin and /vendor paths, in addition to the root layout rule).
+- Known gaps: could not reproduce the bubble on a signed-in admin page (no admin login here); the
+  widget-level check makes it impossible either way.
