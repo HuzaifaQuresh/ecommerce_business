@@ -12,7 +12,7 @@ import { handleLcscMatch } from "./lib/lcsc-analyze-api";
 import { handlePcbUpload } from "./lib/pcb-upload-api";
 import { handleStripeWebhook } from "./lib/stripe-webhook-api";
 import { legacySeoRedirect } from "./lib/legacy-seo";
-import { serveSitemap, tryServeSeoDocument } from "./lib/seo-documents";
+import { serveMerchantFeed, serveSitemap, tryServeSeoDocument } from "./lib/seo-documents";
 
 const errorMiddleware = createMiddleware().server(async ({ next, request }) => {
   try {
@@ -58,6 +58,9 @@ const errorMiddleware = createMiddleware().server(async ({ next, request }) => {
     }
     if (pathname === "/sitemap.xml" || pathname === "/sitemap.xml/") {
       return applyHttpCachePolicy(request, await serveSitemap());
+    }
+    if (pathname === "/google-shopping.xml") {
+      return applyHttpCachePolicy(request, await serveMerchantFeed());
     }
 
     const result = await next();

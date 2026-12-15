@@ -11,6 +11,7 @@ import { ProductQuoteForm } from "@/components/product/ProductQuoteForm";
 import { normalizeProductEditorial, resolveProductSeo } from "@/lib/product-editorial";
 import { ProductReviews } from "@/components/site/ProductReviews";
 import { RelatedProducts } from "@/components/site/RelatedProducts";
+import { ZigbeeGatewayHint } from "@/components/site/ZigbeeGatewayHint";
 import { PageContainer, Breadcrumbs } from "@/components/site/PageLayout";
 import { buildProductGalleryImages } from "@/lib/product-image";
 import {
@@ -21,6 +22,12 @@ import {
   productPageStructuredData,
 } from "@/lib/seo";
 import type { ProductRow } from "@/types/commerce";
+
+/** Average of real customer reviews (0 = no reviews → no stars shown). */
+function realReviewAverage(list: { rating?: number | null }[] | undefined): number {
+  if (!list?.length) return 0;
+  return list.reduce((sum, r) => sum + (Number(r.rating) || 0), 0) / list.length;
+}
 
 export const Route = createFileRoute("/products/$slug")({
   loader: async ({ context: { queryClient }, params: { slug } }) => {
@@ -160,7 +167,7 @@ function ProductDetailPage() {
         </div>
         <div className="min-w-0">
           <ProductPurchasePanel
-            product={data}
+            product={{ ...data, rating: realReviewAverage(reviews.data) }}
             kicker={editorial.card.kicker}
             badge={editorial.card.badge}
             quoteButtonText={showQuote ? editorial.card.quoteButtonText : undefined}
@@ -199,6 +206,8 @@ function ProductDetailPage() {
         }
         reviews={reviews.data ?? []}
       />
+
+      <ZigbeeGatewayHint product={data} />
 
       <RelatedProducts
         category={data.category || "Components"}

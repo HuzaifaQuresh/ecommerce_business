@@ -2,6 +2,17 @@
 
 Newest first. Record command, result and commit for every task.
 
+## STORE-IMPROVEMENTS — 2026-12-15
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Unit tests | `npm test` (new `store-improvements.test.ts`, `photo-rehost.test.ts`) | 119/119 PASS |
+| Type-check | `npx tsc --noEmit -p .` | 264 = 262 baseline + lucide-react no-types in the 2 new components; no other new errors |
+| Lint | eslint on touched files (CRLF ignored) vs HEAD | no new issues (Footer 35 → 33, admin.products 3 → 3) |
+| Build | `npm run build` | Success |
+| Preview | puppeteer on `vite preview` / dev server | new hero + solutions on home, no "industrial" text; Zigbee door sensor page: WhatsApp button, gateway hint, no fake stars; /google-shopping.xml 200 XML, 405 items |
+| Hydration | dev server, product page | first run showed a hydration error from the WhatsApp button → button now drawn after load; 0 errors after fix |
+
 ## Incident — 2026-12-15 (old main auto-deployed)
 
 | Check | Command | Result |

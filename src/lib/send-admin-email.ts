@@ -14,7 +14,12 @@ type WorkerEmailEnv = {
 };
 
 function errorDetail(error: unknown): string {
-  if (error && typeof error === "object" && "message" in error && typeof error.message === "string") {
+  if (
+    error &&
+    typeof error === "object" &&
+    "message" in error &&
+    typeof error.message === "string"
+  ) {
     const code = "code" in error && typeof error.code === "string" ? error.code : "";
     return `${code} ${error.message}`.trim();
   }
@@ -95,9 +100,7 @@ async function sendViaResend(input: {
   html?: string;
   replyTo?: string;
 }): Promise<ResendResult> {
-  const to = input.toName?.trim()
-    ? `${input.toName.trim()} <${input.toEmail}>`
-    : input.toEmail;
+  const to = input.toName?.trim() ? `${input.toName.trim()} <${input.toEmail}>` : input.toEmail;
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -352,20 +355,59 @@ export async function notifyAdminInbox(input: {
 }): Promise<{ delivered: boolean; detail?: string }> {
   const env = await workerEnv();
   const skip = new Set(
-    (input.skipEmails ?? []).map((email) => email.trim().toLowerCase()).filter((email) => email.includes("@")),
+    (input.skipEmails ?? [])
+      .map((email) => email.trim().toLowerCase())
+      .filter((email) => email.includes("@")),
   );
   const recipients = (await listAdminNotifyEmails(adminNotifyAddress(env))).filter(
     (email) => !skip.has(email),
   );
   if (!recipients.length) return { delivered: false };
 
-  const subject = `SmartZone: ${input.subject}`;
-  const text = `${input.body}\n\nOpen Inbox: https://smartzone.pk/admin/inbox`;
+  return deliverToAdmins(
+    env,
+    recipients,
+    `SmartZone: ${input.subject}`,
+    `${input.body}\n\nOpen Inbox: https://smartzone.pk/admin/inbox`,
+    input.replyTo,
+  );
+}
+
+/** Email every admin and super_admin (e.g. a new order). Never throws. */
+export async function notifyAdmins(input: {
+  subject: string;
+  body: string;
+  replyTo?: string;
+}): Promise<{ delivered: boolean; detail?: string }> {
+  try {
+    const env = await workerEnv();
+    const recipients = await listAdminNotifyEmails(adminNotifyAddress(env));
+    if (!recipients.length) return { delivered: false };
+    return await deliverToAdmins(
+      env,
+      recipients,
+      `SmartZone: ${input.subject}`,
+      input.body,
+      input.replyTo,
+    );
+  } catch (error) {
+    console.warn("admin notify failed", error);
+    return { delivered: false, detail: String(error) };
+  }
+}
+
+async function deliverToAdmins(
+  env: WorkerEmailEnv,
+  recipients: string[],
+  subject: string,
+  text: string,
+  replyTo?: string,
+): Promise<{ delivered: boolean; detail?: string }> {
   const details: string[] = [];
   let delivered = false;
 
   for (const to of recipients) {
-    const result = await deliverAdminNotice(env, to, subject, text, input.replyTo);
+    const result = await deliverAdminNotice(env, to, subject, text, replyTo);
     if (result.delivered) delivered = true;
     else if (result.detail) details.push(`${to}: ${result.detail}`);
   }
@@ -535,7 +577,8 @@ export async function sendCustomerReply(input: {
           delivered: true,
           adminRelay: true,
           composeUrl,
-          detail: detail || "Delivered to admin Gmail only (customer still needs Resend or manual send)",
+          detail:
+            detail || "Delivered to admin Gmail only (customer still needs Resend or manual send)",
         };
       }
 
@@ -599,7 +642,10 @@ function customerHtmlMime(input: {
   const boundary = `sz_${crypto.randomUUID().replace(/-/g, "")}`;
   const text =
     (input.text || "").trim() ||
-    input.html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    input.html
+      .replace(/<[^>]+>/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
   return [
     `From: ${FROM_NAME} <${input.from}>`,
     `To: ${input.toEmail}`,

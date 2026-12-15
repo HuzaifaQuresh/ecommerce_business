@@ -219,6 +219,25 @@ export function brandInitials(name: string): string {
     .toUpperCase();
 }
 
+/**
+ * Keep brand logos whose name or manufacturer matches a product that is on the shop, so the
+ * strip does not advertise brands that are hidden (e.g. Siemens after the smart-home focus).
+ * With no product list yet, nothing is filtered.
+ */
+export function brandsWithProducts<T extends { name: string; manufacturer: string }>(
+  brands: T[],
+  manufacturers: string[],
+): T[] {
+  if (!manufacturers.length) return brands;
+  const norm = (v: string) => v.toLowerCase().replace(/[^a-z0-9]+/g, "");
+  const have = manufacturers.map(norm).filter(Boolean);
+  const matches = (v: string) => {
+    const key = norm(v);
+    return Boolean(key) && have.some((m) => m === key || m.includes(key) || key.includes(m));
+  };
+  return brands.filter((b) => matches(b.manufacturer) || matches(b.name));
+}
+
 export function mergeTopBrands(
   admin: TopBrandOverride[] | null,
   catalogImages: Record<string, string> | Record<string, string[]> = {},

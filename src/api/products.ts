@@ -84,7 +84,9 @@ export function toStorefrontProduct(input: ProductRow) {
     manufacturer: p.manufacturer,
     discount_pct: Number(p.discount_pct) || 0,
     availability: p.availability,
-    rating: p.rating,
+    // Catalogue "rating" numbers are placeholders (4.5 / 4.6 on almost every item), not customer
+    // reviews — cards show no stars. Real review averages are shown on the product page.
+    rating: null as number | null,
     stock: Number(p.stock) || 0,
     color: p.color,
     tags: p.tags ?? null,

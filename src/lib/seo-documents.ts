@@ -1,12 +1,7 @@
 import { fetchProducts } from "@/api/products";
-import { STORE_NAV } from "@/lib/categories";
-import {
-  SITE_ORIGIN,
-  absoluteUrl,
-  buildSitemapXml,
-  robotsTxt,
-  type SitemapEntry,
-} from "@/lib/seo";
+import { STORE_NAV, storeNavLabel } from "@/lib/categories";
+import { buildMerchantFeedXml } from "@/lib/merchant-feed";
+import { SITE_ORIGIN, absoluteUrl, buildSitemapXml, robotsTxt, type SitemapEntry } from "@/lib/seo";
 import { llmsFullTxt, llmsTxt } from "@/lib/geo-aeo";
 
 function xmlResponse(body: string, cacheSeconds = 3600): Response {
@@ -60,6 +55,17 @@ export function tryServeSeoDocument(request: Request): Response | null {
     });
   }
   return null;
+}
+
+/** Google Merchant Center feed — products customers can buy right now. */
+export async function serveMerchantFeed(): Promise<Response> {
+  try {
+    const products = await fetchProducts();
+    return xmlResponse(buildMerchantFeedXml(products, SITE_ORIGIN, storeNavLabel), 3600);
+  } catch (err) {
+    console.error("[seo] merchant feed failed", err);
+    return new Response("Feed temporarily unavailable", { status: 503 });
+  }
 }
 
 export async function serveSitemap(): Promise<Response> {

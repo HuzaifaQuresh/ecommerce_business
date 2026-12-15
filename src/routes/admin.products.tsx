@@ -116,6 +116,7 @@ import {
 import type { ProductRow } from "@/types/commerce";
 import { TechnicalSpecsEditor, TechSpecItem } from "@/components/product/TechnicalSpecsEditor";
 import { ProductImportModal } from "@/components/admin/ProductImportModal";
+import { RehostPhotosCard } from "@/components/admin/RehostPhotosCard";
 import {
   FEATURED_TAG,
   HOT_SELLING_TAG,
@@ -1758,6 +1759,8 @@ function AdminProducts() {
           </div>
         }
       />
+
+      <RehostPhotosCard onDone={() => invalidateStorefrontCatalog(qc)} />
 
       <ProductViewDialog
         product={viewing}

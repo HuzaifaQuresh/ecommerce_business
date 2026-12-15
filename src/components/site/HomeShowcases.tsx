@@ -10,6 +10,7 @@ import { useSiteSettings } from "@/hooks/useSiteSettings";
 import {
   buildShopCategoryTiles,
   catalogImagesByBrand,
+  brandsWithProducts,
   mergeTopBrands,
   parseMerchOverrides,
   pickHotSelling,
@@ -213,11 +214,24 @@ export function HomeHotSelling({ products }: { products: Product[] }) {
 export function HomeTopBrands({ products }: { products: Product[] }) {
   const { data: settings, isPending } = useSiteSettings();
   const merchReady = Boolean(settings) || !isPending;
+  // Whole shop catalogue (shared cache) — brands with no products on the shop are left out.
+  const catalog = useQuery({
+    queryKey: catalogListKey(),
+    queryFn: () => fetchProducts(),
+    staleTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
+  });
   const items = useMemo(() => {
     if (!merchReady) return [];
     const admin = parseMerchOverrides<TopBrandOverride>(settings?.home_top_brands);
-    return mergeTopBrands(admin, catalogImagesByBrand(products));
-  }, [merchReady, products, settings?.home_top_brands]);
+    const source = catalog.data?.length ? catalog.data : products;
+    const all = mergeTopBrands(admin, catalogImagesByBrand(source));
+    if (!catalog.data?.length) return all;
+    return brandsWithProducts(
+      all,
+      catalog.data.map((p) => String(p.manufacturer ?? "")),
+    );
+  }, [merchReady, products, catalog.data, settings?.home_top_brands]);
 
   if (!merchReady) {
     return (

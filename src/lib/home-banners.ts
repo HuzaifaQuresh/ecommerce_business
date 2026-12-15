@@ -17,37 +17,60 @@ export type HomeHeroSlide = {
 
 export const DEFAULT_HERO_SLIDES: HomeHeroSlide[] = [
   {
-    badge: "Official Distributor",
+    badge: "Smart Life / Tuya",
     title: "SMARTZONE",
-    heading: "We Are Best IT Services Provider For Your Business",
-    desc: "A secure and reliable IT infrastructure is essential to the success of any business. We specialize in client service and are glad to help with any IT-related issues you may have.",
+    heading: "Smart Home Made Simple",
+    desc: "Sensors, switches, door locks and cameras that work together in one app — delivered all over Pakistan with setup help.",
     image_url: "/banners/smart-life-lineup.webp",
-    button_text: "CONTACT US",
-    link: "#contact",
-    hide_text: false,
-  },
-  {
-    badge: "Top Rated",
-    title: "SMART HOME & AUTOMATION",
-    heading: "Advanced PLCs, Instrumentation & Smart Systems",
-    desc: "Transform your operations with industry 4.0 automation, wireless IoT sensors, and certified enterprise deployments.",
-    image_url: "/banners/lineup-zigbee.webp",
-    button_text: "EXPLORE CATALOG",
+    button_text: "SHOP NOW",
     link: "/products",
     hide_text: false,
   },
   {
-    badge: "GST Invoices",
-    title: "ENTERPRISE INFRASTRUCTURE",
-    heading: "Inverter Drives, Relays & Engineering Hardware",
-    desc: "Direct nationwide delivery across Pakistan with technical support, warranty, and commercial invoicing.",
+    badge: "Smart Door Locks",
+    title: "KEYLESS ENTRY",
+    heading: "Fingerprint, PIN & App Door Locks",
+    desc: "Open your door with fingerprint, code, card or phone. Installation help available.",
     image_url: "/banners/lineup-locks.webp",
-    button_text: "GET A QUOTE",
-    link: "/iot-solutions#quote",
+    button_text: "SHOP DOOR LOCKS",
+    link: "/products?category=Smart%20Door%20Locks",
+    hide_text: false,
+  },
+  {
+    badge: "Smart Sensors",
+    title: "SAFETY & SECURITY",
+    heading: "Door, Motion, Smoke & Gas Sensors",
+    desc: "Get an alert on your phone the moment a door opens, smoke rises or gas leaks.",
+    image_url: "/banners/lineup-safety.webp",
+    button_text: "SHOP SENSORS",
+    link: "/products?category=Smart%20Sensors",
+    hide_text: false,
+  },
+  {
+    badge: "Zigbee / WiFi",
+    title: "GATEWAYS & SWITCHES",
+    heading: "One Gateway. Every Device Connected.",
+    desc: "Zigbee and WiFi gateways, smart switches and plugs — control your whole home from one app.",
+    image_url: "/banners/lineup-zigbee.webp",
+    button_text: "SHOP GATEWAYS",
+    link: "/products?category=Gateways",
     hide_text: false,
   },
 ];
 
+/**
+ * Headings of the old industrial banners (before the shop moved to smart home only, 2026-12).
+ * If the saved slides are still exactly these, the new smart-home slides are shown instead.
+ */
+const LEGACY_HERO_HEADINGS = [
+  "We Are Best IT Services Provider For Your Business",
+  "Advanced PLCs, Instrumentation & Smart Systems",
+  "Inverter Drives, Relays & Engineering Hardware",
+];
+
+function isLegacyHeroSet(slides: HomeHeroSlide[]): boolean {
+  return slides.length > 0 && slides.every((slide) => LEGACY_HERO_HEADINGS.includes(slide.heading));
+}
 export function emptyHeroSlide(): HomeHeroSlide {
   return {
     badge: "Featured",
@@ -108,12 +131,14 @@ export function parseHeroSlides(value: unknown): HomeHeroSlide[] | null {
   if (once == null) return null;
   const twice = typeof once === "string" ? parseJsonSetting<unknown>(once, null) : once;
   if (!Array.isArray(twice)) return null;
-  return twice.map((item) => normalizeSlide(item as Partial<HomeHeroSlide>)).filter(Boolean) as HomeHeroSlide[];
+  return twice
+    .map((item) => normalizeSlide(item as Partial<HomeHeroSlide>))
+    .filter(Boolean) as HomeHeroSlide[];
 }
 
 export function resolveHeroSlides(settings?: Record<string, unknown> | null): HomeHeroSlide[] {
   const saved = parseHeroSlides(settings?.home_hero_slides);
-  if (saved) return saved;
+  if (saved) return isLegacyHeroSet(saved) ? defaultHeroSlides() : saved;
   const legacyImage = sanitizeImageUrl(unwrapSettingString(settings?.hero_banner));
   if (legacyImage) {
     const seeded = defaultHeroSlides();

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import {
   ShoppingCart,
@@ -56,6 +56,30 @@ export function ProductPurchasePanel({
   const { data: settings } = useSiteSettings();
   const navigate = useNavigate();
   const [qty, setQty] = useState(1);
+
+  // Shown only after the page has loaded in the browser: site settings arrive after the first
+  // paint there, so drawing it on the server would not match (React hydration error).
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+
+  // "Order on WhatsApp" — same number as the site's WhatsApp button (admin → Settings).
+  const waPhone =
+    cleanSetting(settings?.whatsapp_number) || cleanSetting(settings?.contact_phone) || "";
+  const waOrderUrl =
+    mounted && waPhone
+      ? buildWhatsAppUrl(
+          waPhone,
+          [
+            "Assalam o Alaikum SmartZone,",
+            `I want to order: ${product.title}`,
+            `Quantity: ${qty}`,
+            Number(product.price_pkr) > 0 ? `Price: ${fmtPKR(product.price_pkr)} each` : "",
+            `Link: https://smartzone.pk/products/${product.slug}`,
+          ]
+            .filter(Boolean)
+            .join("\n"),
+        )
+      : null;
   const [copied, setCopied] = useState(false);
 
   const discountPct = Number(product.discount_pct) || 0;
@@ -349,6 +373,18 @@ export function ProductPurchasePanel({
             <span>Buy Now</span>
           </Button>
         </div>
+
+        {waOrderUrl ? (
+          <a
+            href={waOrderUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-2.5 w-full h-11 bg-[#25D366] hover:bg-[#20BD5A] text-white font-bold text-sm rounded-xl transition shadow-2xs hover:shadow-sm inline-flex items-center justify-center gap-2"
+          >
+            <MessageCircle className="h-4 w-4 fill-current shrink-0" />
+            <span>Order on WhatsApp</span>
+          </a>
+        ) : null}
 
         {/* Engineering Trust & Delivery Assurances */}
         <div className="mt-3.5 grid grid-cols-2 gap-2 text-[11px] text-slate-700 bg-slate-50 border border-slate-200/80 rounded-xl p-2.5">

@@ -135,13 +135,6 @@ export const Route = createFileRoute("/pcb")({
             "@type": "Brand",
             name: "SmartZone",
           },
-          aggregateRating: {
-            "@type": "AggregateRating",
-            ratingValue: "4.9",
-            reviewCount: "42",
-            bestRating: "5",
-            worstRating: "1",
-          },
         }),
       ],
     }),

@@ -34,6 +34,7 @@ Status: Open → Fixed in code (migration pending) → Fixed (pending review) �
 | SA-16 | Medium | Phishing | Public quote form accepted any URL as an "attachment" (shown as Download button + in staff email) | Fixed (pending review) | `f6bc076` |
 | SA-17 | Medium | DoS | Gerber ZIP extraction unbounded (zip bomb, recursive nesting) | Fixed (pending review) | `f6bc076` |
 | SA-18 | Low | Info | Active voucher codes readable by anyone (`vouchers` SELECT policy) | Fixed in code — migration pending | SEC-05 |
+| SA-19 | Low | SSRF | Admin "copy photos" downloads URLs stored on products | Mitigated by design (staff-only, public hosts only, redirects re-checked, images ≤ 8 MB) | STORE-IMPROVEMENTS |
 
 M1 = `supabase/migrations/20261202010000_secure_checkout_payments_inventory.sql`
 M2 = `supabase/migrations/20261202020000_private_pcb_files.sql`

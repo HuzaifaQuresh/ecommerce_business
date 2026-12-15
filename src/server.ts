@@ -9,7 +9,7 @@ import { renderErrorPage } from "./lib/error-page";
 import { applyHttpCachePolicy } from "./lib/http-cache";
 import { canonicalRedirect } from "./lib/canonical";
 import { legacySeoRedirect } from "./lib/legacy-seo";
-import { serveSitemap, tryServeSeoDocument } from "./lib/seo-documents";
+import { serveMerchantFeed, serveSitemap, tryServeSeoDocument } from "./lib/seo-documents";
 import { handleInboxNotify } from "./lib/inbox-notify-api";
 import { withRateLimit } from "./lib/rate-limit";
 import { handleInboxSubmit } from "./lib/inbox-submit-api";
@@ -101,6 +101,9 @@ export default createServerEntry({
       if (pathname === "/api/stripe-webhook") return handleStripeWebhook(request);
       if (pathname === "/sitemap.xml" || pathname === "/sitemap.xml/") {
         return applyHttpCachePolicy(request, await serveSitemap());
+      }
+      if (pathname === "/google-shopping.xml") {
+        return applyHttpCachePolicy(request, await serveMerchantFeed());
       }
 
       const response = await startFetch(request, ...rest);

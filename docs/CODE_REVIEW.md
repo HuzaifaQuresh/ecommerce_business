@@ -257,3 +257,23 @@ Entry template:
 - Known gaps: hidden product URLs now return 404 (Google will drop them); old saved home tiles
   for hidden categories are skipped automatically; carts holding hidden items get the
   "out of stock or no longer available" checkout message.
+
+## STORE-IMPROVEMENTS — home content, trust, WhatsApp, feed, alerts, photo copy
+- Changed files: `src/lib/home-banners.ts`, `src/lib/home-rotators.ts` (new defaults + legacy
+  detection), `src/lib/home-showcase.ts` + `src/components/site/HomeShowcases.tsx` (brands with
+  products), `src/components/site/Footer.tsx`, `src/api/products.ts` (rating null),
+  `src/routes/products.$slug.tsx` (real review average, gateway hint), `src/routes/pcb.tsx` (fake
+  aggregateRating removed), `src/components/product/ProductPurchasePanel.tsx` (Order on WhatsApp),
+  new `src/lib/merchant-feed.ts` + `serveMerchantFeed` in `src/lib/seo-documents.ts`, route in
+  `src/start.ts` (live entry) and `src/server.ts`, new `src/lib/order-alert.ts`,
+  `src/lib/send-admin-email.ts` (`notifyAdmins`), `src/api/checkout.ts` (alert after new order),
+  new `src/lib/zigbee-gateway.ts` + `src/components/site/ZigbeeGatewayHint.tsx`, new
+  `src/lib/photo-rehost.ts` + `src/api/product-photos.ts` + `src/components/admin/RehostPhotosCard.tsx`
+  (on `src/routes/admin.products.tsx`), tests.
+- What to review: legacy-content detection only replaces saved home content that exactly matches
+  the old defaults; the order alert runs only for a newly created order and is wrapped in
+  try/catch; `fetchPublicPhoto` blocks localhost / raw IPs / single-label and .local/.internal
+  hosts and re-checks every redirect (DNS names that resolve to private IPs are not checked —
+  Workers cannot reach private networks anyway).
+- Known gaps: Merchant feed uses slug as id and "identifier_exists no"; WhatsApp alerts to the
+  owner need the WhatsApp Business API (email with wa.me links instead).

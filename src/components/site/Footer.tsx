@@ -80,8 +80,8 @@ export function Footer() {
             <SmartZoneLogo size="md" dark />
           </div>
           <p className="text-sm text-slate-300 max-w-lg leading-relaxed">
-            Smart home devices, CCTV, electronics and industrial parts, delivered across
-            Pakistan with cash on delivery. We also design PCBs and install IoT systems
+            Smart switches, door locks, sensors, gateways and security cameras, delivered across
+            Pakistan with cash on delivery. We also design PCBs and install smart home systems
             {address ? ` — visit us at ${address}` : ""}.
           </p>
 

@@ -2,6 +2,26 @@
 
 Newest first. Each entry: date · task · author · summary · commits · open issues.
 
+## 2026-12-15 · STORE-IMPROVEMENTS · Claude
+- Owner request: "sab karo / also update the home banners etc" (12-point improvement list).
+- Home page: new hero slides (smart home, door locks, sensors, gateway), promo pair (plugs &
+  breakers, switches, cameras, sensors) and solutions (whole-home automation, security packages,
+  lock installation, gate automation). Saved content that is still the untouched old industrial
+  set is replaced automatically; anything the owner edited is kept. Top Brands only lists brands
+  that have products in the shop. Footer text matches the shop.
+- Fake ratings removed: catalogue placeholder stars and the /pcb 4.9 (42) rating. Product page
+  stars come only from real customer reviews.
+- Product page: green "Order on WhatsApp" button (site WhatsApp number, message with product,
+  quantity, price and link). Zigbee device pages suggest a Zigbee gateway.
+- Google Shopping feed at /google-shopping.xml (in-stock products with price and photo; 405 items
+  in preview) for Google Merchant Center.
+- New-order email to admins with customer WhatsApp link, items and LOW STOCK / SOLD OUT lines
+  (3 or fewer left). Never blocks the order.
+- Admin → Products: "Copy photos to our storage" card copies product photos hosted on other
+  websites (Daraz, digilog.pk, …) into our product-images bucket (staff only; public websites only,
+  every redirect re-checked; 8 MB limit; images only).
+- Open: owner adds the feed in Merchant Center; owner presses the photo-copy button after deploy.
+
 ## 2026-12-15 · INCIDENT-OLD-MAIN · Claude
 - Owner report: sign-in not working and products not showing.
 - Cause: on 2026-12-11 06:03 UTC a README commit on GitHub `main` triggered a Cloudflare

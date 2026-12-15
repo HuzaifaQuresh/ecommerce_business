@@ -178,9 +178,33 @@ export const placeOrderSecure = createServerFn({ method: "POST" })
       if (readError || !order)
         throw new CheckoutError("Order placed, but could not be loaded. Check My orders.");
 
+      const existing = Boolean((result as { existing?: boolean }).existing);
+      if (!existing) {
+        // Tell the shop owner straight away (email to every admin; low-stock warning included).
+        // Never blocks or fails the customer's order.
+        try {
+          const { buildOrderAlert } = await import("@/lib/order-alert");
+          const { notifyAdmins } = await import("@/lib/send-admin-email");
+          const o = order as unknown as OrderRow;
+          const alert = buildOrderAlert(
+            o,
+            priced.map((l) => ({
+              title: l.title,
+              slug: l.slug,
+              quantity: l.quantity,
+              price_pkr: l.price_pkr,
+              stock_left: l.track_stock ? l.seed_stock - l.quantity : null,
+            })),
+          );
+          await notifyAdmins({ ...alert, replyTo: o.email || undefined });
+        } catch (notifyError) {
+          console.warn("order alert skipped", notifyError);
+        }
+      }
+
       return {
         order: order as unknown as OrderRow,
-        existing: Boolean((result as { existing?: boolean }).existing),
+        existing,
       };
     } catch (err) {
       if (err instanceof CheckoutError) throw new Error(err.message);
