@@ -2,6 +2,15 @@
 
 Newest first. Record command, result and commit for every task.
 
+## Release — 2026-12-23 (STORE-IMPROVEMENTS follow-ups + ADMIN-PAGER + ADMIN-MESSAGES)
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Deploy site | `npm run deploy` | PASS — version `1b39c808` (owner approved) |
+| Deploy email worker | `npm run deploy:inbox` | PASS — version `a77a4893` |
+| Sign-in return | puppeteer on live | /checkout → /auth?redirect=/checkout; /admin, /admin/pcb, /admin/products → own redirect |
+| Pages | puppeteer `hyd.cjs` | home, Door Sensors, product, /quote, /cart — 0 page errors; feed 200 |
+
 ## ADMIN-MESSAGES — 2026-12-23
 
 | Check | Command | Result |
