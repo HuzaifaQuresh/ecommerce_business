@@ -283,3 +283,8 @@ Entry template:
   (returns null on /admin and /vendor paths, in addition to the root layout rule).
 - Known gaps: could not reproduce the bubble on a signed-in admin page (no admin login here); the
   widget-level check makes it impossible either way.
+
+## ADMIN-MESSAGES — PCB quote view, header repair, sign-in return address
+- Changed files: new `src/lib/pcb-quote-view.ts` (text → sections, all `pcb-file://` refs; customer-typed links ignored), `src/routes/admin.pcb.tsx`, `src/lib/email-text.ts` (`decodeHeaderWords` exported, `repairMojibake`, `readableHeader`), `workers/inbox.ts`, `src/api/inbox.ts` (headers repaired on read), `src/components/auth/RequireAuth.tsx`, `src/hooks/useRole.ts`, `tests/admin-messages.test.ts`.
+- What to review: progress + note reuse `updateSiteSurveyFn` (staff-only meta patch); repair only rewrites valid UTF-8 byte runs.
+- Known gaps: inbox worker change needs `npm run deploy:inbox` as well as the site deploy.

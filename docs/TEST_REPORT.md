@@ -2,6 +2,21 @@
 
 Newest first. Record command, result and commit for every task.
 
+## ADMIN-MESSAGES — 2026-12-23
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Live quote flow | puppeteer `pcbform.cjs` on /quote (sample Gerber) | analyse 200, upload 200, /api/inbox 200; saved in KV with file |
+| Live contact form | puppeteer `contact.cjs` | saved, toast "Message sent" |
+| Inbox storage | wrangler kv (read-only) | 32 msg keys = 32 index entries, none lost |
+| Customer journey | puppeteer `flow.cjs` on live | all steps OK except checkout sign-in redirect (fixed) |
+| Site links | 40 internal links | all 200 (3 transient 503 from rapid requests, 200 on recheck) |
+| Redirect fix | preview | /checkout → /auth?redirect=/checkout; /admin/products → redirect=/admin/products |
+| Unit tests | `npm test` (new `admin-messages.test.ts`) | 123/123 PASS |
+| Type-check | `npx tsc --noEmit -p .` | 264 (unchanged) |
+| Lint | eslint touched files vs HEAD | no new issues (workers/inbox 4 → 1) |
+| Build | `npm run build` | Success |
+
 ## ADMIN-PAGER — 2026-12-15
 
 | Check | Command | Result |

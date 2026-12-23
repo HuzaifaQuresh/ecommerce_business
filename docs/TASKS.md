@@ -28,6 +28,7 @@ Lifecycle and rules: `AGENTS.md`. Findings: `docs/SECURITY_AUDIT.md`.
 | ZERO-STOCK | Hide "In stock" products with 0 left from the shop; On demand stays visible; Out of stock on direct links; checkout refuses; admin "Hidden · 0 stock" hint | — | `9fd8769` | Ready for review (deployed `b2dabbda`) |
 | INBOX-ATTACHMENTS | Email attachments saved and shown in Admin Inbox (Open / Download, staff-only) | — | `addf94d` | Ready for review (deployed: site `432352fc`, inbox worker `25d6161c`) |
 | SHOP-16 | Shop menu = owner's 16 categories; everything else hidden (not deleted, stock untouched); admin "Hidden · not in menu" hint | — | `ee5b73a` | Ready for review (deployed `432352fc`) |
+| ADMIN-MESSAGES | Admin PCB quotes: tidy sections, all files downloadable, progress, private note; fixed broken email subjects; checkout sign-in return address | — | (this commit) | Ready for review — **not deployed** |
 | ADMIN-PAGER | Admin Products page arrows centred; WhatsApp bubble never on admin / seller pages | — | (this commit) | Ready for review — **not deployed** |
 | STORE-IMPROVEMENTS | New home banners / promos / solutions; brands with products only; fake ratings removed; Order on WhatsApp; Zigbee gateway hint; Google Shopping feed; new-order + low-stock email; copy outside photos to our storage | SA-19 | (this commit) | Ready for review — **not deployed** |
 | INCIDENT-OLD-MAIN | Old `main` auto-deployed by Cloudflare on 2026-12-11; rolled back to `432352fc` | — | — | Fixed — **owner: change Cloudflare build branch / disconnect GitHub** |

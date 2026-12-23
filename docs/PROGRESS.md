@@ -2,6 +2,21 @@
 
 Newest first. Each entry: date · task · author · summary · commits · open issues.
 
+## 2026-12-23 · ADMIN-MESSAGES + FLOW-CHECK · Claude
+- Owner: PCB quotes / messages / files "not coming" to admin. Checked live end to end: Gerber
+  upload, quote submit and Contact Us all save correctly (3 labelled TEST entries left for the owner
+  to see and delete). Last real PCB quote was 2026-11-10; nothing is lost in storage (index = 32/32).
+- Admin → PCB rebuilt: quotes first (price / LCSC settings folded at the bottom); each quote shows
+  Customer, Request, all files (Gerber + BOM + CPL each downloadable — before only the first file),
+  Specifications, customer message; Progress (New → Contacted → Quote sent → Order confirmed /
+  Closed); private staff note; WhatsApp button opens with a greeting.
+- Email subjects / sender names with broken characters ("Weâre") repaired — inbox worker now decodes
+  =?charset?…?= properly, and old stored messages are fixed when read.
+- Full customer journey checked on live (home, search, 6 categories, product, add to cart, cart,
+  checkout, auth, PCB pages, 40 site-wide links). Bug fixed: signed-out checkout sent customers to
+  /auth?redirect=/auth, so after signing in they lost checkout — now returns to /checkout (same for
+  admin pages).
+
 ## 2026-12-15 · ADMIN-PAGER · Claude
 - Owner: page arrows on Admin → Products sat bottom-right under the WhatsApp bubble.
 - Arrows now centred with "Page X of Y" between them (44 px buttons, extra bottom space on

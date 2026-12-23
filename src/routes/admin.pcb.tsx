@@ -1,19 +1,20 @@
 import { SecurePcbDownload } from "@/components/admin/SecurePcbDownload";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   deleteInboxMessageFn,
   fetchInboxMessages,
   replyInboxMessageFn,
   updateInboxStatus,
+  updateSiteSurveyFn,
 } from "@/api/inbox";
 import {
   inboxReplyAttribution,
   isPcbQuoteMessage,
-  pcbAttachmentFromBody,
   surveyStageLabel,
   surveyStageOf,
+  type SurveyStage,
   type InboxMessage,
   type InboxStatus,
 } from "@/lib/inbox";
@@ -40,12 +41,24 @@ import { toast } from "sonner";
 import { LcscIntegrationCard } from "@/components/admin/LcscIntegrationCard";
 import { PcbPricingCard } from "@/components/admin/PcbPricingCard";
 import {
+  PCB_QUOTE_STAGES,
+  parsePcbQuoteBody,
+  pcbQuoteWhatsAppText,
+  type PcbQuoteView,
+} from "@/lib/pcb-quote-view";
+import {
+  ChevronDown,
   CircuitBoard,
   ExternalLink,
   FileArchive,
+  Mail,
+  MapPin,
   MessageCircle,
+  Phone,
   RefreshCw,
   Reply,
+  Settings2,
+  StickyNote,
   Trash2,
 } from "lucide-react";
 
@@ -58,7 +71,7 @@ function AdminPcbPage() {
     <div className="space-y-6">
       <DashboardPageHeader
         title="PCB quote requests"
-        description="Submissions from /quote with ZIP/BOM/Gerber files. Edit the storefront /pcb page under Website → Pages → PCB page."
+        description="Every quote request from the website's PCB quote form, with the customer's files. Reply by email or WhatsApp and track each request."
         actions={
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="outline" size="sm" asChild>
@@ -75,14 +88,25 @@ function AdminPcbPage() {
           </div>
         }
       />
-      <LcscIntegrationCard />
-      <PcbPricingCard />
       <AdminPcbQuotes />
+      <details className="group rounded-xl border bg-white">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-[#0B192C]">
+          <span className="inline-flex items-center gap-2">
+            <Settings2 className="h-4 w-4" />
+            PCB prices and parts supplier settings
+          </span>
+          <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" />
+        </summary>
+        <div className="space-y-6 border-t p-4">
+          <PcbPricingCard />
+          <LcscIntegrationCard />
+        </div>
+      </details>
     </div>
   );
 }
 
-function whatsappHref(phone?: string): string | null {
+function whatsappHref(phone?: string, text?: string): string | null {
   if (!phone?.trim()) return null;
   const digits = phone.replace(/\D/g, "");
   if (digits.length < 10) return null;
@@ -91,7 +115,7 @@ function whatsappHref(phone?: string): string | null {
     : digits.startsWith("0")
       ? `92${digits.slice(1)}`
       : digits;
-  return `https://wa.me/${normalized}`;
+  return `https://wa.me/${normalized}${text ? `?text=${encodeURIComponent(text)}` : ""}`;
 }
 
 function AdminPcbQuotes() {
@@ -166,6 +190,17 @@ function AdminPcbQuotes() {
     onError: (error: Error) => toast.error(error.message),
   });
 
+  const track = useMutation({
+    mutationFn: (payload: { id: string; survey_stage?: SurveyStage; internal_notes?: string }) =>
+      updateSiteSurveyFn({ data: payload }),
+    onSuccess: (_r, vars) => {
+      void qc.invalidateQueries({ queryKey: ["admin-inbox"] });
+      toast.success(vars.internal_notes !== undefined ? "Note saved" : "Progress updated");
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+  const [noteDraft, setNoteDraft] = useState("");
+
   const quotes = useMemo(
     () => (inbox.data ?? []).filter(isPcbQuoteMessage).filter((row) => !hiddenIds.has(row.id)),
     [inbox.data, hiddenIds],
@@ -189,8 +224,17 @@ function AdminPcbQuotes() {
 
   const selected = filtered.find((row) => row.id === selectedId) ?? filtered[0] ?? null;
   const unread = quotes.filter((row) => row.status === "unread").length;
-  const attachment = selected ? pcbAttachmentFromBody(selected.body) : null;
-  const wa = selected ? whatsappHref(selected.meta?.phone) : null;
+  const view: PcbQuoteView | null = useMemo(
+    () => (selected ? parsePcbQuoteBody(selected.body) : null),
+    [selected],
+  );
+  const phone = selected?.meta?.phone || view?.phone;
+  const service = selected?.meta?.solution || view?.service;
+  const wa = selected
+    ? whatsappHref(phone, pcbQuoteWhatsAppText(selected.from_name, service))
+    : null;
+  const savedNote = selected?.meta?.internal_notes ?? "";
+  useEffect(() => setNoteDraft(savedNote), [selected?.id, savedNote]);
 
   useEffect(() => {
     if (!selected) {
@@ -286,16 +330,24 @@ function AdminPcbQuotes() {
                           <span className="h-2 w-2 shrink-0 rounded-full bg-[#FF7A00]" />
                         ) : null}
                       </div>
-                      <p className="mt-0.5 truncate text-xs text-muted-foreground">{row.subject}</p>
+                      <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                        {row.meta?.solution || row.subject.replace(/^PCB quote\s*[—-]\s*/i, "")}
+                      </p>
                       <div className="mt-1 flex flex-wrap items-center gap-1.5">
                         <span className="text-[11px] text-muted-foreground">
                           {new Date(row.created_at).toLocaleString()}
                         </span>
-                        {pcbAttachmentFromBody(row.body) ? (
-                          <span className="inline-flex items-center gap-1 rounded border border-blue-200 bg-blue-50 px-1.5 py-0.2 text-[10px] font-semibold text-[#0052B4]">
-                            <FileArchive className="h-3 w-3" /> ZIP Attached
-                          </span>
-                        ) : null}
+                        <span className="rounded border bg-white px-1.5 text-[10px] font-semibold text-slate-600">
+                          {stageLabel(surveyStageOf(row))}
+                        </span>
+                        {(() => {
+                          const n = parsePcbQuoteBody(row.body).files.length;
+                          return n ? (
+                            <span className="inline-flex items-center gap-1 rounded border border-blue-200 bg-blue-50 px-1.5 text-[10px] font-semibold text-[#0052B4]">
+                              <FileArchive className="h-3 w-3" /> {n} file{n > 1 ? "s" : ""}
+                            </span>
+                          ) : null;
+                        })()}
                       </div>
                     </button>
                   </li>
@@ -320,15 +372,39 @@ function AdminPcbQuotes() {
                     >
                       ← Back to list
                     </Button>
-                    <h2 className="text-lg font-semibold text-[#0B192C]">{selected.subject}</h2>
+                    <h2 className="text-lg font-semibold text-[#0B192C]">
+                      {service || selected.subject}
+                    </h2>
                     <p className="text-sm text-muted-foreground">
-                      {selected.from_name} · {selected.from_email}
+                      {selected.from_name} · {new Date(selected.created_at).toLocaleString()}
                     </p>
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      <Badge variant="outline">{selected.status}</Badge>
-                      <Badge variant="secondary">{surveyStageLabel(surveyStageOf(selected))}</Badge>
-                      {selected.meta?.solution ? (
-                        <Badge variant="outline">{selected.meta.solution}</Badge>
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <label
+                        className="text-xs font-semibold text-muted-foreground"
+                        htmlFor="pcb-stage"
+                      >
+                        Progress
+                      </label>
+                      <select
+                        id="pcb-stage"
+                        className="h-9 rounded-md border bg-white px-2 text-sm"
+                        value={surveyStageOf(selected)}
+                        disabled={track.isPending}
+                        onChange={(e) =>
+                          track.mutate({
+                            id: selected.id,
+                            survey_stage: e.target.value as SurveyStage,
+                          })
+                        }
+                      >
+                        {stageOptions(surveyStageOf(selected)).map((st) => (
+                          <option key={st.value} value={st.value}>
+                            {st.label}
+                          </option>
+                        ))}
+                      </select>
+                      {selected.status === "archived" ? (
+                        <Badge variant="outline">Archived</Badge>
                       ) : null}
                     </div>
                   </div>
@@ -386,51 +462,28 @@ function AdminPcbQuotes() {
                   </div>
                 </div>
 
-                {selected.meta?.phone ? (
-                  <p className="text-sm">
-                    <span className="text-muted-foreground">Phone:</span> {selected.meta.phone}
+                {view ? <QuoteDetails row={selected} view={view} phone={phone} /> : null}
+
+                <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/60 p-4">
+                  <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-amber-800">
+                    <StickyNote className="h-4 w-4" />
+                    Private note (only staff can see this)
                   </p>
-                ) : null}
-
-                {attachment ? (
-                  <div className="rounded-2xl border-2 border-[#0052B4]/30 bg-gradient-to-br from-[#F5FAFF] via-white to-[#EBF4FE] p-4 sm:p-5 shadow-sm">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                      <div className="flex items-center gap-3.5 min-w-0">
-                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#0052B4] text-white shadow-md">
-                          <FileArchive className="h-6 w-6" />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-bold text-[#0B192C] text-sm sm:text-base truncate">
-                              {attachment.fileName || "Gerber Archive (.ZIP / .RAR)"}
-                            </span>
-                            {attachment.size ? (
-                              <Badge
-                                variant="secondary"
-                                className="bg-white border text-[11px] font-semibold text-slate-700"
-                              >
-                                {attachment.size}
-                              </Badge>
-                            ) : null}
-                          </div>
-                          <p className="mt-0.5 truncate text-xs text-muted-foreground max-w-sm sm:max-w-md">
-                            Private file · download link valid 10 minutes
-                          </p>
-                        </div>
-                      </div>
-
-                      <SecurePcbDownload fileRef={attachment.ref} fileName={attachment.fileName} />
-                    </div>
-                  </div>
-                ) : null}
-
-                <div className="rounded-xl border bg-slate-50 p-4">
-                  <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    Project details
-                  </p>
-                  <pre className="whitespace-pre-wrap break-words font-sans text-sm text-[#0B192C]">
-                    {readableEmailBody(selected.body)}
-                  </pre>
+                  <Textarea
+                    value={noteDraft}
+                    onChange={(e) => setNoteDraft(e.target.value)}
+                    placeholder="e.g. Sent price on WhatsApp, waiting for payment"
+                    className="min-h-20 bg-white"
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={track.isPending || noteDraft.trim() === savedNote.trim()}
+                    onClick={() => track.mutate({ id: selected.id, internal_notes: noteDraft })}
+                  >
+                    Save note
+                  </Button>
                 </div>
 
                 {(selected.replies?.length ?? 0) > 0 ? (
@@ -484,6 +537,153 @@ function AdminPcbQuotes() {
           </SectionCard>
         </div>
       )}
+    </div>
+  );
+}
+
+function stageLabel(stage: SurveyStage): string {
+  return PCB_QUOTE_STAGES.find((st) => st.value === stage)?.label ?? surveyStageLabel(stage);
+}
+
+/** PCB stages, plus the current one if it came from somewhere else (e.g. an old site-survey stage). */
+function stageOptions(current: SurveyStage): { value: SurveyStage; label: string }[] {
+  const list: { value: SurveyStage; label: string }[] = PCB_QUOTE_STAGES.map((st) => ({
+    value: st.value,
+    label: st.label,
+  }));
+  if (!list.some((st) => st.value === current)) {
+    list.push({ value: current, label: surveyStageLabel(current) });
+  }
+  return list;
+}
+
+function DetailRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-0.5 sm:flex-row sm:gap-3">
+      <dt className="w-32 shrink-0 text-xs font-semibold uppercase tracking-wide text-muted-foreground sm:pt-0.5">
+        {label}
+      </dt>
+      <dd className="min-w-0 break-words text-sm text-[#0B192C]">{children}</dd>
+    </div>
+  );
+}
+
+function QuoteDetails({
+  row,
+  view,
+  phone,
+}: {
+  row: InboxMessage;
+  view: PcbQuoteView;
+  phone?: string;
+}) {
+  const city = row.meta?.city || view.city;
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-4 md:grid-cols-2">
+        <div className="rounded-xl border p-4">
+          <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Customer
+          </p>
+          <ul className="space-y-2 text-sm">
+            <li className="font-semibold text-[#0B192C]">{row.from_name || "—"}</li>
+            {phone ? (
+              <li className="flex items-center gap-2">
+                <Phone className="h-4 w-4 text-muted-foreground" />
+                <a
+                  className="text-[#0052B4] hover:underline"
+                  href={`tel:${phone.replace(/[^\d+]/g, "")}`}
+                >
+                  {phone}
+                </a>
+              </li>
+            ) : null}
+            <li className="flex items-center gap-2">
+              <Mail className="h-4 w-4 text-muted-foreground" />
+              <a
+                className="break-all text-[#0052B4] hover:underline"
+                href={`mailto:${row.from_email}`}
+              >
+                {row.from_email}
+              </a>
+            </li>
+            {city ? (
+              <li className="flex items-center gap-2">
+                <MapPin className="h-4 w-4 text-muted-foreground" />
+                {city}
+              </li>
+            ) : null}
+          </ul>
+        </div>
+        <div className="rounded-xl border p-4">
+          <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Request
+          </p>
+          <dl className="space-y-2">
+            <DetailRow label="Service">{row.meta?.solution || view.service || "—"}</DetailRow>
+            {view.quantity ? <DetailRow label="Quantity">{view.quantity}</DetailRow> : null}
+            {view.budget ? <DetailRow label="Price / budget">{view.budget}</DetailRow> : null}
+          </dl>
+        </div>
+      </div>
+
+      {view.files.length ? (
+        <div className="rounded-xl border-2 border-[#0052B4]/25 bg-[#F5FAFF] p-4">
+          <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-[#0052B4]">
+            Customer files ({view.files.length}) · download links work for 10 minutes
+          </p>
+          <ul className="space-y-3">
+            {view.files.map((file) => (
+              <li
+                key={file.ref}
+                className="flex flex-col gap-3 rounded-lg border bg-white p-3 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#0052B4] text-white">
+                    <FileArchive className="h-5 w-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-[#0B192C]">{file.name}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {file.label === "File" ? "Attached file" : `${file.label} file`}
+                      {file.size ? ` · ${file.size}` : ""}
+                    </p>
+                  </div>
+                </div>
+                <SecurePcbDownload fileRef={file.ref} fileName={file.name} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        <p className="rounded-xl border border-dashed p-3 text-sm text-muted-foreground">
+          No files attached to this request.
+        </p>
+      )}
+
+      {view.specs.length ? (
+        <div className="rounded-xl border bg-slate-50 p-4">
+          <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Specifications
+          </p>
+          <dl className="space-y-2">
+            {view.specs.map((spec, idx) => (
+              <DetailRow key={`${spec.label}-${idx}`} label={spec.label}>
+                {spec.value}
+              </DetailRow>
+            ))}
+          </dl>
+        </div>
+      ) : null}
+
+      {view.notes ? (
+        <div className="rounded-xl border p-4">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Customer's message
+          </p>
+          <p className="whitespace-pre-wrap break-words text-sm text-[#0B192C]">{view.notes}</p>
+        </div>
+      ) : null}
     </div>
   );
 }

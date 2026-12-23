@@ -70,6 +70,7 @@ export function useRequireRole(allowedRoles: AppRole[], redirectTo = "/auth") {
   useEffect(() => {
     if (loading) return;
     if (!user) {
+      if (window.location.pathname.startsWith("/auth")) return;
       navigate({ to: redirectTo, search: { redirect: window.location.pathname } as any });
       return;
     }

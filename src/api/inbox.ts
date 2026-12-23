@@ -168,7 +168,13 @@ export const fetchInboxMessages = createServerFn({ method: "GET" })
     const { requireStaff } = await import("@/lib/server-auth");
     await requireStaff();
     const kv = await inboxKv();
-    return listInboxMessages(kv);
+    const { readableHeader } = await import("@/lib/email-text");
+    // Older emails were stored with broken characters in subject / sender name — fix on read.
+    return (await listInboxMessages(kv)).map((row) => ({
+      ...row,
+      subject: readableHeader(row.subject),
+      from_name: readableHeader(row.from_name),
+    }));
   });
 
 function bytesToBase64(bytes: Uint8Array): string {

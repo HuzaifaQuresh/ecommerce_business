@@ -1,4 +1,4 @@
-import { extractEmailAttachments, readableEmailBody } from "../src/lib/email-text";
+import { extractEmailAttachments, readableEmailBody, readableHeader } from "../src/lib/email-text";
 import {
   MAX_INBOX_ATTACHMENTS,
   MAX_INBOX_ATTACHMENT_BYTES,
@@ -37,14 +37,7 @@ function headerValue(headers: Headers, raw: string, name: string): string {
 }
 
 function decodeMimeWord(value: string): string {
-  return value.replace(/=\?([^?]+)\?([bqBQ])\?([^?]+)\?=/g, (_all, _charset, enc, text) => {
-    try {
-      if (String(enc).toLowerCase() === "b") return atob(text);
-      return decodeURIComponent(text.replace(/_/g, " ").replace(/=([0-9A-Fa-f]{2})/g, "%$1"));
-    } catch {
-      return text;
-    }
-  });
+  return readableHeader(value);
 }
 
 function extractEmail(value: string): string {
@@ -150,8 +143,10 @@ export default {
       console.warn("inbox raw read failed", error);
     }
 
-    const fromHeader = headerValue(message.headers, raw, "from") || message.headers.get("from") || "";
-    const replyHeader = headerValue(message.headers, raw, "reply-to") || message.headers.get("reply-to") || "";
+    const fromHeader =
+      headerValue(message.headers, raw, "from") || message.headers.get("from") || "";
+    const replyHeader =
+      headerValue(message.headers, raw, "reply-to") || message.headers.get("reply-to") || "";
     let from_email =
       extractEmail(replyHeader) ||
       extractEmail(fromHeader) ||
@@ -160,7 +155,9 @@ export default {
       "unknown@unknown";
     const from_name = extractName(fromHeader);
     const subject = decodeMimeWord(
-      headerValue(message.headers, raw, "subject") || message.headers.get("subject") || "(no subject)",
+      headerValue(message.headers, raw, "subject") ||
+        message.headers.get("subject") ||
+        "(no subject)",
     );
     const attachments = raw ? await storeAttachments(env.INBOX, id, raw) : [];
     const body =

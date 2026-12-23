@@ -292,7 +292,7 @@ function bytesFromBinaryString(bin: string): Uint8Array {
   return out;
 }
 
-function decodeHeaderWords(value: string): string {
+export function decodeHeaderWords(value: string): string {
   const joined = value.replace(/\?=\s+=\?/g, "?==?");
   return joined.replace(
     /=\?([^?]+)\?([bqBQ])\?([^?]*)\?=/g,
@@ -452,4 +452,29 @@ export function extractEmailAttachments(raw: string, maxCount = 20): EmailAttach
   if (!looksLikeMimeDump(text.replace(/\r\n/g, "\n").trim())) return out;
   collectAttachments(text, 0, out);
   return out.slice(0, maxCount);
+}
+
+/**
+ * Repair text whose UTF-8 bytes were read as Latin-1 ("WeÃ¢Â€Â™re" → "We’re"). Text that is already
+ * fine, or that is real Latin-1, is returned unchanged.
+ */
+export function repairMojibake(value: string): string {
+  if (!value) return value;
+  // A UTF-8 lead byte followed by continuation bytes (a folded header may have put spaces between).
+  return value.replace(/[\u00c2-\u00f4](?: ?[\u0080-\u00bf]){1,3}/g, (seq) => {
+    const chars = seq.replace(/ /g, "");
+    const bytes = Uint8Array.from(chars, (c) => c.charCodeAt(0));
+    try {
+      return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    } catch {
+      return seq;
+    }
+  });
+}
+
+/** Email header (subject, sender name) as readable text: =?charset?…?= words and mojibake fixed. */
+export function readableHeader(value: string): string {
+  return repairMojibake(decodeHeaderWords(value || ""))
+    .replace(/\s+/g, " ")
+    .trim();
 }

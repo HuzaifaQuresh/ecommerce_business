@@ -24,6 +24,9 @@ export function RequireAuth({
 
   useEffect(() => {
     if (loading) return;
+    // Already on the sign-in pages (this effect re-runs as the address changes): keep the
+    // original return address instead of replacing it with "/auth".
+    if (pathname.startsWith("/auth")) return;
     if (!user) {
       navigate({ to: redirectTo, search: { redirect: pathname, tab: undefined } });
       return;
