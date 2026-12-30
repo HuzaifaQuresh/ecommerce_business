@@ -19,6 +19,7 @@
     "catalog:export": "node scripts/export-catalog-for-enrichment.mjs",
     "catalog:mirror-image": "node scripts/mirror-product-images.mjs",
     "catalog:competitor-price": "node scripts/competitor-price-sync.mjs",
+    "catalog:supplier-price-sync": "node scripts/supplier-price-sync.mjs",
     "cf-typegen": "wrangler types",
     "lint": "eslint .",
     "format": "prettier --write .",

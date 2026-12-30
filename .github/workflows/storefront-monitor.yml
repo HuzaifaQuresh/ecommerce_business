@@ -1,0 +1,66 @@
+name: Storefront availability
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "15 1 * * 1"
+    # 10:00 Asia/Karachi (UTC+5) every day.
+    - cron: "0 5 * * *"
+permissions:
+  contents: read
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/monitor-storefront.mjs
+  price-hints:
+    if: ${{ vars.COMPETITOR_PRODUCT_URLS != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Collect public price hints for staff review
+        shell: bash
+        env:
+          PRODUCTS: ${{ vars.COMPETITOR_PRODUCT_URLS }}
+        run: |
+          set -eu
+          while IFS= read -r url; do
+            if [[ -n "$url" ]]; then
+              node scripts/competitor-price-sync.mjs --url "$url"
+              sleep 2
+            fi
+          done <<< "$PRODUCTS"
+
+  supplier-price-sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Update supplier-based storefront prices
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          PRICE_SYNC_MAX_PRODUCTS: 500
+        run: |
+          if [[ -z "${SUPABASE_SERVICE_ROLE_KEY:-}" || -z "${SUPABASE_URL:-}" ]]; then
+            echo "Supabase secrets are not configured; supplier price sync skipped."
+            exit 0
+          fi
+          node scripts/supplier-price-sync.mjs --apply
